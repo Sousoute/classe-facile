@@ -325,6 +325,14 @@ impl ClasseFacileApp {
             }
         }
     }
+    fn sync_to_server(&mut self) {
+        if let Some(shared) = &self.server {
+            if let Ok(mut data) = shared.lock() {
+                *data = self.data.clone();
+                save(&data);
+            }
+        }
+    }
     fn stop_quiz_session(&mut self, quiz_index: usize, code: &str) {
         if let Some(shared) = self.server.as_ref() {
             if let Ok(mut data) = shared.lock() {
@@ -390,6 +398,7 @@ impl ClasseFacileApp {
             });
         }
         save(&self.data);
+        self.sync_to_server();
         self.toast("Résultats importés dans le carnet de notes.");
     }
     fn current(&self) -> Option<&Classroom> {
@@ -862,6 +871,7 @@ impl ClasseFacileApp {
                                 }
                             }
                             save(&self.data);
+                            self.sync_to_server();
                             self.selected_student = None;
                             self.edit_student = None;
                             self.student_form_edit = false;
@@ -1004,6 +1014,7 @@ impl ClasseFacileApp {
                     }
                 }
                 save(&self.data);
+                self.sync_to_server();
                 self.delete_student_confirmed = false;
                 self.toast("Fiche élève supprimée, notes conservées pour les autres élèves.");
             }
@@ -1439,6 +1450,7 @@ impl ClasseFacileApp {
                                 }
                             }
                             save(&self.data);
+                            self.sync_to_server();
                             self.edit_grade = None;
                             self.toast("Notes enregistrées.");
                         } else {
