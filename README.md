@@ -19,7 +19,7 @@ Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un 
 - Interface graphique avec navigation latérale, couleurs et panneaux lisibles
 - Plusieurs classes
 - Fiches élèves, recherche, photo et suppression
-- Carnet de notes avec évaluations, dates, notes maximales et saisie individuelle
+- Carnet de notes en matrice visuelle : élèves avec photos en lignes, évaluations en colonnes, notes colorées, moyennes pondérées, et modification des notes/coefficient
 - Plan de classe de 24 places avec glisser-déposer ou sélection puis clic
 - Coefficients d'évaluation et calcul de la moyenne pondérée par élève
 - Icônes personnalisables pour distinguer les classes

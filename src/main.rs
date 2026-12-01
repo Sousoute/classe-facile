@@ -94,6 +94,15 @@ fn save(data: &Data) {
         }
     }
 }
+fn score_color(score: f32) -> Color32 {
+    if score >= 15.0 {
+        Color32::from_rgb(220, 247, 235)
+    } else if score >= 10.0 {
+        Color32::from_rgb(255, 247, 214)
+    } else {
+        Color32::from_rgb(255, 231, 229)
+    }
+}
 fn copy_student_photo(source: &str) -> Option<String> {
     let source = PathBuf::from(source);
     let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("img");
@@ -142,6 +151,10 @@ struct ClasseFacileApp {
     grade_coefficient: String,
     grade_scores: Vec<String>,
     grade_message: String,
+    edit_grade: Option<usize>,
+    edit_grade_scores: Vec<String>,
+    edit_grade_coefficient: String,
+    gradebook_compact: bool,
     new_class_name: String,
     class_icon: String,
     selected_quiz: Option<usize>,
@@ -173,6 +186,10 @@ impl Default for ClasseFacileApp {
             grade_coefficient: "1".into(),
             grade_scores: vec![],
             grade_message: String::new(),
+            edit_grade: None,
+            edit_grade_scores: vec![],
+            edit_grade_coefficient: "1".into(),
+            gradebook_compact: false,
             new_class_name: String::new(),
             class_icon: "📘".into(),
             selected_quiz: None,
@@ -771,7 +788,7 @@ impl ClasseFacileApp {
                         .collect::<Vec<_>>(),
                     c.students
                         .iter()
-                        .map(|s| (s.first.clone(), s.last.clone()))
+                        .map(|s| (s.first.clone(), s.last.clone(), s.photo.clone()))
                         .collect::<Vec<_>>(),
                 )
             })
@@ -782,6 +799,12 @@ impl ClasseFacileApp {
             &format!("Évaluations et résultats • {class_name}"),
         );
         ui.add_space(14.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Affichage").strong().color(MUTED));
+            ui.selectable_value(&mut self.gradebook_compact, false, "▥ Tableau visuel");
+            ui.selectable_value(&mut self.gradebook_compact, true, "☷ Vue par évaluation");
+        });
+        ui.add_space(8.0);
         if Self::primary(ui, "＋  Nouvelle évaluation") {
             self.new_grade = !self.new_grade;
             self.grade_title.clear();
@@ -831,7 +854,7 @@ impl ClasseFacileApp {
                 egui::ScrollArea::vertical()
                     .max_height(200.0)
                     .show(ui, |ui| {
-                        for (i, (first, last)) in students.iter().enumerate() {
+                        for (i, (first, last, _photo)) in students.iter().enumerate() {
                             if i < self.grade_scores.len() {
                                 ui.horizontal(|ui| {
                                     ui.label(format!("{first} {last}"));
@@ -964,49 +987,277 @@ impl ClasseFacileApp {
                 ui.label(RichText::new("Aucune évaluation pour le moment.").color(MUTED));
             });
         }
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            for (title, date, max, scores, coefficient) in grades.iter().rev() {
-                Self::card(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.vertical(|ui| {
-                            ui.label(RichText::new(title).size(17.0).strong().color(INK));
-                            ui.label(
-                                RichText::new(format!(
-                                    "{}  •  Sur {max}  •  Coef. {coefficient}",
-                                    if date.is_empty() { "Sans date" } else { date }
-                                ))
-                                .size(12.0)
-                                .color(MUTED),
+        if !self.gradebook_compact && !grades.is_empty() && !students.is_empty() {
+            ui.label(RichText::new("Chaque colonne représente une évaluation. Cliquez sur ✎ pour modifier les notes.").size(12.0).color(MUTED));
+            ui.add_space(8.0);
+            let mut requested_edit = None;
+            Self::card(ui, |ui| {
+                egui::ScrollArea::both()
+                    .id_salt("gradebook_matrix")
+                    .show(ui, |ui| {
+                        egui::Grid::new("gradebook_visual_matrix")
+                            .striped(true)
+                            .min_col_width(116.0)
+                            .show(ui, |ui| {
+                                ui.label(RichText::new("ÉLÈVES").size(11.0).strong().color(MUTED));
+                                for (grade_index, (title, date, max, _, coefficient)) in
+                                    grades.iter().enumerate()
+                                {
+                                    ui.vertical_centered(|ui| {
+                                        ui.label(RichText::new(title).strong().color(INK));
+                                        ui.label(
+                                            RichText::new(format!(
+                                                "{} · /{} · coef {}",
+                                                if date.is_empty() { "Sans date" } else { date },
+                                                max,
+                                                coefficient
+                                            ))
+                                            .size(10.0)
+                                            .color(MUTED),
+                                        );
+                                        if ui
+                                            .small_button("✎")
+                                            .on_hover_text("Modifier cette évaluation")
+                                            .clicked()
+                                        {
+                                            requested_edit = Some(grade_index);
+                                        }
+                                    });
+                                }
+                                ui.label(RichText::new("MOYENNE").strong().color(BLUE));
+                                ui.end_row();
+                                for (student_index, (first, last, photo)) in
+                                    students.iter().enumerate()
+                                {
+                                    ui.horizontal(|ui| {
+                                        self.show_photo(ui, photo.as_deref(), 38.0);
+                                        ui.vertical(|ui| {
+                                            ui.label(RichText::new(first).strong().color(INK));
+                                            ui.label(RichText::new(last).size(11.0).color(MUTED));
+                                        });
+                                    });
+                                    let mut sum = 0.0_f32;
+                                    let mut total = 0.0_f32;
+                                    for (grade_index, (_, _, max, scores, coefficient)) in
+                                        grades.iter().enumerate()
+                                    {
+                                        let value = if self.edit_grade == Some(grade_index) {
+                                            self.edit_grade_scores.get(student_index).and_then(
+                                                |s| {
+                                                    if s.trim().is_empty() {
+                                                        None
+                                                    } else {
+                                                        s.replace(',', ".").parse::<f32>().ok()
+                                                    }
+                                                },
+                                            )
+                                        } else {
+                                            scores.get(student_index).copied().flatten()
+                                        };
+                                        if let Some(score) = value {
+                                            if *max > 0.0 {
+                                                sum += score / *max * 20.0 * *coefficient;
+                                                total += *coefficient;
+                                            }
+                                        }
+                                        let fill = value
+                                            .map(|n| {
+                                                score_color(if *max > 0.0 {
+                                                    n / *max * 20.0
+                                                } else {
+                                                    n
+                                                })
+                                            })
+                                            .unwrap_or(Color32::from_rgb(246, 248, 252));
+                                        egui::Frame::new()
+                                            .fill(fill)
+                                            .corner_radius(8)
+                                            .inner_margin(egui::Margin::symmetric(5, 4))
+                                            .show(ui, |ui| {
+                                                if self.edit_grade == Some(grade_index) {
+                                                    if let Some(score) = self
+                                                        .edit_grade_scores
+                                                        .get_mut(student_index)
+                                                    {
+                                                        ui.add(
+                                                            egui::TextEdit::singleline(score)
+                                                                .desired_width(62.0)
+                                                                .hint_text("—"),
+                                                        );
+                                                    }
+                                                } else {
+                                                    ui.vertical_centered(|ui| {
+                                                        ui.label(
+                                                            RichText::new(
+                                                                value
+                                                                    .map(|n| format!("{n}"))
+                                                                    .unwrap_or_else(|| "—".into()),
+                                                            )
+                                                            .strong()
+                                                            .color(if value.is_some() {
+                                                                INK
+                                                            } else {
+                                                                MUTED
+                                                            }),
+                                                        );
+                                                        ui.label(
+                                                            RichText::new(format!("/ {max}"))
+                                                                .size(10.0)
+                                                                .color(MUTED),
+                                                        );
+                                                    });
+                                                }
+                                            });
+                                    }
+                                    ui.label(
+                                        RichText::new(if total > 0.0 {
+                                            format!("{:.1}", sum / total)
+                                        } else {
+                                            "—".into()
+                                        })
+                                        .strong()
+                                        .color(BLUE),
+                                    );
+                                    ui.end_row();
+                                }
+                                ui.label(RichText::new("MOYENNE CLASSE").strong().color(INK));
+                                for (_, _, max, scores, _) in &grades {
+                                    let values = scores
+                                        .iter()
+                                        .flatten()
+                                        .filter(|_| *max > 0.0)
+                                        .map(|n| n / *max * 20.0)
+                                        .collect::<Vec<_>>();
+                                    ui.label(
+                                        RichText::new(if values.is_empty() {
+                                            "—".into()
+                                        } else {
+                                            format!(
+                                                "{:.1}/20",
+                                                values.iter().sum::<f32>() / values.len() as f32
+                                            )
+                                        })
+                                        .strong()
+                                        .color(GREEN),
+                                    );
+                                }
+                                ui.label(" ");
+                                ui.end_row();
+                            });
+                    });
+            });
+            if let Some(index) = requested_edit {
+                self.edit_grade = Some(index);
+                self.edit_grade_coefficient = grades[index].4.to_string();
+                self.edit_grade_scores = students
+                    .iter()
+                    .enumerate()
+                    .map(|(i, _)| {
+                        grades[index]
+                            .3
+                            .get(i)
+                            .copied()
+                            .flatten()
+                            .map(|n| n.to_string())
+                            .unwrap_or_default()
+                    })
+                    .collect();
+            }
+            if let Some(index) = self.edit_grade {
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.label("Coefficient :");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.edit_grade_coefficient)
+                            .desired_width(70.0),
+                    );
+                    if ui.button("Enregistrer les modifications").clicked() {
+                        let coefficient = self
+                            .edit_grade_coefficient
+                            .replace(',', ".")
+                            .parse::<f32>()
+                            .unwrap_or(0.0);
+                        let scores = self
+                            .edit_grade_scores
+                            .iter()
+                            .map(|s| {
+                                if s.trim().is_empty() {
+                                    None
+                                } else {
+                                    s.replace(',', ".").parse::<f32>().ok()
+                                }
+                            })
+                            .collect::<Vec<_>>();
+                        let max = grades.get(index).map(|grade| grade.2).unwrap_or(20.0);
+                        let scores_valid = self.edit_grade_scores.iter().all(|s| s.trim().is_empty() || s.replace(',', ".").parse::<f32>().is_ok_and(|n| n >= 0.0 && n <= max));
+                        if coefficient > 0.0 && scores_valid {
+                            if let Some(class) = self.current_mut() {
+                                if let Some(grade) = class.grades.get_mut(index) {
+                                    grade.coefficient = coefficient;
+                                    grade.scores = scores;
+                                }
+                            }
+                            save(&self.data);
+                            self.edit_grade = None;
+                            self.toast("Notes enregistrées.");
+                        } else {
+                            self.toast("Vérifiez le coefficient (> 0) et les notes (dans l’intervalle autorisé).");
+                        }
+                    }
+                    if ui.button("Annuler").clicked() {
+                        self.edit_grade = None;
+                    }
+                });
+            }
+        }
+        if self.gradebook_compact {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                for (title, date, max, scores, coefficient) in grades.iter().rev() {
+                    Self::card(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(title).size(17.0).strong().color(INK));
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{}  •  Sur {max}  •  Coef. {coefficient}",
+                                        if date.is_empty() { "Sans date" } else { date }
+                                    ))
+                                    .size(12.0)
+                                    .color(MUTED),
+                                );
+                            });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    let graded = scores.iter().filter(|s| s.is_some()).count();
+                                    ui.label(
+                                        RichText::new(format!("{graded}/{} notés", students.len()))
+                                            .color(BLUE),
+                                    );
+                                },
                             );
                         });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let graded = scores.iter().filter(|s| s.is_some()).count();
-                            ui.label(
-                                RichText::new(format!("{graded}/{} notés", students.len()))
-                                    .color(BLUE),
-                            );
-                        });
+                        ui.add_space(8.0);
+                        egui::Grid::new(format!("grade_{title}_{date}"))
+                            .striped(true)
+                            .show(ui, |ui| {
+                                for (i, (first, last, _photo)) in students.iter().enumerate() {
+                                    ui.label(format!("{first} {last}"));
+                                    let score = scores
+                                        .get(i)
+                                        .copied()
+                                        .flatten()
+                                        .map(|n| format!("{n} / {max}"))
+                                        .unwrap_or_else(|| "—".into());
+                                    ui.label(RichText::new(score).strong().color(INK));
+                                    ui.end_row();
+                                }
+                            });
                     });
                     ui.add_space(8.0);
-                    egui::Grid::new(format!("grade_{title}_{date}"))
-                        .striped(true)
-                        .show(ui, |ui| {
-                            for (i, (first, last)) in students.iter().enumerate() {
-                                ui.label(format!("{first} {last}"));
-                                let score = scores
-                                    .get(i)
-                                    .copied()
-                                    .flatten()
-                                    .map(|n| format!("{n} / {max}"))
-                                    .unwrap_or_else(|| "—".into());
-                                ui.label(RichText::new(score).strong().color(INK));
-                                ui.end_row();
-                            }
-                        });
-                });
-                ui.add_space(8.0);
-            }
-        });
+                }
+            });
+        }
     }
     fn quiz_page(&mut self, ui: &mut egui::Ui) {
         let (class_name, quizzes) = self
