@@ -616,7 +616,7 @@ impl ClasseFacileApp {
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     ui.label(
-                        RichText::new("Version 0.3 • conçue pour les enseignants")
+                        RichText::new("Version 0.5.0 • conçue pour les enseignants")
                             .size(10.0)
                             .color(MUTED),
                     );
