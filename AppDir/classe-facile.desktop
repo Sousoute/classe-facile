@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Classe Facile
+Comment=Carnet de notes et outils de classe
+Exec=classe-facile
+Icon=classe-facile
+Terminal=false
+Categories=Education;

@@ -1,0 +1,7 @@
+/target/
+/tools/
+/.tools/
+/AppDir/usr/bin/classe-facile
+/AppDir/.DirIcon
+/Classe-Facile-*.AppImage
+*.tmp
