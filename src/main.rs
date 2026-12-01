@@ -1,6 +1,12 @@
 use eframe::egui::{self, Color32, CornerRadius, FontId, RichText, Stroke, Vec2};
 use serde::{Deserialize, Serialize};
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    thread,
+};
+mod server;
 
 const INK: Color32 = Color32::from_rgb(30, 41, 59);
 const MUTED: Color32 = Color32::from_rgb(100, 116, 139);
@@ -9,12 +15,12 @@ const PALE_BLUE: Color32 = Color32::from_rgb(235, 241, 255);
 const GREEN: Color32 = Color32::from_rgb(24, 154, 112);
 const BACKGROUND: Color32 = Color32::from_rgb(246, 248, 252);
 
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize, Default, Clone)]
 struct Data {
     classes: Vec<Classroom>,
     active_class: usize,
 }
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize, Default, Clone)]
 struct Classroom {
     name: String,
     students: Vec<Student>,
@@ -25,14 +31,14 @@ struct Classroom {
     #[serde(default)]
     quizzes: Vec<Quiz>,
 }
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize, Default, Clone)]
 struct Student {
     first: String,
     last: String,
     #[serde(default)]
     photo: Option<String>,
 }
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize, Default, Clone)]
 struct Grade {
     title: String,
     date: String,
@@ -54,6 +60,22 @@ struct Quiz {
     responses: Vec<Option<usize>>,
     #[serde(default)]
     published: bool,
+    #[serde(default)]
+    sessions: Vec<QuizSession>,
+}
+#[derive(Serialize, Deserialize, Default, Clone)]
+struct QuizSession {
+    code: String,
+    active: bool,
+    results: Vec<QuizResult>,
+    #[serde(default)]
+    tokens: Vec<(String, String)>,
+}
+#[derive(Serialize, Deserialize, Default, Clone)]
+struct QuizResult {
+    student: String,
+    answers: Vec<usize>,
+    score: usize,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct Question {
@@ -93,6 +115,15 @@ fn save(data: &Data) {
             let _ = fs::rename(temp, path);
         }
     }
+}
+fn discover_lan_ip() -> String {
+    std::net::UdpSocket::bind("0.0.0.0:0")
+        .ok()
+        .and_then(|socket| {
+            socket.connect("192.0.2.1:80").ok()?;
+            socket.local_addr().ok().map(|addr| addr.ip().to_string())
+        })
+        .unwrap_or_else(|| "127.0.0.1".into())
 }
 fn score_color(score: f32) -> Color32 {
     if score >= 15.0 {
@@ -140,6 +171,16 @@ struct StudentDraft {
 }
 struct ClasseFacileApp {
     data: Data,
+    server: Option<Arc<Mutex<Data>>>,
+    server_address: Option<String>,
+    server_error: Option<String>,
+    lan_ip: String,
+    edit_student: Option<usize>,
+    student_form_edit: bool,
+    student_delete_pending: Option<usize>,
+    delete_student_confirmed: bool,
+    delete_quiz: Option<usize>,
+    quiz_session_code: String,
     page: Page,
     student_search: String,
     selected_student: Option<usize>,
@@ -175,6 +216,16 @@ impl Default for ClasseFacileApp {
     fn default() -> Self {
         Self {
             data: load(),
+            server: None,
+            server_address: None,
+            server_error: None,
+            lan_ip: discover_lan_ip(),
+            edit_student: None,
+            student_form_edit: false,
+            student_delete_pending: None,
+            delete_student_confirmed: false,
+            delete_quiz: None,
+            quiz_session_code: String::new(),
             page: Page::Accueil,
             student_search: String::new(),
             selected_student: None,
@@ -209,6 +260,138 @@ impl Default for ClasseFacileApp {
     }
 }
 impl ClasseFacileApp {
+    fn launch_quiz_server(&mut self, quiz_index: usize) -> Result<String, String> {
+        if self.server.is_some() {
+            return Err(
+                "Une autre session est déjà ouverte. Fermez-la avant d’en démarrer une nouvelle."
+                    .into(),
+            );
+        }
+        let class_index = self.data.active_class;
+        self.data
+            .classes
+            .get(class_index)
+            .and_then(|c| c.quizzes.get(quiz_index))
+            .ok_or_else(|| "QCM introuvable".to_owned())?;
+        let listener = tiny_http::Server::http("0.0.0.0:0")
+            .map_err(|e| format!("Impossible de démarrer le serveur : {e}"))?;
+        let local_ip = self.lan_ip.clone();
+        let address = listener
+            .server_addr()
+            .to_ip()
+            .map(|a| format!("http://{}:{}", local_ip, a.port()))
+            .unwrap_or_else(|| "Adresse du serveur indisponible".into());
+        let mut code = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| format!("{:06}", d.as_secs() % 1_000_000))
+            .unwrap_or_else(|_| "123456".into());
+        while self
+            .data
+            .classes
+            .iter()
+            .flat_map(|c| &c.quizzes)
+            .flat_map(|q| &q.sessions)
+            .any(|s| s.code == code && s.active)
+        {
+            code = format!(
+                "{:06}",
+                (code.parse::<u32>().unwrap_or(0) + 7919) % 1_000_000
+            );
+        }
+        self.data.classes[class_index].quizzes[quiz_index]
+            .sessions
+            .push(QuizSession {
+                code: code.clone(),
+                active: true,
+                results: vec![],
+                tokens: vec![],
+            });
+        save(&self.data);
+        let shared = Arc::new(Mutex::new(self.data.clone()));
+        let session_code = code.clone();
+        let worker_data = Arc::clone(&shared);
+        thread::spawn(move || server::serve(listener, worker_data, class_index, quiz_index, code));
+        self.server = Some(shared);
+        self.server_address = Some(address.clone());
+        self.quiz_session_code = session_code;
+        Ok(self.server_address.clone().unwrap_or_default())
+    }
+    fn sync_from_server(&mut self) {
+        if let Some(shared) = &self.server {
+            let snapshot = shared.lock().ok().map(|data| data.clone());
+            if let Some(data) = snapshot {
+                self.data = data;
+                save(&self.data);
+            }
+        }
+    }
+    fn stop_quiz_session(&mut self, quiz_index: usize, code: &str) {
+        if let Some(shared) = self.server.as_ref() {
+            if let Ok(mut data) = shared.lock() {
+                if let Some(session) = data
+                    .classes
+                    .get_mut(self.data.active_class)
+                    .and_then(|c| c.quizzes.get_mut(quiz_index))
+                    .and_then(|q| q.sessions.iter_mut().find(|s| s.code == code))
+                {
+                    session.active = false;
+                }
+                self.data = data.clone();
+                save(&data);
+            }
+        } else {
+            if let Some(session) = self
+                .current_mut()
+                .and_then(|c| c.quizzes.get_mut(quiz_index))
+                .and_then(|q| q.sessions.iter_mut().find(|s| s.code == code))
+            {
+                session.active = false;
+            }
+            save(&self.data);
+        }
+        self.server = None;
+        self.server_address = None;
+    }
+    fn import_quiz_results(&mut self, quiz_index: usize) {
+        let Some(class) = self.current() else { return };
+        let Some(quiz) = class.quizzes.get(quiz_index) else {
+            return;
+        };
+        let results = quiz
+            .sessions
+            .iter()
+            .flat_map(|s| s.results.iter())
+            .cloned()
+            .collect::<Vec<_>>();
+        if results.is_empty() {
+            self.toast("Aucun résultat à importer.");
+            return;
+        }
+        let title = format!("QCM — {}", quiz.title);
+        let max = quiz.questions.len() as f32;
+        let scores = class
+            .students
+            .iter()
+            .map(|student| {
+                let name = format!("{} {}", student.first, student.last);
+                results
+                    .iter()
+                    .find(|result| result.student.eq_ignore_ascii_case(&name))
+                    .map(|result| result.score as f32)
+            })
+            .collect::<Vec<_>>();
+        if let Some(class) = self.current_mut() {
+            class.grades.push(Grade {
+                title,
+                date: String::new(),
+                max,
+                scores,
+                coefficient: 1.0,
+            });
+        }
+        save(&self.data);
+        self.toast("Résultats importés dans le carnet de notes.");
+    }
     fn current(&self) -> Option<&Classroom> {
         self.data.classes.get(self.data.active_class)
     }
@@ -593,6 +776,9 @@ impl ClasseFacileApp {
                 .clicked()
             {
                 self.draft = StudentDraft::default();
+                self.edit_student = None;
+                self.student_form_edit = false;
+                self.grade_message.clear();
                 self.selected_student = Some(usize::MAX);
             }
         });
@@ -600,10 +786,14 @@ impl ClasseFacileApp {
         if self.selected_student == Some(usize::MAX) {
             Self::card(ui, |ui| {
                 ui.label(
-                    RichText::new("Nouvelle fiche élève")
-                        .size(18.0)
-                        .strong()
-                        .color(INK),
+                    RichText::new(if self.student_form_edit {
+                        "Modifier la fiche élève"
+                    } else {
+                        "Nouvelle fiche élève"
+                    })
+                    .size(18.0)
+                    .strong()
+                    .color(INK),
                 );
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
@@ -662,12 +852,20 @@ impl ClasseFacileApp {
                         let last = self.draft.last.trim().to_owned();
                         if !first.is_empty() && !last.is_empty() {
                             let photo = self.draft.photo.clone();
+                            let edit_index = self.edit_student;
                             if let Some(c) = self.current_mut() {
-                                c.students.push(Student { first, last, photo });
-                                c.seats.resize(c.students.len().max(24), None);
+                                if let Some(index) = edit_index.filter(|i| *i < c.students.len()) {
+                                    c.students[index] = Student { first, last, photo };
+                                } else {
+                                    c.students.push(Student { first, last, photo });
+                                    c.seats.resize(c.students.len().max(24), None);
+                                }
                             }
                             save(&self.data);
                             self.selected_student = None;
+                            self.edit_student = None;
+                            self.student_form_edit = false;
+                            self.grade_message.clear();
                             self.toast("Fiche élève enregistrée.");
                         } else {
                             self.grade_message =
@@ -676,6 +874,9 @@ impl ClasseFacileApp {
                     }
                     if ui.button("Annuler").clicked() {
                         self.selected_student = None;
+                        self.edit_student = None;
+                        self.student_form_edit = false;
+                        self.grade_message.clear();
                     }
                 });
                 if !self.grade_message.is_empty() {
@@ -736,30 +937,24 @@ impl ClasseFacileApp {
                             ui.label(RichText::new("Élève").size(12.0).color(MUTED));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button("✎ Modifier").clicked() {
+                                self.draft = StudentDraft {
+                                    first: first.clone(),
+                                    last: last.clone(),
+                                    photo: photo.clone(),
+                                };
+                                self.edit_student = Some(id);
+                                self.student_form_edit = true;
+                                self.grade_message.clear();
+                                self.selected_student = Some(usize::MAX);
+                            }
                             if ui
                                 .button("✕  Supprimer")
                                 .on_hover_text("Supprimer la fiche élève")
                                 .clicked()
                             {
-                                if let Some(c) = self.current_mut() {
-                                    c.students.remove(id);
-                                    for grade in &mut c.grades {
-                                        if id < grade.scores.len() {
-                                            grade.scores.remove(id);
-                                        }
-                                    }
-                                    for seat in &mut c.seats {
-                                        if let Some(s) = seat {
-                                            if *s == id {
-                                                *seat = None
-                                            } else if *s > id {
-                                                *s -= 1;
-                                            }
-                                        }
-                                    }
-                                }
-                                save(&self.data);
-                                self.toast("Fiche élève supprimée.");
+                                self.student_delete_pending = Some(id);
+                                self.delete_student_confirmed = false;
                             }
                         });
                     });
@@ -767,6 +962,52 @@ impl ClasseFacileApp {
                 ui.add_space(8.0);
             }
         });
+        if self.student_delete_pending.is_some() {
+            egui::Window::new("Confirmer la suppression").collapsible(false).resizable(false).show(ui.ctx(), |ui| {
+                ui.label("Cette action supprimera la fiche, les notes associées et la place de cet élève. Continuer ?");
+                ui.horizontal(|ui| {
+                    if ui.button("Annuler").clicked() { self.student_delete_pending=None; }
+                    if ui.add(egui::Button::new("Supprimer définitivement").fill(Color32::from_rgb(190,67,67))).clicked() { self.delete_student_confirmed=true; }
+                });
+            });
+        }
+        if self.delete_student_confirmed {
+            if let Some(id) = self.student_delete_pending.take() {
+                let deleted_name = self
+                    .current()
+                    .and_then(|c| c.students.get(id))
+                    .map(|s| format!("{} {}", s.first, s.last))
+                    .unwrap_or_default();
+                if let Some(c) = self.current_mut() {
+                    if id < c.students.len() {
+                        c.students.remove(id);
+                        for grade in &mut c.grades {
+                            if id < grade.scores.len() {
+                                grade.scores.remove(id);
+                            }
+                        }
+                        for quiz in &mut c.quizzes {
+                            for session in &mut quiz.sessions {
+                                session.results.retain(|r| r.student != deleted_name);
+                                session.tokens.retain(|(name, _)| name != &deleted_name);
+                            }
+                        }
+                        for seat in &mut c.seats {
+                            if let Some(s) = seat {
+                                if *s == id {
+                                    *seat = None
+                                } else if *s > id {
+                                    *s -= 1;
+                                }
+                            }
+                        }
+                    }
+                }
+                save(&self.data);
+                self.delete_student_confirmed = false;
+                self.toast("Fiche élève supprimée, notes conservées pour les autres élèves.");
+            }
+        }
     }
     fn grades_page(&mut self, ui: &mut egui::Ui) {
         let (class_name, grades, students) = self
@@ -1260,9 +1501,9 @@ impl ClasseFacileApp {
         }
     }
     fn quiz_page(&mut self, ui: &mut egui::Ui) {
-        let (class_name, quizzes) = self
+        let (class_name, quizzes, quiz_students) = self
             .current()
-            .map(|c| (c.name.clone(), c.quizzes.clone()))
+            .map(|c| (c.name.clone(), c.quizzes.clone(), c.students.len()))
             .unwrap_or_default();
         Self::heading(
             ui,
@@ -1380,6 +1621,7 @@ impl ClasseFacileApp {
                                     questions,
                                     responses,
                                     published: false,
+                                    sessions: vec![],
                                 });
                             }
                             save(&self.data);
@@ -1400,7 +1642,6 @@ impl ClasseFacileApp {
             });
         }
         ui.add_space(14.0);
-        let mut delete_quiz = None;
         let mut preview_quiz = None;
         if quizzes.is_empty() && self.selected_quiz != Some(usize::MAX) {
             Self::card(ui, |ui| {
@@ -1425,23 +1666,21 @@ impl ClasseFacileApp {
                             ui.label(
                                 RichText::new(format!(
                                     "{} question(s) • {}",
-                                    quiz.questions.len(), if quiz.published { "Préparé" } else { "Brouillon local" }
+                                    quiz.questions.len(),
+                                    if quiz.published {
+                                        "Préparé"
+                                    } else {
+                                        "Brouillon local"
+                                    }
                                 ))
                                 .size(12.0)
                                 .color(MUTED),
                             );
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.label(RichText::new(if quiz.published { "● Préparé" } else { "○ Brouillon" }).size(12.0).color(if quiz.published { GREEN } else { MUTED }));
-                            if ui.button(if quiz.published { "Retirer" } else { "Préparer" }).clicked() {
-                                let was_published = quiz.published;
-                                if let Some(c) = self.current_mut() {
-                                    if let Some(item) = c.quizzes.get_mut(i) { item.published = !item.published; }
-                                }
-                                save(&self.data);
-                                self.toast(if was_published { "QCM retiré de la préparation." } else { "QCM préparé. Il reste sur cet ordinateur : aucune session réseau n’est lancée." });
+                            if ui.button("🗑 Supprimer").clicked() {
+                                self.delete_quiz = Some(i);
                             }
-                            if ui.button("🗑 Supprimer").clicked() { delete_quiz = Some(i); }
                             if ui
                                 .add(
                                     egui::Button::new("▶  Aperçu")
@@ -1452,7 +1691,53 @@ impl ClasseFacileApp {
                             {
                                 preview_quiz = Some(i);
                             }
+                            if ui
+                                .button(if quiz.sessions.iter().any(|s| s.active) {
+                                    "⏹ Terminer"
+                                } else {
+                                    "🌐 Démarrer la session"
+                                })
+                                .clicked()
+                            {
+                                if quiz.sessions.iter().any(|s| s.active) {
+                                    self.quiz_session_code = quiz
+                                        .sessions
+                                        .iter()
+                                        .find(|s| s.active)
+                                        .map(|s| s.code.clone())
+                                        .unwrap_or_default();
+                                    let closing_code = self.quiz_session_code.clone();
+                                    self.stop_quiz_session(i,&closing_code);
+                                    self.toast("Session fermée. Les résultats reçus sont conservés ci-dessous.");
+                                } else {
+                                    match self.launch_quiz_server(i) {
+                                        Ok(address) => self.toast(format!(
+                                            "Session lancée : {address} — Code {}",
+                                            self.quiz_session_code
+                                        )),
+                                        Err(message) => self.server_error = Some(message),
+                                    }
+                                }
+                            }
                         });
+                        if let Some(address) = &self.server_address {
+                            ui.label(
+                                RichText::new(format!(
+                                    "Adresse élève : {address}  •  Code : {}",
+                                    self.quiz_session_code
+                                ))
+                                .strong()
+                                .color(GREEN),
+                            );
+                        }
+                        if let Some(error) = &self.server_error {
+                            ui.label(RichText::new(error).color(Color32::from_rgb(190, 67, 67)));
+                        }
+                        if let Some(session)=quiz.sessions.iter().rev().find(|s|s.code==self.quiz_session_code) {
+                            ui.label(RichText::new(format!("Résultats reçus : {} / {}",session.results.len(),quiz_students)).strong().color(BLUE));
+                            ui.horizontal_wrapped(|ui|{for result in &session.results{ui.label(format!("{} : {}/{}",result.student,result.score,quiz.questions.len()));}});
+                            if !session.results.is_empty() && ui.button("Importer les notes au carnet").clicked(){self.import_quiz_results(i);}
+                        }
                     });
                     if self.selected_quiz == Some(i) {
                         ui.separator();
@@ -1490,10 +1775,18 @@ impl ClasseFacileApp {
                                 )
                                 .clicked()
                             {
-                                self.quiz_preview_answers.push(self.quiz_selected_answer.unwrap_or(usize::MAX));
+                                self.quiz_preview_answers
+                                    .push(self.quiz_selected_answer.unwrap_or(usize::MAX));
                                 self.quiz_answer += 1;
                                 if self.quiz_answer >= quiz.questions.len() {
-                                    let score = quiz.questions.iter().enumerate().filter(|(n, q)| self.quiz_preview_answers.get(*n) == Some(&q.correct)).count();
+                                    let score = quiz
+                                        .questions
+                                        .iter()
+                                        .enumerate()
+                                        .filter(|(n, q)| {
+                                            self.quiz_preview_answers.get(*n) == Some(&q.correct)
+                                        })
+                                        .count();
                                     self.quiz_result = Some((score, quiz.questions.len()));
                                 } else {
                                     self.quiz_selected_answer = None;
@@ -1505,7 +1798,15 @@ impl ClasseFacileApp {
                 ui.add_space(8.0);
             }
         });
-        if let Some(i) = delete_quiz {
+        if let Some(i) = self.delete_quiz.take() {
+            let active_code = self
+                .current()
+                .and_then(|c| c.quizzes.get(i))
+                .and_then(|q| q.sessions.iter().find(|s| s.active))
+                .map(|s| s.code.clone());
+            if let Some(code) = active_code {
+                self.stop_quiz_session(i, &code);
+            }
             if let Some(c) = self.current_mut() {
                 if i < c.quizzes.len() {
                     c.quizzes.remove(i);
@@ -1726,6 +2027,7 @@ impl ClasseFacileApp {
 }
 impl eframe::App for ClasseFacileApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.sync_from_server();
         let mut style = (*ctx.style()).clone();
         style.visuals = egui::Visuals::light();
         style.visuals.panel_fill = BACKGROUND;

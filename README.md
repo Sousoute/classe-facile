@@ -18,18 +18,24 @@ Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un 
 
 - Interface graphique avec navigation latérale, couleurs et panneaux lisibles
 - Plusieurs classes
-- Fiches élèves, recherche, photo et suppression
+- Fiches élèves : ajout, modification des noms/photos et suppression avec confirmation des notes et places associées
 - Carnet de notes en matrice visuelle : élèves avec photos en lignes, évaluations en colonnes, notes colorées, moyennes pondérées, et modification des notes/coefficient
 - Plan de classe de 24 places avec glisser-déposer ou sélection puis clic
 - Coefficients d'évaluation et calcul de la moyenne pondérée par élève
 - Icônes personnalisables pour distinguer les classes
-- Première version des QCM : création, questions à quatre choix, mode aperçu avec score et marqueur de préparation (pas de connexion réseau élève pour le moment)
+- QCM : création de questionnaires, session web locale par code, sélection du nom élève, correction automatique et résultats dans l’application professeur
 - Sauvegarde automatique locale au fil des changements
 
 Les photos choisies sont copiées dans `~/.local/share/classe-facile/photos` pour qu'elles restent disponibles même si le fichier original est déplacé.
 
-## Limites de cette première version
+## QCM en réseau local
 
-La préparation d'un QCM dans cette version ne le publie pas sur le réseau : les élèves ne peuvent pas encore y répondre depuis leurs ordinateurs. Le partage entre machines et l'import/export ne sont pas non plus intégrés. Pour déployer les QCM, il faudra concevoir une interface web élève et décider comment les postes rejoignent la session, selon le réseau et la disponibilité d'un serveur dans l'établissement.
+Dans l’application prof, ouvrez **QCM** puis cliquez sur **Démarrer la session**. Communiquez aux élèves l’adresse locale et le code affichés. Depuis un navigateur sur le même réseau, ils ouvrent cette adresse, saisissent le code et choisissent leur nom. La correction automatique affiche leur score et envoie les résultats au poste professeur. Celui-ci peut importer les notes au carnet.
+
+Le poste professeur doit rester allumé, l’application ouverte et les postes doivent pouvoir communiquer sur le réseau local. Si Zorin OS demande d’autoriser la connexion entrante, autorisez-la pour le réseau privé de la classe. Ce petit serveur de classe n’est pas destiné à être exposé directement sur Internet. Les notes sont importées au carnet par le bouton de la session ; l’import crée une évaluation sur le nombre de questions.
+
+## Limites et confidentialité
+
+Les QCM en réseau fonctionnent en prototype sur le réseau local ; ils ne sont pas prévus pour Internet et ne chiffrent pas le trafic. Les élèves choisissent leur nom dans la liste, sans authentification forte : cette solution convient à une première expérimentation surveillée, pas à un examen certifié. Les résultats et les données restent enregistrés localement.
 
 Les données sont enregistrées sans chiffrement dans votre dossier personnel. Gardez une sauvegarde de `~/.classe-facile.json` et n'y stockez pas d'informations sensibles tant que l'application ne dispose pas de protections adaptées.
