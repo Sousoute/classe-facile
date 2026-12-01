@@ -20,13 +20,16 @@ Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un 
 - Plusieurs classes
 - Fiches élèves, recherche, photo et suppression
 - Carnet de notes avec évaluations, dates, notes maximales et saisie individuelle
-- Plan de classe de 24 places avec placement visuel
+- Plan de classe de 24 places avec glisser-déposer ou sélection puis clic
+- Coefficients d'évaluation et calcul de la moyenne pondérée par élève
+- Icônes personnalisables pour distinguer les classes
+- Première version des QCM : création, questions à quatre choix, mode aperçu avec score et marqueur de préparation (pas de connexion réseau élève pour le moment)
 - Sauvegarde automatique locale au fil des changements
 
 Les photos choisies sont copiées dans `~/.local/share/classe-facile/photos` pour qu'elles restent disponibles même si le fichier original est déplacé.
 
 ## Limites de cette première version
 
-Cette première version graphique ne comprend pas encore les QCM en ligne, le partage entre ordinateurs ni l'import/export de fichiers. Pour réaliser les QCM en réseau, il faudra concevoir une interface web pour les postes élèves et décider comment ils rejoignent la session; cela dépend notamment du réseau et de la disponibilité d'un serveur dans l'établissement.
+La préparation d'un QCM dans cette version ne le publie pas sur le réseau : les élèves ne peuvent pas encore y répondre depuis leurs ordinateurs. Le partage entre machines et l'import/export ne sont pas non plus intégrés. Pour déployer les QCM, il faudra concevoir une interface web élève et décider comment les postes rejoignent la session, selon le réseau et la disponibilité d'un serveur dans l'établissement.
 
 Les données sont enregistrées sans chiffrement dans votre dossier personnel. Gardez une sauvegarde de `~/.classe-facile.json` et n'y stockez pas d'informations sensibles tant que l'application ne dispose pas de protections adaptées.
