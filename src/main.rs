@@ -95,6 +95,51 @@ impl Classroom {
         }
     }
 }
+struct InstanceLock {
+    path: PathBuf,
+}
+impl Drop for InstanceLock {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+fn acquire_instance_lock() -> std::io::Result<Option<InstanceLock>> {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    let folder = home.join(".local/share/classe-facile");
+    fs::create_dir_all(&folder)?;
+    let path = folder.join("app.lock");
+    for _ in 0..2 {
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                use std::io::Write;
+                writeln!(file, "{}", std::process::id())?;
+                return Ok(Some(InstanceLock { path }));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                let pid = fs::read_to_string(&path)
+                    .ok()
+                    .and_then(|s| s.trim().parse::<u32>().ok());
+                let running = pid.is_some_and(|pid| {
+                    fs::read(format!("/proc/{pid}/cmdline"))
+                        .ok()
+                        .is_some_and(|cmd| String::from_utf8_lossy(&cmd).contains("classe-facile"))
+                });
+                if running {
+                    return Ok(None);
+                }
+                let _ = fs::remove_file(&path);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(None)
+}
 fn data_path() -> PathBuf {
     std::env::var_os("HOME")
         .map(PathBuf::from)
@@ -504,7 +549,13 @@ impl ClasseFacileApp {
                             .strong()
                             .color(BLUE),
                     );
-                    ui.add_space(28.0);
+                    ui.label(
+                        RichText::new("VERSION PROFESSEUR")
+                            .size(9.0)
+                            .strong()
+                            .color(GREEN),
+                    );
+                    ui.add_space(18.0);
                     if self.current().is_some() {
                         ui.label(RichText::new("CLASSE").size(10.0).strong().color(MUTED));
                     }
@@ -586,7 +637,7 @@ impl ClasseFacileApp {
                     (Page::Eleves, "♙", "Élèves"),
                     (Page::Notes, "▤", "Carnet de notes"),
                     (Page::Plan, "▦", "Plan de classe"),
-                    (Page::Qcm, "☷", "QCM"),
+                    (Page::Qcm, "☷", "QCM en ligne"),
                 ] {
                     let selected = self.page == page;
                     let button = egui::Button::new(
@@ -1519,10 +1570,51 @@ impl ClasseFacileApp {
             .unwrap_or_default();
         Self::heading(
             ui,
-            "QCM de classe",
-            &format!("Créez un questionnaire et testez-le ici • {class_name}"),
+            "QCM en ligne",
+            &format!(
+                "Créez un questionnaire, lancez la session sur le réseau local et récupérez les résultats • {class_name}"
+            ),
         );
         ui.add_space(14.0);
+        Self::card(ui, |ui| {
+            ui.label(
+                RichText::new("QCM en réseau — démarrage rapide")
+                    .strong()
+                    .color(INK),
+            );
+            ui.label(RichText::new("1. Cliquez sur « Nouveau QCM ».  2. Ajoutez vos questions et enregistrez.  3. Démarrez le QCM en réseau et communiquez l’adresse et le code aux élèves.").size(12.0).color(MUTED));
+            let active = self.server.is_some();
+            ui.label(
+                RichText::new(if active {
+                    "● Le serveur élève est actif"
+                } else {
+                    "○ Aucune session en cours"
+                })
+                .strong()
+                .color(if active { GREEN } else { MUTED }),
+            );
+            if let Some(address) = &self.server_address {
+                ui.label(
+                    RichText::new(format!("Adresse élève : {address}"))
+                        .strong()
+                        .color(BLUE),
+                );
+                ui.label(
+                    RichText::new(format!("Code à communiquer : {}", self.quiz_session_code))
+                        .size(18.0)
+                        .strong()
+                        .color(BLUE),
+                );
+            }
+            if !self.lan_ip.starts_with("127.") {
+                ui.label(
+                    RichText::new(format!("Adresse réseau de ce poste : {}", self.lan_ip))
+                        .size(11.0)
+                        .color(MUTED),
+                );
+            }
+        });
+        ui.add_space(10.0);
         ui.horizontal(|ui| {
             if ui
                 .add(
@@ -1672,6 +1764,7 @@ impl ClasseFacileApp {
         egui::ScrollArea::vertical().show(ui, |ui| {
             for (i, quiz) in quizzes.iter().enumerate().rev() {
                 Self::card(ui, |ui| {
+                    ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             ui.label(RichText::new(&quiz.title).size(17.0).strong().color(INK));
@@ -1689,7 +1782,8 @@ impl ClasseFacileApp {
                                 .color(MUTED),
                             );
                         });
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.vertical(|ui| {
+                        ui.horizontal(|ui| {
                             if ui.button("🗑 Supprimer").clicked() {
                                 self.delete_quiz = Some(i);
                             }
@@ -1707,7 +1801,7 @@ impl ClasseFacileApp {
                                 .button(if quiz.sessions.iter().any(|s| s.active) {
                                     "⏹ Terminer"
                                 } else {
-                                    "🌐 Démarrer la session"
+                                    "🌐 Démarrer le QCM en réseau"
                                 })
                                 .clicked()
                             {
@@ -1750,7 +1844,16 @@ impl ClasseFacileApp {
                             ui.horizontal_wrapped(|ui|{for result in &session.results{ui.label(format!("{} : {}/{}",result.student,result.score,quiz.questions.len()));}});
                             if !session.results.is_empty() && ui.button("Importer les notes au carnet").clicked(){self.import_quiz_results(i);}
                         }
+                        });
                     });
+                    });
+                    if quiz.sessions.iter().any(|s|s.active) {
+                        ui.separator();
+                        ui.label(RichText::new("📡 Session élève active").strong().color(GREEN));
+                        ui.label(RichText::new(format!("À communiquer à la classe : {}", self.server_address.as_deref().unwrap_or("URL locale indisponible"))).size(13.0).color(INK));
+                        ui.label(RichText::new(format!("Code d’accès : {}", quiz.sessions.iter().find(|s|s.active).map(|s|s.code.as_str()).unwrap_or("—"))).size(18.0).strong().color(BLUE));
+                        ui.label(RichText::new("Les élèves ouvrent l’adresse dans leur navigateur, sur le même réseau que cet ordinateur.").size(12.0).color(MUTED));
+                    }
                     if self.selected_quiz == Some(i) {
                         ui.separator();
                         if let Some((score, total)) = self.quiz_result {
@@ -2141,6 +2244,14 @@ impl eframe::App for ClasseFacileApp {
     }
 }
 fn main() -> eframe::Result<()> {
+    let _instance_lock = match acquire_instance_lock() {
+        Ok(Some(lock)) => lock,
+        Ok(None) => return Ok(()),
+        Err(error) => {
+            eprintln!("Impossible de vérifier si Classe Facile est déjà ouvert : {error}");
+            return Ok(());
+        }
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 760.0])

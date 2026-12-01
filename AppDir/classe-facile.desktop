@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Classe Facile
-Comment=Carnet de notes et outils de classe
+Comment=Version professeur — QCM réseau et carnet de notes
 Exec=classe-facile
 Icon=classe-facile
 Terminal=false
