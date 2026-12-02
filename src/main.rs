@@ -1260,7 +1260,7 @@ impl ClasseFacileApp {
                     .stroke(Stroke::new(1.0_f32, Color32::from_rgb(231, 235, 243))),
             )
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.label(
                         RichText::new("✦  Classe Facile")
                             .size(21.0)
@@ -1273,7 +1273,7 @@ impl ClasseFacileApp {
                             .strong()
                             .color(GREEN),
                     );
-                    ui.add_space(18.0);
+                    ui.add_space(8.0);
                     if self.current().is_some() {
                         ui.label(RichText::new("CLASSE").size(10.0).strong().color(MUTED));
                     }
@@ -1323,13 +1323,11 @@ impl ClasseFacileApp {
                             save(&self.data);
                         }
                     }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(
-                            RichText::new("●  Données enregistrées sur cet ordinateur")
-                                .size(12.0)
-                                .color(GREEN),
-                        );
-                    });
+                    ui.label(
+                        RichText::new("● Données locales")
+                            .size(11.0)
+                            .color(GREEN),
+                    );
                 });
             });
     }
@@ -1551,7 +1549,7 @@ impl ClasseFacileApp {
             &format!("{count} élève(s) • {class_name}"),
         );
         ui.add_space(18.0);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.add_sized(
                 [ui.available_width().min(320.0), 38.0],
                 egui::TextEdit::singleline(&mut self.student_search)
@@ -1591,23 +1589,25 @@ impl ClasseFacileApp {
                     .color(INK),
                 );
                 ui.add_space(12.0);
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
+                ui.columns(2, |columns| {
+                    columns[0].vertical(|ui| {
                         ui.label("Prénom");
-                        ui.add(
+                        ui.add_sized(
+                            [ui.available_width(), 34.0],
                             egui::TextEdit::singleline(&mut self.draft.first).hint_text("Prénom"),
                         );
                     });
-                    ui.vertical(|ui| {
+                    columns[1].vertical(|ui| {
                         ui.label("Nom");
-                        ui.add(
+                        ui.add_sized(
+                            [ui.available_width(), 34.0],
                             egui::TextEdit::singleline(&mut self.draft.last)
                                 .hint_text("Nom de famille"),
                         );
                     });
                 });
                 ui.add_space(12.0);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     let draft_photo = self.draft.photo.clone();
                     self.show_photo(ui, draft_photo.as_deref(), 80.0);
                     ui.vertical(|ui| {
@@ -3814,7 +3814,11 @@ impl eframe::App for ClasseFacileApp {
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
-                    .fill(BACKGROUND)
+                    .fill(if self.dark_theme {
+                        Color32::from_rgb(27, 35, 48)
+                    } else {
+                        BACKGROUND
+                    })
                     .inner_margin(egui::Margin::same(28)),
             )
             .show(ctx, |ui| {
