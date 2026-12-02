@@ -13,7 +13,7 @@ use tiny_http::{Header, Method, Request, Response, Server};
 struct PublicSession {
     active: bool,
     students: Vec<String>,
-    taken: Vec<String>,
+    taken: Vec<u64>,
     quiz: String,
 }
 #[derive(Serialize, Clone)]
@@ -94,14 +94,7 @@ pub fn public_quiz(quiz: &Quiz) -> Result<PublicQuiz, getrandom::Error> {
     }
     for &index in &order {
         let question = &quiz.questions[index];
-        let mut choice_map = (0..question.choices.len()).collect::<Vec<_>>();
-        if quiz.shuffle_answers {
-            for i in (1..choice_map.len()).rev() {
-                let mut random = [0u8; 4];
-                getrandom::fill(&mut random)?;
-                choice_map.swap(i, u32::from_ne_bytes(random) as usize % (i + 1));
-            }
-        }
+        let choice_map = (0..question.choices.len()).collect::<Vec<_>>();
         let correct = correct_answers(question);
         questions.push(PublicQuestion {
             prompt: question.prompt.clone(),
@@ -215,20 +208,10 @@ fn send(
                             .iter()
                             .filter_map(|result| result.student_id)
                             .collect::<Vec<_>>();
-                        let taken_names = state
-                            .session
-                            .results
-                            .iter()
-                            .map(|result| result.student.clone())
-                            .chain(state.session.tokens.iter().map(|(name, _)| name.clone()))
-                            .collect::<Vec<_>>();
                         let students = state
                             .students
                             .iter()
-                            .filter(|(id, name)| {
-                                !taken.contains(id)
-                                    && !state.session.tokens.iter().any(|(used, _)| used == name)
-                            })
+                            .filter(|(id, _)| !taken.contains(id))
                             .map(|(_, name)| name.clone())
                             .collect();
                         json(
@@ -236,7 +219,7 @@ fn send(
                             &PublicSession {
                                 active: true,
                                 students,
-                                taken: taken_names,
+                                taken,
                                 quiz: state.quiz.title.clone(),
                             },
                         )
