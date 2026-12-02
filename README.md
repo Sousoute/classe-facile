@@ -8,7 +8,7 @@ Application de classe en Rust avec interface graphique, conçue pour Linux et Zo
 
 Téléchargez la dernière AppImage depuis la page [Releases GitHub](https://github.com/Sousoute/classe-facile/releases), rendez-la exécutable (`chmod +x Classe-Facile-*.AppImage`), puis lancez-la. L'application s'ouvre dans une fenêtre graphique et conserve ses données localement dans `~/.classe-facile.json`.
 
-Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cela nécessite Rust/Cargo, `mksquashfs` (paquet `squashfs-tools`) et une connexion Internet au premier lancement, qui télécharge `appimagetool`.
+Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cela nécessite Rust/Cargo, `mksquashfs` (paquet `squashfs-tools`) et une connexion Internet au premier lancement, qui télécharge `appimagetool`. Pour rester compatible avec Zorin OS, construisez sur Ubuntu 22.04 ou une version antérieure (glibc ≤ 2.35) ; le script refuse désormais une AppImage qui requiert une glibc plus récente.
 
 ### Depuis les sources
 

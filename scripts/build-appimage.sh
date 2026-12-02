@@ -30,7 +30,18 @@ if [ ! -x "$TOOL" ]; then
     chmod +x "$TOOL"
 fi
 
+# Reject binaries requiring a newer glibc than Ubuntu 22.04/Zorin compatibility.
 cargo build --release --manifest-path "$ROOT/Cargo.toml"
+if command -v readelf >/dev/null 2>&1; then
+    REQUIRED_GLIBC=$(readelf --version-info "$ROOT/target/release/classe-facile" | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n 1 || true)
+    if [ -n "$REQUIRED_GLIBC" ]; then
+        REQUIRED_VERSION=${REQUIRED_GLIBC#GLIBC_}
+        if [ "$(printf '%s\n' 2.35 "$REQUIRED_VERSION" | sort -V | tail -n 1)" != "2.35" ]; then
+            echo "Erreur : l'exécutable requiert glibc $REQUIRED_VERSION. Construisez dans Ubuntu 22.04 ou plus ancien pour compatibilité Zorin." >&2
+            exit 1
+        fi
+    fi
+fi
 mkdir -p "$APPDIR/usr/bin"
 install -m 0755 "$ROOT/target/release/classe-facile" "$APPDIR/usr/bin/classe-facile"
 chmod +x "$APPDIR/AppRun"
