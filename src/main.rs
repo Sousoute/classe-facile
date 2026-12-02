@@ -874,28 +874,30 @@ impl ClasseFacileApp {
             .iter()
             .map(|student| (student.id, format!("{} {}", student.first, student.last)))
             .collect();
+        let mut public = server::public_quiz(&quiz)
+            .map_err(|error| format!("Préparation du QCM aléatoire impossible : {error}"))?;
+        if quiz.shuffle_answers {
+            for question in &mut public.questions {
+                let original_choices = question.choices.clone();
+                let original_map = question.choice_map.clone();
+                let mut order = (0..original_choices.len()).collect::<Vec<_>>();
+                for i in (1..order.len()).rev() {
+                    let mut random = [0u8; 4];
+                    getrandom::fill(&mut random).map_err(|error| error.to_string())?;
+                    order.swap(i, u32::from_ne_bytes(random) as usize % (i + 1));
+                }
+                question.choices = order
+                    .iter()
+                    .map(|&index| original_choices[index].clone())
+                    .collect();
+                question.choice_map = order.iter().map(|&index| original_map[index]).collect();
+            }
+        }
         let session = self.data.classes[class_index].quizzes[quiz_index]
             .sessions
             .last()
             .cloned()
             .unwrap_or_default();
-        let mut public = server::public_quiz(&quiz)
-            .map_err(|error| format!("Préparation du QCM aléatoire impossible : {error}"))?;
-        if quiz.shuffle_answers {
-            for question in &mut public.questions {
-                let mut map = (0..question.choices.len()).collect::<Vec<_>>();
-                for i in (1..map.len()).rev() {
-                    let mut random = [0u8; 4];
-                    getrandom::fill(&mut random).map_err(|error| error.to_string())?;
-                    map.swap(i, u32::from_ne_bytes(random) as usize % (i + 1));
-                }
-                question.choices = map
-                    .iter()
-                    .map(|&index| question.choices[index].clone())
-                    .collect();
-                question.choice_map = map;
-            }
-        }
         let shared = Arc::new(Mutex::new(ServerState {
             students,
             quiz,
