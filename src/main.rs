@@ -603,6 +603,7 @@ fn draw_qr(ctx: &egui::Context, text: &str) -> Option<egui::TextureHandle> {
         .collect::<Vec<_>>();
     let image = egui::ColorImage {
         size: [width, width],
+        source_size: Vec2::new(width as f32, width as f32),
         pixels,
     };
     Some(ctx.load_texture("session_qr", image, Default::default()))
@@ -1251,15 +1252,15 @@ impl ClasseFacileApp {
             egui::Label::new(RichText::new("📷").size(size * 0.45)),
         );
     }
-    fn top_bar(&mut self, ctx: &egui::Context) {
-        egui::TopBottomPanel::top("top")
+    fn top_bar(&mut self, root_ui: &mut egui::Ui) {
+        egui::Panel::top("top_v2")
             .frame(
                 egui::Frame::new()
                     .fill(Color32::WHITE)
                     .inner_margin(egui::Margin::symmetric(16, 8))
                     .stroke(Stroke::new(1.0_f32, Color32::from_rgb(231, 235, 243))),
             )
-            .show(ctx, |ui| {
+            .show_inside(root_ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new("✦ Classe Facile")
@@ -1310,18 +1311,19 @@ impl ClasseFacileApp {
                 }
             });
     }
-    fn sidebar(&mut self, ctx: &egui::Context) {
+    fn sidebar(&mut self, root_ui: &mut egui::Ui) {
         // New panel ID resets any stale persisted width/position from earlier layouts.
-        egui::SidePanel::left("sidebar_v2")
+        egui::Panel::left("sidebar_v4")
             .resizable(false)
-            .width_range(egui::Rangef::new(218.0, 218.0))
+            .exact_size(236.0)
             .frame(
                 egui::Frame::new()
                     .fill(Color32::WHITE)
-                    .inner_margin(egui::Margin::symmetric(14, 20))
+                    .inner_margin(egui::Margin::symmetric(12, 20))
                     .stroke(Stroke::new(1.0_f32, Color32::from_rgb(231, 235, 243))),
             )
-            .show(ctx, |ui| {
+            .show_inside(root_ui, |ui| {
+                ui.set_clip_rect(ui.max_rect());
                 ui.label(
                     RichText::new("ESPACE ENSEIGNANT")
                         .size(10.0)
@@ -1358,18 +1360,42 @@ impl ClasseFacileApp {
                 if ui.button("⚙ Paramètres").clicked() {
                     self.settings_open = !self.settings_open;
                 }
-                ui.horizontal(|ui| {
-                    if ui.small_button("↶ Annuler  Ctrl+Z").clicked() {
+                ui.vertical(|ui| {
+                    if ui
+                        .add_sized(
+                            [ui.available_width(), 32.0],
+                            egui::Button::new("↶ Annuler  ·  Ctrl+Z"),
+                        )
+                        .clicked()
+                    {
                         self.undo();
                     }
-                    if ui.small_button("↷ Rétablir  Ctrl+Y").clicked() {
+                    if ui
+                        .add_sized(
+                            [ui.available_width(), 32.0],
+                            egui::Button::new("↷ Rétablir  ·  Ctrl+Y"),
+                        )
+                        .clicked()
+                    {
                         self.redo();
                     }
                 });
                 ui.add_space(4.0);
                 ui.separator();
                 ui.add_space(12.0);
-                if Self::primary(ui, "＋  Nouvelle classe") {
+                if ui
+                    .add_sized(
+                        [ui.available_width(), 43.0],
+                        egui::Button::new(
+                            RichText::new("＋ Nouvelle classe")
+                                .strong()
+                                .color(Color32::WHITE),
+                        )
+                        .fill(BLUE)
+                        .corner_radius(11),
+                    )
+                    .clicked()
+                {
                     self.new_class_name.clear();
                     self.class_icon = "📘".into();
                     self.new_class_dialog = true;
@@ -3686,13 +3712,19 @@ impl ClasseFacileApp {
     }
 }
 impl eframe::App for ClasseFacileApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.draw(ui, _frame);
+    }
+}
+impl ClasseFacileApp {
+    fn draw(&mut self, root_ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = root_ui.ctx().clone();
         self.sync_from_server();
         if let Some(alert) = storage_alert() {
             egui::Window::new("Alerte de sauvegarde")
                 .collapsible(false)
                 .resizable(true)
-                .show(ctx, |ui| {
+                .show(&ctx, |ui| {
                     ui.colored_label(Color32::from_rgb(190, 67, 67), alert);
                     ui.label("L’application fonctionne en lecture seule pour protéger le fichier récupéré.");
                 });
@@ -3703,7 +3735,7 @@ impl eframe::App for ClasseFacileApp {
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Y)) {
             self.redo();
         }
-        let mut style = (*ctx.style()).clone();
+        let mut style = (*ctx.global_style()).clone();
         style.visuals = if self.dark_theme {
             egui::Visuals::dark()
         } else {
@@ -3723,10 +3755,10 @@ impl eframe::App for ClasseFacileApp {
         style
             .text_styles
             .insert(egui::TextStyle::Body, FontId::proportional(14.0));
-        ctx.set_style(style);
+        ctx.set_global_style(style);
         // egui clears unpainted panel gaps with the renderer's black clear color.
         // Paint the whole client area first so stale panel geometry cannot leave a black strip.
-        let client_rect = ctx.screen_rect();
+        let client_rect = ctx.content_rect();
         let background = if self.dark_theme {
             Color32::from_rgb(27, 35, 48)
         } else {
@@ -3737,10 +3769,10 @@ impl eframe::App for ClasseFacileApp {
             CornerRadius::ZERO,
             background,
         );
-        self.top_bar(ctx);
-        self.sidebar(ctx);
+        self.top_bar(root_ui);
+        self.sidebar(root_ui);
         if self.settings_open {
-            egui::Window::new("Paramètres et protection des données").collapsible(false).resizable(true).show(ctx,|ui|{ui.checkbox(&mut self.dark_theme,"Thème sombre");ui.separator();ui.label(RichText::new("Chiffrement optionnel du fichier de données").strong());if secure_store_exists(){ui.label("La sauvegarde chiffrée est active; un mot de passe sera demandé au prochain démarrage.");ui.label("⚠ Perdre ce mot de passe rendra les données irrécupérables.");ui.add(egui::TextEdit::singleline(&mut self.password_disable_confirm).password(true).hint_text("Mot de passe actuel pour désactiver"));if ui.button("Désactiver le chiffrement (créer une copie JSON)").clicked(){let encrypted=fs::read(secure_store_path()).ok();let password=store_password().lock().ok().and_then(|p|p.clone());if let (Some(bytes),Some(_stored_password))=(encrypted,password){if let Some(plain)=decrypt_store(&bytes,self.password_disable_confirm.as_bytes()){let temp=data_path().with_extension("json.tmp");if fs::write(&temp,plain).is_ok()&&fs::rename(temp,data_path()).is_ok(){let _=fs::remove_file(secure_store_path());self.encryption_enabled=false;self.secure_message="Une copie JSON non chiffrée est maintenant active.".into();}}}else{self.secure_message="Mot de passe incorrect ou fichier indisponible.".into();}}}else{ui.label("Le mot de passe ne peut pas être récupéré. Conservez-le avant activation.");ui.add(egui::TextEdit::singleline(&mut self.password_first).password(true).hint_text("Mot de passe (10 caractères minimum)"));ui.add(egui::TextEdit::singleline(&mut self.password_confirm).password(true).hint_text("Confirmer le mot de passe"));if ui.button("Activer le chiffrement").clicked(){self.save_encrypted();}}
+            egui::Window::new("Paramètres et protection des données").collapsible(false).resizable(true).show(&ctx,|ui|{ui.checkbox(&mut self.dark_theme,"Thème sombre");ui.separator();ui.label(RichText::new("Chiffrement optionnel du fichier de données").strong());if secure_store_exists(){ui.label("La sauvegarde chiffrée est active; un mot de passe sera demandé au prochain démarrage.");ui.label("⚠ Perdre ce mot de passe rendra les données irrécupérables.");ui.add(egui::TextEdit::singleline(&mut self.password_disable_confirm).password(true).hint_text("Mot de passe actuel pour désactiver"));if ui.button("Désactiver le chiffrement (créer une copie JSON)").clicked(){let encrypted=fs::read(secure_store_path()).ok();let password=store_password().lock().ok().and_then(|p|p.clone());if let (Some(bytes),Some(_stored_password))=(encrypted,password){if let Some(plain)=decrypt_store(&bytes,self.password_disable_confirm.as_bytes()){let temp=data_path().with_extension("json.tmp");if fs::write(&temp,plain).is_ok()&&fs::rename(temp,data_path()).is_ok(){let _=fs::remove_file(secure_store_path());self.encryption_enabled=false;self.secure_message="Une copie JSON non chiffrée est maintenant active.".into();}}}else{self.secure_message="Mot de passe incorrect ou fichier indisponible.".into();}}}else{ui.label("Le mot de passe ne peut pas être récupéré. Conservez-le avant activation.");ui.add(egui::TextEdit::singleline(&mut self.password_first).password(true).hint_text("Mot de passe (10 caractères minimum)"));ui.add(egui::TextEdit::singleline(&mut self.password_confirm).password(true).hint_text("Confirmer le mot de passe"));if ui.button("Activer le chiffrement").clicked(){self.save_encrypted();}}
             ui.separator();ui.label(RichText::new("Effacer les données personnelles d’un élève").strong());let names=self.current().map(|c|c.students.iter().map(|s|format!("{} {}",s.first,s.last)).collect::<Vec<_>>()).unwrap_or_default();if let Some(index)=self.erase_student_pending{ui.label(format!("Confirmez l’effacement complet de {} ?",names.get(index).map(String::as_str).unwrap_or("cet élève")));ui.horizontal(|ui|{if ui.button("Annuler").clicked(){self.erase_student_pending=None;}if ui.button("Effacer définitivement").clicked(){self.student_erase_confirmed=true;}});if self.student_erase_confirmed{self.push_undo_snapshot();self.erase_student_personal_data(index);}}else{egui::ComboBox::from_id_salt("erase_student").selected_text("Choisir un élève à effacer…").show_ui(ui,|ui|{for (i,name) in names.iter().enumerate(){if ui.selectable_label(false,name).clicked(){self.erase_student_pending=Some(i);}}});}
             if !self.secure_message.is_empty(){ui.colored_label(GREEN,&self.secure_message);}
         });
@@ -3750,7 +3782,7 @@ impl eframe::App for ClasseFacileApp {
                 .collapsible(false)
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-                .show(ctx, |ui| {
+                .show(&ctx, |ui| {
                     ui.label("Nom de la classe");
                     ui.add(
                         egui::TextEdit::singleline(&mut self.new_class_name)
@@ -3812,7 +3844,7 @@ impl eframe::App for ClasseFacileApp {
                     })
                     .inner_margin(egui::Margin::same(28)),
             )
-            .show(ctx, |ui| {
+            .show_inside(root_ui, |ui| {
                 egui::ScrollArea::vertical()
                     .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                     .show(ui, |ui| match self.page {
@@ -3827,7 +3859,7 @@ impl eframe::App for ClasseFacileApp {
             if !message.starts_with("seat:") && !message.starts_with("student:") {
                 egui::Area::new(egui::Id::new("toast"))
                     .anchor(egui::Align2::RIGHT_BOTTOM, [-24.0, -20.0])
-                    .show(ctx, |ui| {
+                    .show(&ctx, |ui| {
                         egui::Frame::new()
                             .fill(Color32::from_rgb(28, 47, 75))
                             .corner_radius(12)
