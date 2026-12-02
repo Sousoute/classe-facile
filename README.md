@@ -16,13 +16,19 @@ Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un 
 
 ## Fonctions disponibles
 
+La vague 1 est implémentée dans les sources et l’AppImage locale. Le minuteur est une limite globale de session. Testez le chiffrement, les QCM mélangés et le réseau local dans votre environnement de classe avant de les utiliser lors d’une évaluation.
+
 - Interface graphique avec navigation latérale, couleurs et panneaux lisibles
 - Plusieurs classes
 - Fiches élèves : ajout, modification des noms/photos et suppression avec confirmation des notes et places associées
 - Carnet de notes en matrice visuelle : élèves avec photos en lignes, évaluations en colonnes, notes colorées, moyennes pondérées, et modification des notes/coefficient
-- Plan de classe de 24 places avec glisser-déposer ou sélection puis clic
+- Plans de classe configurables (lignes × colonnes), plusieurs plans enregistrables et glisser-déposer
 - Coefficients d'évaluation et calcul de la moyenne pondérée par élève
 - Icônes personnalisables pour distinguer les classes
+- Carnet : export CSV, statistiques (moyenne, médiane, écart-type, min/max, histogramme), seuils d’accessibilité, périodes trimestrielles et appréciations par élève
+- QCM : multi-réponses, mélange des questions/réponses, minuteur, statistiques par question, import/export JSON et QR code de session
+- Plan de classe : dimensions configurables, plusieurs plans enregistrables
+- Paramètres : annuler/rétablir, thème sombre, effacement RGPD par élève et chiffrement optionnel Argon2id/XChaCha20-Poly1305 par mot de passe
 - Dossiers de QCM par classe : création, filtrage, renommage, suppression et déplacement des questionnaires entre les dossiers
 - Sauvegarde automatique locale au fil des changements
 
@@ -36,7 +42,13 @@ Dans **QCM en ligne**, utilisez la liste **Dossier** pour filtrer les questionna
 
 Dans l’application prof, ouvrez **QCM** puis cliquez sur **Démarrer la session**. Communiquez aux élèves l’adresse locale et le code affichés. Depuis un navigateur sur le même réseau, ils ouvrent cette adresse, saisissent le code et choisissent leur nom. La correction automatique affiche leur score et envoie les résultats au poste professeur. Celui-ci peut importer les notes au carnet.
 
-Le poste professeur doit rester allumé, l’application ouverte et les postes doivent pouvoir communiquer sur le réseau local. Si Zorin OS demande d’autoriser la connexion entrante, autorisez-la pour le réseau privé de la classe. Ce petit serveur de classe n’est pas destiné à être exposé directement sur Internet. Les notes sont importées au carnet par le bouton de la session ; l’import crée une évaluation sur le nombre de questions.
+Le poste professeur doit rester allumé, l’application ouverte et les postes doivent pouvoir communiquer sur le réseau local. Le minuteur est configuré en secondes par QCM ; un temps de 0 signifie sans limite. Les QCM proposent aussi le mélange de questions et de réponses. Si Zorin OS demande d’autoriser la connexion entrante, autorisez-la pour le réseau privé de la classe. Ce petit serveur de classe n’est pas destiné à être exposé directement sur Internet. Les notes sont importées au carnet par le bouton de la session ; l’import crée une évaluation sur le nombre de questions.
+
+## Protection des données
+
+Le chiffrement optionnel utilise Argon2id et XChaCha20-Poly1305. À l’activation, l’ancien fichier JSON est supprimé après écriture réussie du fichier chiffré. La sauvegarde chiffrée est déverrouillée par une demande de mot de passe via Zenity au démarrage (paquet `zenity` requis sous Zorin/Ubuntu). Le mot de passe n’est pas récupérable : conservez-le soigneusement. La désactivation crée une nouvelle copie JSON en clair.
+
+**Limite RGPD connue :** l’effacement par élève enlève sa fiche, sa photo, ses notes, places, appréciations et résultats QCM enregistrés dans les données courantes. Les entrées de sauvegarde automatiques antérieures ne sont pas purgées ; détruisez également les anciennes copies si une suppression légalement conforme l’exige. L’outil ne peut pas retirer les données déjà exportées en CSV/JSON ni les copies hors de ce poste.
 
 ## Limites et confidentialité
 
