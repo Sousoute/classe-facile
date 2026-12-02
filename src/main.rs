@@ -1256,79 +1256,58 @@ impl ClasseFacileApp {
             .frame(
                 egui::Frame::new()
                     .fill(Color32::WHITE)
-                    .inner_margin(egui::Margin::symmetric(24, 14))
+                    .inner_margin(egui::Margin::symmetric(16, 8))
                     .stroke(Stroke::new(1.0_f32, Color32::from_rgb(231, 235, 243))),
             )
             .show(ctx, |ui| {
-                ui.horizontal_wrapped(|ui| {
+                ui.horizontal(|ui| {
                     ui.label(
-                        RichText::new("✦  Classe Facile")
-                            .size(21.0)
+                        RichText::new("✦ Classe Facile")
+                            .size(19.0)
                             .strong()
                             .color(BLUE),
                     );
-                    ui.label(
-                        RichText::new("VERSION PROFESSEUR")
-                            .size(9.0)
-                            .strong()
-                            .color(GREEN),
-                    );
-                    ui.add_space(8.0);
-                    if self.current().is_some() {
-                        ui.label(RichText::new("CLASSE").size(10.0).strong().color(MUTED));
-                    }
-                    if !self.data.classes.is_empty() {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(RichText::new("Données locales").size(11.0).color(GREEN));
+                    });
+                });
+                if !self.data.classes.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
                         let mut active = self.data.active_class;
                         egui::ComboBox::from_id_salt("select_class")
-                            .selected_text(
-                                self.data
-                                    .classes
-                                    .get(active)
-                                    .map(|c| format!("{}  {}", c.icon, c.name))
-                                    .unwrap_or_else(|| "Choisir une classe".into()),
-                            )
+                            .selected_text(self.data.classes.get(active)
+                                .map(|class| format!("{}  {}", class.icon, class.name))
+                                .unwrap_or_else(|| "Choisir une classe".into()))
                             .show_ui(ui, |ui| {
-                                for (i, c) in self.data.classes.iter().enumerate() {
-                                    ui.selectable_value(
-                                        &mut active,
-                                        i,
-                                        format!("{}  {}", c.icon, c.name),
-                                    );
+                                for (index, class) in self.data.classes.iter().enumerate() {
+                                    ui.selectable_value(&mut active, index, format!("{}  {}", class.icon, class.name));
                                 }
                             });
                         if active != self.data.active_class {
-                            if self.server.is_some(){self.toast("Fermez d’abord la session QCM réseau avant de changer de classe.");}
-                            else {self.push_undo_snapshot();self.data.active_class = active;
-                            self.selected_student = None;
-                            self.page = Page::Accueil;
-                            save(&self.data);}
+                            if self.server.is_some() {
+                                self.toast("Fermez d’abord la session QCM réseau avant de changer de classe.");
+                            } else {
+                                self.push_undo_snapshot();
+                                self.data.active_class = active;
+                                self.selected_student = None;
+                                self.page = Page::Accueil;
+                                save(&self.data);
+                            }
                         }
-                        let mut icon = self
-                            .current()
-                            .map(|c| c.icon.clone())
-                            .unwrap_or_else(|| "📘".into());
+                        let mut icon = self.current().map(|class| class.icon.clone()).unwrap_or_else(|| "📘".into());
                         egui::ComboBox::from_id_salt("class_icon")
                             .selected_text(format!("Icône {icon}"))
                             .show_ui(ui, |ui| {
-                                for option in
-                                    ["📘", "🧪", "🎨", "🌍", "📐", "🧬", "🎵", "⭐", "⚽", "💻"]
-                                {
+                                for option in ["📘", "🧪", "🎨", "🌍", "📐", "🧬", "🎵", "⭐", "⚽", "💻"] {
                                     ui.selectable_value(&mut icon, option.into(), option);
                                 }
                             });
-                        if self.current().is_some_and(|c| c.icon != icon) {
-                            if let Some(c) = self.current_mut() {
-                                c.icon = icon;
-                            }
+                        if self.current().is_some_and(|class| class.icon != icon) {
+                            if let Some(class) = self.current_mut() { class.icon = icon; }
                             save(&self.data);
                         }
-                    }
-                    ui.label(
-                        RichText::new("● Données locales")
-                            .size(11.0)
-                            .color(GREEN),
-                    );
-                });
+                    });
+                }
             });
     }
     fn sidebar(&mut self, ctx: &egui::Context) {
@@ -1589,35 +1568,33 @@ impl ClasseFacileApp {
                     .color(INK),
                 );
                 ui.add_space(12.0);
-                ui.columns(2, |columns| {
-                    columns[0].vertical(|ui| {
-                        ui.label("Prénom");
-                        ui.add_sized(
-                            [ui.available_width(), 34.0],
-                            egui::TextEdit::singleline(&mut self.draft.first).hint_text("Prénom"),
-                        );
-                    });
-                    columns[1].vertical(|ui| {
-                        ui.label("Nom");
-                        ui.add_sized(
-                            [ui.available_width(), 34.0],
-                            egui::TextEdit::singleline(&mut self.draft.last)
-                                .hint_text("Nom de famille"),
-                        );
-                    });
+                ui.vertical(|ui| {
+                    ui.label("Prénom");
+                    ui.add_sized(
+                        [ui.available_width(), 38.0],
+                        egui::TextEdit::singleline(&mut self.draft.first)
+                            .hint_text("Saisir le prénom"),
+                    );
+                    ui.add_space(8.0);
+                    ui.label("Nom");
+                    ui.add_sized(
+                        [ui.available_width(), 38.0],
+                        egui::TextEdit::singleline(&mut self.draft.last)
+                            .hint_text("Saisir le nom de famille"),
+                    );
                 });
-                ui.add_space(12.0);
-                ui.horizontal_wrapped(|ui| {
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
                     let draft_photo = self.draft.photo.clone();
-                    self.show_photo(ui, draft_photo.as_deref(), 80.0);
+                    self.show_photo(ui, draft_photo.as_deref(), 64.0);
                     ui.vertical(|ui| {
                         ui.label(RichText::new("Photo de l’élève").strong().color(INK));
                         ui.label(
-                            RichText::new("Les images sont stockées sur cet ordinateur.")
+                            RichText::new("Stockée sur cet ordinateur.")
                                 .size(12.0)
                                 .color(MUTED),
                         );
-                        if ui.button("📷  Choisir une photo…").clicked() {
+                        if ui.button("📷 Choisir une photo…").clicked() {
                             if let Some(path) = rfd::FileDialog::new()
                                 .add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp", "gif"])
                                 .pick_file()
@@ -1630,7 +1607,7 @@ impl ClasseFacileApp {
                     });
                 });
                 ui.add_space(14.0);
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     if ui
                         .add(
                             egui::Button::new(
@@ -3822,13 +3799,15 @@ impl eframe::App for ClasseFacileApp {
                     .inner_margin(egui::Margin::same(28)),
             )
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| match self.page {
-                    Page::Accueil => self.home(ui),
-                    Page::Eleves => self.students_page(ui),
-                    Page::Notes => self.grades_page(ui),
-                    Page::Plan => self.seating_page(ui),
-                    Page::Qcm => self.quiz_page(ui),
-                });
+                egui::ScrollArea::vertical()
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| match self.page {
+                        Page::Accueil => self.home(ui),
+                        Page::Eleves => self.students_page(ui),
+                        Page::Notes => self.grades_page(ui),
+                        Page::Plan => self.seating_page(ui),
+                        Page::Qcm => self.quiz_page(ui),
+                    });
             });
         if let Some(message) = self.notice.clone() {
             if !message.starts_with("seat:") && !message.starts_with("student:") {
