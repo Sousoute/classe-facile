@@ -881,16 +881,15 @@ impl ClasseFacileApp {
             .unwrap_or_default();
         let public = server::public_quiz(&quiz)
             .map_err(|error| format!("Préparation du QCM aléatoire impossible : {error}"))?;
-        let choice_maps = public
-            .questions
-            .iter()
-            .map(|question| question.choice_map.clone())
-            .collect();
         let shared = Arc::new(Mutex::new(ServerState {
             students,
             quiz,
             session,
-            choice_maps,
+            choice_maps: public
+                .questions
+                .iter()
+                .map(|question| question.choice_map.clone())
+                .collect(),
             question_order: public.order.clone(),
             public_quiz: public,
         }));
@@ -1021,13 +1020,22 @@ impl ClasseFacileApp {
             return;
         };
         let path = secure_store_path();
+        if let Err(error) = rotate_backups(&data_path()) {
+            self.secure_message = format!("Sauvegarde avant chiffrement impossible : {error}");
+            return;
+        }
         let temp = path.with_extension("tmp");
         if fs::write(&temp, cipher).is_ok() && fs::rename(temp, &path).is_ok() {
             if let Ok(mut saved) = store_password().lock() {
                 *saved = Some(self.password_first.clone());
             }
             self.encryption_enabled = true;
-            let _ = fs::remove_file(data_path());
+            if let Err(error) = fs::remove_file(data_path()) {
+                self.secure_message = format!(
+                    "Chiffrement écrit, mais suppression du JSON en clair impossible : {error}"
+                );
+                return;
+            }
             self.secure_message =
                 "Sauvegarde chiffrée activée. Notez le mot de passe et gardez-le en lieu sûr."
                     .into();
@@ -1038,6 +1046,7 @@ impl ClasseFacileApp {
         }
     }
     fn stop_quiz_session(&mut self, quiz_index: usize, code: &str) {
+        self.sync_from_server();
         if let Some(shared) = self.server.as_ref() {
             if let Ok(mut state) = shared.lock() {
                 state.session.active = false;
