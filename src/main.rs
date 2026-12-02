@@ -293,6 +293,21 @@ fn load() -> Data {
     match result {
         Ok(mut data) => {
             migrate_data(&mut data);
+            if data.classes.iter().any(|class| {
+                class.name == "0"
+                    && class.students.is_empty()
+                    && class.grades.is_empty()
+                    && class.quizzes.is_empty()
+            }) {
+                data.classes.retain(|class| {
+                    !(class.name == "0"
+                        && class.students.is_empty()
+                        && class.grades.is_empty()
+                        && class.quizzes.is_empty())
+                });
+                data.active_class = data.active_class.min(data.classes.len().saturating_sub(1));
+                set_storage_alert("Une classe vide nommée « 0 » a été supprimée au chargement. Les autres classes et leurs données ont été conservées.".into());
+            }
             data
         }
         Err(error) => {
@@ -757,6 +772,10 @@ struct ClasseFacileApp {
     quiz_preview_answers: Vec<Vec<usize>>,
     quiz_result: Option<(usize, usize)>,
     new_class_dialog: bool,
+    class_manager_open: bool,
+    class_edit_index: Option<usize>,
+    class_edit_name: String,
+    class_delete_pending: Option<String>,
     qr_texture: Option<egui::TextureHandle>,
     seating_rows: String,
     seating_columns: String,
@@ -839,6 +858,10 @@ impl Default for ClasseFacileApp {
             quiz_preview_answers: vec![],
             quiz_result: None,
             new_class_dialog: false,
+            class_manager_open: false,
+            class_edit_index: None,
+            class_edit_name: String::new(),
+            class_delete_pending: None,
             qr_texture: None,
             seating_rows: "4".into(),
             seating_columns: "6".into(),
@@ -1361,6 +1384,11 @@ impl ClasseFacileApp {
                             if let Some(class) = self.current_mut() { class.icon = icon; }
                             save(&self.data);
                         }
+                        if ui.button("⚙ Gérer les classes").clicked() {
+                            self.class_manager_open = true;
+                            self.class_edit_index = None;
+                            self.class_delete_pending = None;
+                        }
                     });
                 }
             });
@@ -1437,7 +1465,13 @@ impl ClasseFacileApp {
                 });
                 ui.add_space(4.0);
                 ui.separator();
-                ui.add_space(12.0);
+                ui.add_space(6.0);
+                if !self.data.classes.is_empty()
+                    && ui.button("⚙ Gérer les classes existantes").clicked()
+                {
+                    self.class_manager_open = true;
+                }
+                ui.add_space(8.0);
                 if ui
                     .add_sized(
                         [ui.available_width(), 43.0],
@@ -1513,6 +1547,7 @@ impl ClasseFacileApp {
                         {
                             let name = self.new_class_name.trim().to_owned();
                             if !name.is_empty() {
+                                self.push_undo_snapshot();
                                 self.data.classes.push(Classroom::new(name));
                                 self.data.active_class = self.data.classes.len() - 1;
                                 save(&self.data);
@@ -4132,6 +4167,66 @@ impl ClasseFacileApp {
             if !self.secure_message.is_empty(){ui.colored_label(GREEN,&self.secure_message);}
         });
         }
+        if self.class_manager_open {
+            egui::Window::new("Gérer les classes")
+                .collapsible(false)
+                .resizable(true)
+                .show(&ctx, |ui| {
+                    ui.label("Renommez ou supprimez une classe. La suppression retire aussi les élèves, notes, plans et QCM de cette classe.");
+                    ui.separator();
+                    let classes = self.data.classes.iter().enumerate().map(|(index, class)| (index, class.name.clone(), class.icon.clone())).collect::<Vec<_>>();
+                    for (index, name, icon) in classes {
+                        ui.horizontal(|ui| {
+                            ui.label(format!("{icon}  {name}"));
+                            if self.class_edit_index == Some(index) {
+                                ui.add(egui::TextEdit::singleline(&mut self.class_edit_name).desired_width(180.0));
+                                if ui.button("Enregistrer").clicked() {
+                                    let renamed = self.class_edit_name.trim().to_owned();
+                                    if !renamed.is_empty() {
+                                        self.push_undo_snapshot();
+                                        if let Some(class) = self.data.classes.get_mut(index) { class.name = renamed; }
+                                        save(&self.data);
+                                        self.class_edit_index = None;
+                                    }
+                                }
+                                if ui.button("Annuler").clicked() { self.class_edit_index = None; }
+                            } else {
+                                if ui.button("✎ Renommer").clicked() {
+                                    self.class_edit_name = name.clone();
+                                    self.class_edit_index = Some(index);
+                                }
+                                if ui.button("🗑 Supprimer").clicked() { self.class_delete_pending = Some(name.clone()); }
+                            }
+                        });
+                        if self.class_delete_pending.as_deref() == Some(name.as_str()) {
+                            ui.horizontal(|ui| {
+                                ui.colored_label(Color32::from_rgb(180, 55, 55), format!("Supprimer « {name} » et toutes ses données ?"));
+                                if ui.button("Confirmer").clicked() {
+                                    if self.server.is_some() {
+                                        self.toast("Arrêtez d’abord le serveur QCM avant de supprimer une classe.");
+                                    } else {
+                                        self.push_undo_snapshot();
+                                        let remove_index = self.data.classes.iter().position(|class| class.name == name);
+                                        if let Some(remove_index) = remove_index {
+                                            self.data.classes.remove(remove_index);
+                                            if self.data.classes.is_empty() { self.data.active_class = 0; }
+                                            else if self.data.active_class > remove_index { self.data.active_class -= 1; }
+                                            else if self.data.active_class == remove_index { self.data.active_class = remove_index.min(self.data.classes.len() - 1); }
+                                        }
+                                        self.page = Page::Accueil;
+                                        self.selected_student = None;
+                                        save(&self.data);
+                                        self.class_delete_pending = None;
+                                    }
+                                }
+                                if ui.button("Garder").clicked() { self.class_delete_pending = None; }
+                            });
+                        }
+                    }
+                    ui.separator();
+                    if ui.button("Fermer").clicked() { self.class_manager_open = false; }
+                });
+        }
         if self.new_class_dialog {
             egui::Window::new("Créer une classe")
                 .collapsible(false)
@@ -4173,6 +4268,7 @@ impl ClasseFacileApp {
                         {
                             let name = self.new_class_name.trim().to_owned();
                             if !name.is_empty() {
+                                self.push_undo_snapshot();
                                 let mut class = Classroom::new(name);
                                 class.icon = self.class_icon.clone();
                                 self.data.classes.push(class);
