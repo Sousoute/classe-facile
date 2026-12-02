@@ -23,10 +23,14 @@ Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un 
 - Plan de classe de 24 places avec glisser-déposer ou sélection puis clic
 - Coefficients d'évaluation et calcul de la moyenne pondérée par élève
 - Icônes personnalisables pour distinguer les classes
-- QCM : création de questionnaires, session web locale par code, sélection du nom élève, correction automatique et résultats dans l’application professeur
+- Dossiers de QCM par classe : création, filtrage, renommage, suppression et déplacement des questionnaires entre les dossiers
 - Sauvegarde automatique locale au fil des changements
 
 Les photos choisies sont copiées dans `~/.local/share/classe-facile/photos` pour qu'elles restent disponibles même si le fichier original est déplacé.
+
+## Classement des QCM
+
+Dans **QCM en ligne**, utilisez la liste **Dossier** pour filtrer les questionnaires. Créez des dossiers (par exemple `6e`, `Livre X`, `Chapitre 2`), choisissez le dossier courant avant de créer un QCM ou changez le dossier d’un questionnaire avec sa liste déroulante. Vous pouvez aussi renommer un dossier ; les QCM qui y sont classés suivent le nouveau nom. Les dossiers sont indépendants pour chaque classe. La suppression d’un dossier conserve ses questionnaires, qui passent dans **Sans dossier**.
 
 ## QCM en réseau local
 

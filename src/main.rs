@@ -30,6 +30,8 @@ struct Classroom {
     icon: String,
     #[serde(default)]
     quizzes: Vec<Quiz>,
+    #[serde(default)]
+    quiz_folders: Vec<String>,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct Student {
@@ -62,6 +64,8 @@ struct Quiz {
     published: bool,
     #[serde(default)]
     sessions: Vec<QuizSession>,
+    #[serde(default)]
+    folder: Option<String>,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct QuizSession {
@@ -92,6 +96,7 @@ impl Classroom {
             seats: vec![None; 24],
             icon: "📘".into(),
             quizzes: vec![],
+            quiz_folders: vec![],
         }
     }
 }
@@ -226,6 +231,10 @@ struct ClasseFacileApp {
     delete_student_confirmed: bool,
     delete_quiz: Option<usize>,
     quiz_session_code: String,
+    selected_quiz_folder: String,
+    new_quiz_folder: String,
+    show_new_quiz_folder: bool,
+    renaming_quiz_folder: bool,
     page: Page,
     student_search: String,
     selected_student: Option<usize>,
@@ -271,6 +280,10 @@ impl Default for ClasseFacileApp {
             delete_student_confirmed: false,
             delete_quiz: None,
             quiz_session_code: String::new(),
+            selected_quiz_folder: "Tous les QCM".into(),
+            new_quiz_folder: String::new(),
+            show_new_quiz_folder: false,
+            renaming_quiz_folder: false,
             page: Page::Accueil,
             student_search: String::new(),
             selected_student: None,
@@ -667,7 +680,7 @@ impl ClasseFacileApp {
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     ui.label(
-                        RichText::new("Version 0.5.0 • conçue pour les enseignants")
+                        RichText::new("Version 0.6.0 • conçue pour les enseignants")
                             .size(10.0)
                             .color(MUTED),
                     );
@@ -1564,17 +1577,122 @@ impl ClasseFacileApp {
         }
     }
     fn quiz_page(&mut self, ui: &mut egui::Ui) {
-        let (class_name, quizzes, quiz_students) = self
+        let (class_name, quizzes, quiz_students, saved_folders) = self
             .current()
-            .map(|c| (c.name.clone(), c.quizzes.clone(), c.students.len()))
+            .map(|c| {
+                (
+                    c.name.clone(),
+                    c.quizzes.clone(),
+                    c.students.len(),
+                    c.quiz_folders.clone(),
+                )
+            })
             .unwrap_or_default();
         Self::heading(
             ui,
             "QCM en ligne",
             &format!(
-                "Créez un questionnaire, lancez la session sur le réseau local et récupérez les résultats • {class_name}"
+                "Créez des dossiers pour classer vos questionnaires par niveau, livre ou chapitre • {class_name}"
             ),
         );
+        ui.add_space(14.0);
+        let mut folders = saved_folders;
+        folders.extend(
+            quizzes
+                .iter()
+                .filter_map(|quiz| quiz.folder.clone())
+                .filter(|name| !name.trim().is_empty()),
+        );
+        folders.sort_by_key(|name| name.to_lowercase());
+        folders.dedup();
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("📁 Dossier").strong().color(MUTED));
+            egui::ComboBox::from_id_salt("quiz_folders")
+                .selected_text(&self.selected_quiz_folder)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut self.selected_quiz_folder,
+                        "Tous les QCM".into(),
+                        "Tous les QCM",
+                    );
+                    for folder in &folders {
+                        ui.selectable_value(&mut self.selected_quiz_folder, folder.clone(), folder);
+                    }
+                });
+            if ui.button("＋ Créer un dossier").clicked() {
+                self.new_quiz_folder.clear();
+                self.show_new_quiz_folder = true;
+            }
+            if self.selected_quiz_folder != "Tous les QCM" && ui.button("✎ Renommer").clicked() {
+                self.new_quiz_folder = self.selected_quiz_folder.clone();
+                self.renaming_quiz_folder = true;
+                self.show_new_quiz_folder = true;
+            }
+            if self.selected_quiz_folder != "Tous les QCM"
+                && ui.button("🗑 Supprimer dossier").clicked()
+            {
+                let old = self.selected_quiz_folder.clone();
+                if let Some(class) = self.current_mut() {
+                    class.quiz_folders.retain(|name| name != &old);
+                    for quiz in &mut class.quizzes {
+                        if quiz.folder.as_deref() == Some(old.as_str()) {
+                            quiz.folder = None;
+                        }
+                    }
+                }
+                self.selected_quiz_folder = "Tous les QCM".into();
+                save(&self.data);
+                self.toast("Dossier supprimé. Les QCM ont été conservés dans « Sans dossier ».");
+            }
+        });
+        if self.show_new_quiz_folder {
+            ui.horizontal(|ui| {
+                ui.label(if self.renaming_quiz_folder {
+                    "Nouveau nom du dossier"
+                } else {
+                    "Nom du nouveau dossier"
+                });
+                ui.text_edit_singleline(&mut self.new_quiz_folder);
+                if ui.button("Enregistrer").clicked() {
+                    let name = self.new_quiz_folder.trim().to_owned();
+                    if !name.is_empty() {
+                        let renamed_from = if self.renaming_quiz_folder {
+                            Some(self.selected_quiz_folder.clone())
+                        } else {
+                            None
+                        };
+                        if let Some(class) = self.current_mut() {
+                            if let Some(old) = renamed_from.as_deref() {
+                                for quiz in &mut class.quizzes {
+                                    if quiz.folder.as_deref() == Some(old) {
+                                        quiz.folder = Some(name.clone());
+                                    }
+                                }
+                                class.quiz_folders.retain(|folder| folder != old);
+                            }
+                            if !class
+                                .quiz_folders
+                                .iter()
+                                .any(|item| item.eq_ignore_ascii_case(&name))
+                            {
+                                class.quiz_folders.push(name.clone());
+                            }
+                        }
+                        self.selected_quiz_folder = name.clone();
+                        save(&self.data);
+                        self.new_quiz_folder.clear();
+                        self.show_new_quiz_folder = false;
+                        self.renaming_quiz_folder = false;
+                        self.toast(format!("Dossier « {name} » enregistré."));
+                    }
+                }
+                if ui.button("Annuler").clicked() {
+                    self.new_quiz_folder.clear();
+                    self.show_new_quiz_folder = false;
+                    self.renaming_quiz_folder = false;
+                }
+            });
+        }
         ui.add_space(14.0);
         Self::card(ui, |ui| {
             ui.label(
@@ -1718,6 +1836,11 @@ impl ClasseFacileApp {
                         let title = self.quiz_title.trim().to_owned();
                         if !title.is_empty() && !self.quiz_draft_questions.is_empty() {
                             let questions = self.quiz_draft_questions.clone();
+                            let folder = if self.selected_quiz_folder == "Tous les QCM" {
+                                None
+                            } else {
+                                Some(self.selected_quiz_folder.clone())
+                            };
                             if let Some(c) = self.current_mut() {
                                 let responses = vec![None; c.students.len()];
                                 c.quizzes.push(Quiz {
@@ -1726,6 +1849,7 @@ impl ClasseFacileApp {
                                     responses,
                                     published: false,
                                     sessions: vec![],
+                                    folder,
                                 });
                             }
                             save(&self.data);
@@ -1746,6 +1870,7 @@ impl ClasseFacileApp {
             });
         }
         ui.add_space(14.0);
+        let folder_filter = self.selected_quiz_folder.clone();
         let mut preview_quiz = None;
         if quizzes.is_empty() && self.selected_quiz != Some(usize::MAX) {
             Self::card(ui, |ui| {
@@ -1762,12 +1887,13 @@ impl ClasseFacileApp {
             });
         }
         egui::ScrollArea::vertical().show(ui, |ui| {
-            for (i, quiz) in quizzes.iter().enumerate().rev() {
+            for (i, quiz) in quizzes.iter().enumerate().rev().filter(|(_, quiz)| folder_filter == "Tous les QCM" || quiz.folder.as_deref() == Some(folder_filter.as_str())) {
                 Self::card(ui, |ui| {
                     ui.vertical(|ui| {
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             ui.label(RichText::new(&quiz.title).size(17.0).strong().color(INK));
+                            ui.label(RichText::new(format!("📁 {}",quiz.folder.as_deref().unwrap_or("Sans dossier"))).size(11.0).color(BLUE));
                             ui.label(
                                 RichText::new(format!(
                                     "{} question(s) • {}",
@@ -1784,6 +1910,16 @@ impl ClasseFacileApp {
                         });
                         ui.vertical(|ui| {
                         ui.horizontal(|ui| {
+                            let mut folder_selection=quiz.folder.clone().unwrap_or_else(||"Sans dossier".into());
+                            egui::ComboBox::from_id_salt(format!("quiz_folder_{i}")).selected_text(format!("📁 {}",folder_selection)).show_ui(ui,|ui|{
+                                ui.selectable_value(&mut folder_selection,"Sans dossier".into(),"Sans dossier");
+                                for folder in &folders {ui.selectable_value(&mut folder_selection,folder.clone(),folder);}
+                            });
+                            if folder_selection!=quiz.folder.clone().unwrap_or_else(||"Sans dossier".into()) {
+                                let target=if folder_selection=="Sans dossier"{None}else{Some(folder_selection.clone())};
+                                if let Some(class)=self.current_mut(){if let Some(item)=class.quizzes.get_mut(i){item.folder=target;}}
+                                save(&self.data);self.toast(format!("QCM déplacé dans « {folder_selection} »."));
+                            }
                             if ui.button("🗑 Supprimer").clicked() {
                                 self.delete_quiz = Some(i);
                             }
