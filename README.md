@@ -16,7 +16,7 @@ Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un 
 
 ## Fonctions disponibles
 
-Les fonctions ci-dessous sont disponibles dans l'application locale. Le minuteur est une limite globale de session. Testez le chiffrement, les QCM mélangés et le réseau local dans votre environnement de classe avant de les utiliser lors d’une évaluation.
+Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs de saisie utilisent l’IME système pour les accents et la composition de texte sous Wayland. Le minuteur est une limite globale de session. Testez le chiffrement, les QCM mélangés et le réseau local dans votre environnement de classe avant de les utiliser lors d’une évaluation.
 
 - Interface graphique avec navigation latérale, couleurs et panneaux lisibles
 - Plusieurs classes

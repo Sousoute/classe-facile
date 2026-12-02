@@ -1260,7 +1260,7 @@ impl ClasseFacileApp {
                     .inner_margin(egui::Margin::symmetric(16, 8))
                     .stroke(Stroke::new(1.0_f32, Color32::from_rgb(231, 235, 243))),
             )
-            .show_inside(root_ui, |ui| {
+            .show(root_ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new("✦ Classe Facile")
@@ -1322,7 +1322,7 @@ impl ClasseFacileApp {
                     .inner_margin(egui::Margin::symmetric(12, 20))
                     .stroke(Stroke::new(1.0_f32, Color32::from_rgb(231, 235, 243))),
             )
-            .show_inside(root_ui, |ui| {
+            .show(root_ui, |ui| {
                 ui.set_clip_rect(ui.max_rect());
                 ui.label(
                     RichText::new("ESPACE ENSEIGNANT")
@@ -3844,7 +3844,7 @@ impl ClasseFacileApp {
                     })
                     .inner_margin(egui::Margin::same(28)),
             )
-            .show_inside(root_ui, |ui| {
+            .show(root_ui, |ui| {
                 egui::ScrollArea::vertical()
                     .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                     .show(ui, |ui| match self.page {
