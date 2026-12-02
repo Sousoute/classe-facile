@@ -1398,9 +1398,13 @@ impl ClasseFacileApp {
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     ui.label(
-                        RichText::new("Version 1.0.0 • conçue pour les enseignants")
-                            .size(10.0)
-                            .color(MUTED),
+                        RichText::new(concat!(
+                            "Version ",
+                            env!("CARGO_PKG_VERSION"),
+                            " • conçue pour les enseignants"
+                        ))
+                        .size(10.0)
+                        .color(MUTED),
                     );
                 });
             });
