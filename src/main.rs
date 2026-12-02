@@ -1,3 +1,10 @@
+#![allow(
+    clippy::collapsible_if,
+    clippy::manual_is_multiple_of,
+    clippy::manual_next_back,
+    clippy::possible_missing_else
+)]
+
 use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
     aead::{Aead, KeyInit},
@@ -625,11 +632,24 @@ impl ClasseFacileApp {
             .to_ip()
             .map(|a| format!("http://{}:{}", local_ip, a.port()))
             .unwrap_or_else(|| "Adresse du serveur indisponible".into());
-        let mut code = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| format!("{:06}", d.as_secs() % 1_000_000))
-            .unwrap_or_else(|_| "123456".into());
-        while self
+        let mut code = String::new();
+        for _ in 0..32 {
+            let mut random = [0u8; 4];
+            getrandom::fill(&mut random)
+                .map_err(|error| format!("Génération du code impossible : {error}"))?;
+            code = format!("{:06}", u32::from_ne_bytes(random) % 1_000_000);
+            if !self
+                .data
+                .classes
+                .iter()
+                .flat_map(|c| &c.quizzes)
+                .flat_map(|q| &q.sessions)
+                .any(|s| s.code == code && s.active)
+            {
+                break;
+            }
+        }
+        if self
             .data
             .classes
             .iter()
@@ -637,10 +657,7 @@ impl ClasseFacileApp {
             .flat_map(|q| &q.sessions)
             .any(|s| s.code == code && s.active)
         {
-            code = format!(
-                "{:06}",
-                (code.parse::<u32>().unwrap_or(0) + 7919) % 1_000_000
-            );
+            return Err("Impossible de générer un code de session unique.".into());
         }
         let question_count = self.data.classes[class_index].quizzes[quiz_index]
             .questions

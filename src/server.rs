@@ -1,8 +1,10 @@
 use crate::{Data, QuizResult, save};
 use serde::Serialize;
 use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
+    collections::HashMap,
+    io::Read,
+    sync::{Arc, Mutex, OnceLock},
+    time::{Duration, Instant},
 };
 use tiny_http::{Header, Method, Request, Response, Server};
 
@@ -46,15 +48,11 @@ struct ErrorView {
 fn json<T: Serialize>(status: u16, value: &T) -> Response<std::io::Cursor<Vec<u8>>> {
     let body = serde_json::to_vec(value).unwrap_or_else(|_| b"{}".to_vec());
     let mut response = Response::from_data(body).with_status_code(status);
-    for (key, value) in [
-        ("Content-Type", "application/json; charset=utf-8"),
-        ("Access-Control-Allow-Origin", "*"),
-        ("Access-Control-Allow-Methods", "GET, POST, OPTIONS"),
-        ("Access-Control-Allow-Headers", "Content-Type"),
-    ] {
-        if let Ok(header) = Header::from_bytes(key.as_bytes(), value.as_bytes()) {
-            response.add_header(header);
-        }
+    if let Ok(header) = Header::from_bytes(
+        b"Content-Type".as_slice(),
+        b"application/json; charset=utf-8".as_slice(),
+    ) {
+        response.add_header(header);
     }
     response
 }
@@ -66,11 +64,55 @@ fn error(status: u16, message: &str) -> Response<std::io::Cursor<Vec<u8>>> {
         },
     )
 }
-fn form(request: &mut Request) -> Vec<(String, String)> {
+const MAX_POST_BYTES: u64 = 64 * 1024;
+fn form(request: &mut Request) -> Result<Vec<(String, String)>, ()> {
     let mut body = String::new();
-    let _ = request.as_reader().read_to_string(&mut body);
-    serde_urlencoded::from_str(&body).unwrap_or_default()
+    request
+        .as_reader()
+        .take(MAX_POST_BYTES + 1)
+        .read_to_string(&mut body)
+        .map_err(|_| ())?;
+    if body.len() as u64 > MAX_POST_BYTES {
+        return Err(());
+    }
+    serde_urlencoded::from_str(&body).map_err(|_| ())
 }
+fn student_token() -> Result<String, getrandom::Error> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes)?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+fn request_ip(request: &Request) -> String {
+    request
+        .remote_addr()
+        .map(|address| address.ip().to_string())
+        .unwrap_or_else(|| "unknown".into())
+}
+static CODE_ATTEMPTS: OnceLock<Mutex<HashMap<String, (u8, Instant)>>> = OnceLock::new();
+fn code_is_blocked(ip: &str) -> bool {
+    CODE_ATTEMPTS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+        .ok()
+        .and_then(|mut attempts| {
+            attempts.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(600));
+            attempts.get(ip).map(|(count, _)| *count >= 10)
+        })
+        .unwrap_or(false)
+}
+fn record_bad_code(ip: &str) {
+    if let Ok(mut attempts) = CODE_ATTEMPTS
+        .get_or_init(|| Mutex::new(HashMap::new()))
+        .lock()
+    {
+        let entry = attempts.entry(ip.to_owned()).or_insert((0, Instant::now()));
+        if entry.1.elapsed() >= Duration::from_secs(600) {
+            *entry = (0, Instant::now());
+        }
+        entry.0 = entry.0.saturating_add(1);
+    }
+}
+
 fn value<'a>(form: &'a [(String, String)], key: &str) -> Option<&'a str> {
     form.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
 }
@@ -161,7 +203,11 @@ fn send(
             let query = url.split_once('?').map(|(_, q)| q).unwrap_or("");
             let params: Vec<(String, String)> =
                 serde_urlencoded::from_str(query).unwrap_or_default();
-            if value(&params, "code") != Some(code) {
+            let ip = request_ip(&request);
+            if code_is_blocked(&ip) {
+                error(429, "Trop de tentatives. Réessayez dans 10 minutes.")
+            } else if value(&params, "code") != Some(code) {
+                record_bad_code(&ip);
                 error(403, "Code incorrect.")
             } else if let Ok(data) = data.lock() {
                 if let Some(class_data) = data.classes.get(class) {
@@ -171,11 +217,30 @@ fn send(
                                 200,
                                 &PublicSession {
                                     active: true,
-                                    students: class_data
-                                        .students
-                                        .iter()
-                                        .map(|s| format!("{} {}", s.first, s.last))
-                                        .collect(),
+                                    students: {
+                                        let taken = quiz
+                                            .sessions
+                                            .iter()
+                                            .find(|s| s.code == code)
+                                            .map(|s| {
+                                                s.results
+                                                    .iter()
+                                                    .map(|r| r.student.as_str())
+                                                    .chain(
+                                                        s.tokens
+                                                            .iter()
+                                                            .map(|(name, _)| name.as_str()),
+                                                    )
+                                                    .collect::<std::collections::HashSet<_>>()
+                                            })
+                                            .unwrap_or_default();
+                                        class_data
+                                            .students
+                                            .iter()
+                                            .map(|s| format!("{} {}", s.first, s.last))
+                                            .filter(|name| !taken.contains(name.as_str()))
+                                            .collect()
+                                    },
                                     taken: quiz
                                         .sessions
                                         .iter()
@@ -207,9 +272,20 @@ fn send(
             }
         }
         (Method::Post, "/api/join") => {
-            let params = form(&mut request);
+            let params = match form(&mut request) {
+                Ok(params) => params,
+                Err(()) => {
+                    let _ =
+                        request.respond(error(413, "Requête invalide ou corps supérieur à 64 Ko."));
+                    return;
+                }
+            };
             let student = value(&params, "student").unwrap_or("").to_owned();
-            if value(&params, "code") != Some(code) {
+            let ip = request_ip(&request);
+            if code_is_blocked(&ip) {
+                error(429, "Trop de tentatives. Réessayez dans 10 minutes.")
+            } else if value(&params, "code") != Some(code) {
+                record_bad_code(&ip);
                 error(403, "Code incorrect.")
             } else if let Ok(mut data) = data.lock() {
                 let allowed = data.classes.get(class).is_some_and(|c| {
@@ -230,7 +306,7 @@ fn send(
                         .iter_mut()
                         .find(|s| s.code == code && s.active)
                     {
-                        if !session.results.is_empty() && quiz.questions.is_empty() {
+                        if quiz.questions.is_empty() {
                             error(409, "Le QCM n’a aucune question.")
                         } else if session
                             .results
@@ -245,19 +321,16 @@ fn send(
                         {
                             error(409, "Ce nom est déjà connecté au QCM.")
                         } else {
-                            let token = format!(
-                                "{:x}{:x}",
-                                std::process::id(),
-                                std::time::SystemTime::now()
-                                    .duration_since(std::time::UNIX_EPOCH)
-                                    .map(|d| d.as_nanos())
-                                    .unwrap_or(0)
-                            );
-                            session.tokens.push((student, token.clone()));
-                            if let Some(quiz) = snapshot {
-                                json(200, &JoinResult { token, quiz })
-                            } else {
-                                error(404, "QCM introuvable.")
+                            match student_token() {
+                                Ok(token) => {
+                                    session.tokens.push((student, token.clone()));
+                                    if let Some(quiz) = snapshot {
+                                        json(200, &JoinResult { token, quiz })
+                                    } else {
+                                        error(404, "QCM introuvable.")
+                                    }
+                                }
+                                Err(_) => error(500, "Impossible de générer un jeton sécurisé."),
                             }
                         }
                     } else {
@@ -271,7 +344,14 @@ fn send(
             }
         }
         (Method::Post, "/api/submit") => {
-            let params = form(&mut request);
+            let params = match form(&mut request) {
+                Ok(params) => params,
+                Err(()) => {
+                    let _ =
+                        request.respond(error(413, "Requête invalide ou corps supérieur à 64 Ko."));
+                    return;
+                }
+            };
             let student = value(&params, "student").unwrap_or("").to_owned();
             let token = value(&params, "token").unwrap_or("").to_owned();
             let answers: Vec<serde_json::Value> =
@@ -405,10 +485,9 @@ fn send(
                                             }
                                         }
                                     } else if let Some(choice) = answer.as_u64().map(|n| n as usize)
+                                        && choice < counts.len()
                                     {
-                                        if choice < counts.len() {
-                                            counts[choice] += 1;
-                                        }
+                                        counts[choice] += 1;
                                     }
                                 }
                             }
