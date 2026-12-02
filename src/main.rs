@@ -250,21 +250,7 @@ fn store_password() -> &'static Mutex<Option<String>> {
     STORE_PASSWORD.get_or_init(|| Mutex::new(None))
 }
 fn load() -> Data {
-    let blocked_marker = data_path().with_file_name(".classe-facile.json.blocked");
-    if blocked_marker.exists() {
-        STORAGE_BLOCKED.store(true, std::sync::atomic::Ordering::SeqCst);
-        set_storage_alert("Une corruption de données a été détectée précédemment. Le fichier est protégé contre l’écrasement; restaurez-le ou déplacez-le manuellement avant de réactiver les sauvegardes.".into());
-        return Data::default();
-    }
     let result = if secure_store_exists() {
-        if secure_store_path()
-            .with_file_name(".classe-facile.json.blocked")
-            .exists()
-        {
-            STORAGE_BLOCKED.store(true, std::sync::atomic::Ordering::SeqCst);
-            set_storage_alert("Une corruption chiffrée a été détectée auparavant. Le fichier est en lecture seule jusqu’à récupération.".into());
-            return Data::default();
-        }
         let password=std::process::Command::new("zenity").args(["--password","--title=Déverrouiller Classe Facile","--text=Saisissez le mot de passe. En cas de perte, les données sont irrécupérables."]).output().ok().filter(|output|output.status.success()).map(|output|String::from_utf8_lossy(&output.stdout).trim().to_owned());
         let Some(password) = password else {
             return Data::default();
@@ -330,16 +316,7 @@ fn set_storage_alert(message: String) {
         *alert = Some(message);
     }
 }
-fn storage_alert() -> Option<String> {
-    STORAGE_ALERT
-        .get_or_init(|| Mutex::new(None))
-        .lock()
-        .ok()
-        .and_then(|alert| alert.clone())
-}
-static STORAGE_BLOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 fn quarantine_corrupt_file(path: &std::path::Path) -> std::io::Result<()> {
-    use std::io::Write;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -348,10 +325,7 @@ fn quarantine_corrupt_file(path: &std::path::Path) -> std::io::Result<()> {
         "{}.corrupt-{stamp}",
         path.file_name().unwrap_or_default().to_string_lossy()
     ));
-    fs::rename(path, &target)?;
-    STORAGE_BLOCKED.store(true, std::sync::atomic::Ordering::SeqCst);
-    let marker = path.with_file_name(".classe-facile.json.blocked");
-    fs::File::create(marker)?.write_all(b"Do not overwrite recovered data")
+    fs::rename(path, &target)
 }
 fn migrate_data(data: &mut Data) {
     data.next_student_id = data.next_student_id.max(1);
@@ -504,9 +478,6 @@ fn save(data: &Data) {
     }
 }
 fn save_inner(data: &Data) -> Result<(), String> {
-    if STORAGE_BLOCKED.load(std::sync::atomic::Ordering::SeqCst) {
-        return Err("Sauvegarde désactivée après détection de données corrompues.".into());
-    }
     let json = serde_json::to_vec_pretty(data).map_err(|error| error.to_string())?;
     let encrypted = secure_store_exists();
     let destination = if encrypted {
@@ -4110,15 +4081,6 @@ impl ClasseFacileApp {
     fn draw(&mut self, root_ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = root_ui.ctx().clone();
         self.sync_from_server();
-        if let Some(alert) = storage_alert() {
-            egui::Window::new("Alerte de sauvegarde")
-                .collapsible(false)
-                .resizable(true)
-                .show(&ctx, |ui| {
-                    ui.colored_label(Color32::from_rgb(190, 67, 67), alert);
-                    ui.label("L’application fonctionne en lecture seule pour protéger le fichier récupéré.");
-                });
-        }
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Z)) {
             self.undo();
         }
