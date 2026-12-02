@@ -22,7 +22,8 @@ Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs 
 - Plusieurs classes
 - Fiches élèves : ajout, modification des noms/photos et suppression avec confirmation des notes et places associées
 - Carnet de notes en matrice visuelle : élèves avec photos en lignes, évaluations en colonnes, notes colorées, moyennes pondérées, et modification des notes/coefficient
-- Plans de classe configurables (lignes × colonnes), plusieurs plans enregistrables et glisser-déposer
+- Plans de classe libres : bureaux déplaçables, photos élèves à glisser-déposer, plusieurs plans enregistrables
+- Roulette aléatoire avec noms et photos, bouton de lancement et retrait temporaire des élèves déjà tirés
 - Coefficients d'évaluation et calcul de la moyenne pondérée par élève
 - Icônes personnalisables pour distinguer les classes
 - Carnet : export CSV, statistiques (moyenne, médiane, écart-type, min/max, histogramme), seuils d’accessibilité, périodes trimestrielles et appréciations par élève
