@@ -16,7 +16,7 @@ struct PublicSession {
     taken: Vec<String>,
     quiz: String,
 }
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct PublicQuiz {
     title: String,
     pub questions: Vec<PublicQuestion>,
@@ -282,13 +282,16 @@ fn send(
                             error(409, "Ce nom est déjà connecté au QCM.")
                         } else {
                             match student_token() {
-                                Ok(token) => match public_quiz(&state.quiz) {
-                                    Ok(quiz) => {
-                                        state.session.tokens.push((student.clone(), token.clone()));
-                                        json(200, &JoinResult { token, quiz })
-                                    }
-                                    Err(_) => error(500, "Mélange aléatoire indisponible."),
-                                },
+                                Ok(token) => {
+                                    state.session.tokens.push((student.clone(), token.clone()));
+                                    json(
+                                        200,
+                                        &JoinResult {
+                                            token,
+                                            quiz: state.public_quiz.clone(),
+                                        },
+                                    )
+                                }
                                 Err(_) => error(500, "Impossible de générer un jeton sécurisé."),
                             }
                         }

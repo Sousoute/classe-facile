@@ -127,6 +127,7 @@ struct ServerState {
     session: QuizSession,
     choice_maps: Vec<Vec<usize>>,
     question_order: Vec<usize>,
+    public_quiz: server::PublicQuiz,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct QuizSession {
@@ -890,7 +891,8 @@ impl ClasseFacileApp {
             quiz,
             session,
             choice_maps,
-            question_order: public.order,
+            question_order: public.order.clone(),
+            public_quiz: public,
         }));
         let session_code = code.clone();
         let worker_data = Arc::clone(&shared);
