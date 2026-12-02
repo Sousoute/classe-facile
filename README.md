@@ -6,9 +6,9 @@ Application de classe en Rust avec interface graphique, conçue pour Linux et Zo
 
 ### AppImage (Zorin OS / Linux x86_64)
 
-L'AppImage prête à l'emploi se trouve dans `Classe-Facile-x86_64.AppImage`. Rendez-la exécutable si besoin (`clic droit → Propriétés → Permissions → Autoriser l'exécution`) puis double-cliquez dessus. L'application s'ouvre dans une fenêtre graphique et conserve ses données dans `~/.classe-facile.json`.
+Téléchargez la dernière AppImage depuis la page [Releases GitHub](https://github.com/Sousoute/classe-facile/releases), rendez-la exécutable (`chmod +x Classe-Facile-*.AppImage`), puis lancez-la. L'application s'ouvre dans une fenêtre graphique et conserve ses données localement dans `~/.classe-facile.json`.
 
-Pour reconstruire l'AppImage, lancez `./scripts/build-appimage.sh`. Cela nécessite Rust/Cargo, `mksquashfs` (paquet `squashfs-tools`) et une connexion Internet au premier lancement du script, qui télécharge `appimagetool`.
+Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cela nécessite Rust/Cargo, `mksquashfs` (paquet `squashfs-tools`) et une connexion Internet au premier lancement, qui télécharge `appimagetool`.
 
 ### Depuis les sources
 
@@ -16,7 +16,7 @@ Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un 
 
 ## Fonctions disponibles
 
-La vague 1 est implémentée dans les sources et l’AppImage locale. Le minuteur est une limite globale de session. Testez le chiffrement, les QCM mélangés et le réseau local dans votre environnement de classe avant de les utiliser lors d’une évaluation.
+Les fonctions ci-dessous sont disponibles dans l'application locale. Le minuteur est une limite globale de session. Testez le chiffrement, les QCM mélangés et le réseau local dans votre environnement de classe avant de les utiliser lors d’une évaluation.
 
 - Interface graphique avec navigation latérale, couleurs et panneaux lisibles
 - Plusieurs classes

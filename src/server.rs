@@ -1,9 +1,10 @@
-use crate::{Data, QuizResult, save};
+use crate::{Quiz, QuizResult, ServerState};
 use serde::Serialize;
 use std::{
     collections::HashMap,
     io::Read,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock, mpsc::Sender},
+    thread,
     time::{Duration, Instant},
 };
 use tiny_http::{Header, Method, Request, Response, Server};
@@ -16,19 +17,20 @@ struct PublicSession {
     quiz: String,
 }
 #[derive(Serialize)]
-struct PublicQuiz {
+pub struct PublicQuiz {
     title: String,
-    questions: Vec<PublicQuestion>,
+    pub questions: Vec<PublicQuestion>,
     time_limit_seconds: u32,
+    shuffle_questions: bool,
+    pub order: Vec<usize>,
 }
-#[derive(Serialize)]
-struct PublicQuestion {
+#[derive(Serialize, Clone)]
+pub struct PublicQuestion {
     prompt: String,
-    choices: Vec<String>,
+    pub choices: Vec<String>,
     is_multi: bool,
     original_index: usize,
-    correct_answers: Vec<usize>,
-    choice_map: Vec<usize>,
+    pub choice_map: Vec<usize>,
 }
 #[derive(Serialize)]
 struct JoinResult {
@@ -77,10 +79,48 @@ fn form(request: &mut Request) -> Result<Vec<(String, String)>, ()> {
     }
     serde_urlencoded::from_str(&body).map_err(|_| ())
 }
-fn student_token() -> Result<String, getrandom::Error> {
-    let mut bytes = [0u8; 16];
-    getrandom::fill(&mut bytes)?;
-    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+fn value<'a>(form: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    form.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+}
+pub fn public_quiz(quiz: &Quiz) -> Result<PublicQuiz, getrandom::Error> {
+    let mut questions = Vec::with_capacity(quiz.questions.len());
+    let mut order = (0..quiz.questions.len()).collect::<Vec<_>>();
+    if quiz.shuffle_questions {
+        for i in (1..order.len()).rev() {
+            let mut random = [0u8; 4];
+            getrandom::fill(&mut random)?;
+            order.swap(i, u32::from_ne_bytes(random) as usize % (i + 1));
+        }
+    }
+    for &index in &order {
+        let question = &quiz.questions[index];
+        let mut choice_map = (0..question.choices.len()).collect::<Vec<_>>();
+        if quiz.shuffle_answers {
+            for i in (1..choice_map.len()).rev() {
+                let mut random = [0u8; 4];
+                getrandom::fill(&mut random)?;
+                choice_map.swap(i, u32::from_ne_bytes(random) as usize % (i + 1));
+            }
+        }
+        let correct = correct_answers(question);
+        questions.push(PublicQuestion {
+            prompt: question.prompt.clone(),
+            choices: choice_map
+                .iter()
+                .map(|&i| question.choices[i].clone())
+                .collect(),
+            is_multi: correct.len() > 1,
+            original_index: index,
+            choice_map,
+        });
+    }
+    Ok(PublicQuiz {
+        title: quiz.title.clone(),
+        questions,
+        time_limit_seconds: quiz.timer_seconds,
+        shuffle_questions: quiz.shuffle_questions,
+        order,
+    })
 }
 fn request_ip(request: &Request) -> String {
     request
@@ -112,163 +152,98 @@ fn record_bad_code(ip: &str) {
         entry.0 = entry.0.saturating_add(1);
     }
 }
-
-fn value<'a>(form: &'a [(String, String)], key: &str) -> Option<&'a str> {
-    form.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+fn student_token() -> Result<String, getrandom::Error> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes)?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
-fn public_quiz(data: &Data, class: usize, quiz: usize) -> Option<PublicQuiz> {
-    let quiz = data.classes.get(class)?.quizzes.get(quiz)?;
-    let seed_base = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_nanos() as u64;
-    let mut questions = quiz
-        .questions
-        .iter()
-        .enumerate()
-        .map(|(index, q)| PublicQuestion {
-            prompt: q.prompt.clone(),
-            choices: q.choices.clone(),
-            is_multi: q.correct_answers.len() > 1,
-            original_index: index,
-            correct_answers: if q.correct_answers.is_empty() {
-                vec![q.correct]
-            } else {
-                q.correct_answers.clone()
-            },
-            choice_map: {
-                let mut map = (0..q.choices.len()).collect::<Vec<_>>();
-                if quiz.shuffle_answers {
-                    let mut seed = seed_base.wrapping_add(index as u64);
-                    for i in (1..map.len()).rev() {
-                        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
-                        map.swap(i, (seed as usize) % (i + 1));
-                    }
-                }
-                map
-            },
-        })
-        .collect::<Vec<_>>();
-    if quiz.shuffle_questions {
-        let mut seed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .ok()?
-            .as_nanos() as u64;
-        for i in (1..questions.len()).rev() {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
-            let j = (seed as usize) % (i + 1);
-            questions.swap(i, j);
-        }
+fn valid_code(
+    request: &Request,
+    params: &[(String, String)],
+    code: &str,
+) -> Result<(), Response<std::io::Cursor<Vec<u8>>>> {
+    let ip = request_ip(request);
+    if code_is_blocked(&ip) {
+        return Err(error(429, "Trop de tentatives. Réessayez dans 10 minutes."));
     }
-    Some(PublicQuiz {
-        title: quiz.title.clone(),
-        questions,
-        time_limit_seconds: quiz.timer_seconds,
-    })
+    if value(params, "code") != Some(code) {
+        record_bad_code(&ip);
+        return Err(error(403, "Code incorrect."));
+    }
+    Ok(())
+}
+fn correct_answers(question: &crate::Question) -> Vec<usize> {
+    if question.correct_answers.is_empty() {
+        vec![question.correct]
+    } else {
+        question.correct_answers.clone()
+    }
 }
 fn send(
     mut request: Request,
-    data: &Arc<Mutex<Data>>,
-    class: usize,
-    quiz_index: usize,
+    state: &Arc<Mutex<ServerState>>,
     code: &str,
+    result_sender: &Sender<QuizResult>,
 ) {
     let url = request.url().to_owned();
     let path = url.split('?').next().unwrap_or("/");
     let response = match (request.method().clone(), path) {
         (Method::Options, _) => json(200, &serde_json::json!({"ok": true})),
         (Method::Get, "/") | (Method::Get, "/index.html") => {
-            let header =
-                Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..]).unwrap();
+            let header = Header::from_bytes(
+                b"Content-Type".as_slice(),
+                b"text/html; charset=utf-8".as_slice(),
+            )
+            .unwrap();
             Response::from_string(include_str!("../eleve/index.html")).with_header(header)
         }
         (Method::Get, "/api/info") => {
-            let active = data
-                .lock()
-                .ok()
-                .and_then(|d| {
-                    d.classes
-                        .get(class)?
-                        .quizzes
-                        .get(quiz_index)?
-                        .sessions
-                        .iter()
-                        .find(|s| s.code == code)
-                        .map(|s| s.active)
-                })
-                .unwrap_or(false);
+            let active = state.lock().ok().is_some_and(|state| state.session.active);
             json(200, &serde_json::json!({"active": active}))
         }
         (Method::Get, "/api/session") => {
-            let query = url.split_once('?').map(|(_, q)| q).unwrap_or("");
-            let params: Vec<(String, String)> =
-                serde_urlencoded::from_str(query).unwrap_or_default();
-            let ip = request_ip(&request);
-            if code_is_blocked(&ip) {
-                error(429, "Trop de tentatives. Réessayez dans 10 minutes.")
-            } else if value(&params, "code") != Some(code) {
-                record_bad_code(&ip);
-                error(403, "Code incorrect.")
-            } else if let Ok(data) = data.lock() {
-                if let Some(class_data) = data.classes.get(class) {
-                    if let Some(quiz) = class_data.quizzes.get(quiz_index) {
-                        if quiz.sessions.iter().any(|s| s.code == code && s.active) {
-                            json(
-                                200,
-                                &PublicSession {
-                                    active: true,
-                                    students: {
-                                        let taken = quiz
-                                            .sessions
-                                            .iter()
-                                            .find(|s| s.code == code)
-                                            .map(|s| {
-                                                s.results
-                                                    .iter()
-                                                    .map(|r| r.student.as_str())
-                                                    .chain(
-                                                        s.tokens
-                                                            .iter()
-                                                            .map(|(name, _)| name.as_str()),
-                                                    )
-                                                    .collect::<std::collections::HashSet<_>>()
-                                            })
-                                            .unwrap_or_default();
-                                        class_data
-                                            .students
-                                            .iter()
-                                            .map(|s| format!("{} {}", s.first, s.last))
-                                            .filter(|name| !taken.contains(name.as_str()))
-                                            .collect()
-                                    },
-                                    taken: quiz
-                                        .sessions
-                                        .iter()
-                                        .find(|s| s.code == code)
-                                        .map(|s| {
-                                            s.results
-                                                .iter()
-                                                .map(|r| r.student.clone())
-                                                .chain(
-                                                    s.tokens.iter().map(|(name, _)| name.clone()),
-                                                )
-                                                .collect()
-                                        })
-                                        .unwrap_or_default(),
-                                    quiz: quiz.title.clone(),
-                                },
-                            )
-                        } else {
-                            error(403, "La session est terminée.")
-                        }
-                    } else {
-                        error(404, "QCM introuvable.")
+            let query = url.split_once('?').map(|(_, query)| query).unwrap_or("");
+            let params =
+                serde_urlencoded::from_str::<Vec<(String, String)>>(query).unwrap_or_default();
+            match valid_code(&request, &params, code) {
+                Err(response) => response,
+                Ok(()) => match state.lock() {
+                    Ok(state) if state.session.active => {
+                        let taken = state
+                            .session
+                            .results
+                            .iter()
+                            .filter_map(|result| result.student_id)
+                            .collect::<Vec<_>>();
+                        let taken_names = state
+                            .session
+                            .results
+                            .iter()
+                            .map(|result| result.student.clone())
+                            .chain(state.session.tokens.iter().map(|(name, _)| name.clone()))
+                            .collect::<Vec<_>>();
+                        let students = state
+                            .students
+                            .iter()
+                            .filter(|(id, name)| {
+                                !taken.contains(id)
+                                    && !state.session.tokens.iter().any(|(used, _)| used == name)
+                            })
+                            .map(|(_, name)| name.clone())
+                            .collect();
+                        json(
+                            200,
+                            &PublicSession {
+                                active: true,
+                                students,
+                                taken: taken_names,
+                                quiz: state.quiz.title.clone(),
+                            },
+                        )
                     }
-                } else {
-                    error(404, "Classe introuvable.")
-                }
-            } else {
-                error(500, "Données indisponibles.")
+                    Ok(_) => error(403, "La session est terminée."),
+                    Err(_) => error(500, "Données indisponibles."),
+                },
             }
         }
         (Method::Post, "/api/join") => {
@@ -276,45 +251,30 @@ fn send(
                 Ok(params) => params,
                 Err(()) => {
                     let _ =
-                        request.respond(error(413, "Requête invalide ou corps supérieur à 64 Ko."));
+                        request.respond(error(413, "Corps POST invalide ou supérieur à 64 Ko."));
                     return;
                 }
             };
             let student = value(&params, "student").unwrap_or("").to_owned();
-            let ip = request_ip(&request);
-            if code_is_blocked(&ip) {
-                error(429, "Trop de tentatives. Réessayez dans 10 minutes.")
-            } else if value(&params, "code") != Some(code) {
-                record_bad_code(&ip);
-                error(403, "Code incorrect.")
-            } else if let Ok(mut data) = data.lock() {
-                let allowed = data.classes.get(class).is_some_and(|c| {
-                    c.students
-                        .iter()
-                        .any(|s| format!("{} {}", s.first, s.last) == student)
-                });
-                let snapshot = public_quiz(&data, class, quiz_index);
-                if !allowed {
-                    error(403, "Choisissez un nom dans la liste de la classe.")
-                } else if let Some(quiz) = data
-                    .classes
-                    .get_mut(class)
-                    .and_then(|c| c.quizzes.get_mut(quiz_index))
-                {
-                    if let Some(session) = quiz
-                        .sessions
-                        .iter_mut()
-                        .find(|s| s.code == code && s.active)
-                    {
-                        if quiz.questions.is_empty() {
+            match valid_code(&request, &params, code) {
+                Err(response) => response,
+                Ok(()) => match state.lock() {
+                    Ok(mut state) => {
+                        if !state.session.active {
+                            error(403, "La session est fermée.")
+                        } else if state.quiz.questions.is_empty() {
                             error(409, "Le QCM n’a aucune question.")
-                        } else if session
+                        } else if !state.students.iter().any(|(_, name)| name == &student) {
+                            error(403, "Choisissez un nom dans la liste de la classe.")
+                        } else if state
+                            .session
                             .results
                             .iter()
-                            .any(|r| r.student.eq_ignore_ascii_case(&student))
+                            .any(|result| result.student.eq_ignore_ascii_case(&student))
                         {
                             error(409, "Une réponse a déjà été enregistrée pour ce nom.")
-                        } else if session
+                        } else if state
+                            .session
                             .tokens
                             .iter()
                             .any(|(name, _)| name.eq_ignore_ascii_case(&student))
@@ -322,25 +282,19 @@ fn send(
                             error(409, "Ce nom est déjà connecté au QCM.")
                         } else {
                             match student_token() {
-                                Ok(token) => {
-                                    session.tokens.push((student, token.clone()));
-                                    if let Some(quiz) = snapshot {
+                                Ok(token) => match public_quiz(&state.quiz) {
+                                    Ok(quiz) => {
+                                        state.session.tokens.push((student.clone(), token.clone()));
                                         json(200, &JoinResult { token, quiz })
-                                    } else {
-                                        error(404, "QCM introuvable.")
                                     }
-                                }
+                                    Err(_) => error(500, "Mélange aléatoire indisponible."),
+                                },
                                 Err(_) => error(500, "Impossible de générer un jeton sécurisé."),
                             }
                         }
-                    } else {
-                        error(403, "La session est fermée.")
                     }
-                } else {
-                    error(404, "QCM introuvable.")
-                }
-            } else {
-                error(500, "Données indisponibles.")
+                    Err(_) => error(500, "Données indisponibles."),
+                },
             }
         }
         (Method::Post, "/api/submit") => {
@@ -348,216 +302,178 @@ fn send(
                 Ok(params) => params,
                 Err(()) => {
                     let _ =
-                        request.respond(error(413, "Requête invalide ou corps supérieur à 64 Ko."));
+                        request.respond(error(413, "Corps POST invalide ou supérieur à 64 Ko."));
                     return;
                 }
             };
             let student = value(&params, "student").unwrap_or("").to_owned();
             let token = value(&params, "token").unwrap_or("").to_owned();
-            let answers: Vec<serde_json::Value> =
-                serde_json::from_str(value(&params, "answers").unwrap_or("[]")).unwrap_or_default();
-            if value(&params, "code") != Some(code) {
-                error(403, "Code incorrect.")
-            } else if let Ok(mut data) = data.lock() {
-                let quiz_settings = data
-                    .classes
-                    .get(class)
-                    .and_then(|c| c.quizzes.get(quiz_index))
-                    .map(|q| {
-                        (
-                            q.questions
-                                .iter()
-                                .map(|question| {
-                                    if question.correct_answers.is_empty() {
-                                        vec![question.correct]
-                                    } else {
-                                        question.correct_answers.clone()
-                                    }
-                                })
-                                .collect::<Vec<_>>(),
-                            q.questions
-                                .iter()
-                                .map(|question| question.correct_answers.len() > 1)
-                                .collect::<Vec<_>>(),
-                            q.questions
-                                .iter()
-                                .map(|question| question.correct_answers.clone())
-                                .collect::<Vec<_>>(),
-                            q.shuffle_questions,
-                        )
-                    });
-                if let Some((correct, multi_answers, _original_correct, shuffle_questions)) =
-                    quiz_settings
-                {
-                    let maps = public_quiz(&data, class, quiz_index)
-                        .map(|q| {
-                            q.questions
-                                .iter()
-                                .map(|question| question.choice_map.clone())
-                                .collect::<Vec<_>>()
-                        })
-                        .unwrap_or_default();
-                    if answers.len() != correct.len() {
-                        error(400, "Nombre de réponses invalide.")
-                    } else if let Some(session) = data
-                        .classes
-                        .get_mut(class)
-                        .and_then(|c| c.quizzes.get_mut(quiz_index))
-                        .and_then(|q| q.sessions.iter_mut().find(|s| s.code == code && s.active))
-                    {
-                        let _shuffle_questions = shuffle_questions;
-                        if !session.tokens.iter().any(|(name, saved_token)| {
-                            name.eq_ignore_ascii_case(&student) && saved_token == &token
+            let answers = serde_json::from_str::<Vec<serde_json::Value>>(
+                value(&params, "answers").unwrap_or("[]"),
+            );
+            match valid_code(&request, &params, code) {
+                Err(response) => response,
+                Ok(()) => match (state.lock(), answers) {
+                    (Ok(mut state), Ok(answers)) if state.session.active => {
+                        if !state.session.tokens.iter().any(|(name, saved)| {
+                            name.eq_ignore_ascii_case(&student) && saved == &token
                         }) {
                             error(403, "Cette connexion n’est pas autorisée.")
-                        } else if session
+                        } else if state
+                            .session
                             .results
                             .iter()
-                            .any(|r| r.student.eq_ignore_ascii_case(&student))
+                            .any(|result| result.student.eq_ignore_ascii_case(&student))
                         {
                             error(409, "Une réponse a déjà été enregistrée.")
+                        } else if answers.len() != state.quiz.questions.len() {
+                            error(400, "Nombre de réponses invalide.")
                         } else {
-                            let score = correct
-                                .iter()
-                                .zip(&answers)
-                                .enumerate()
-                                .filter(|(index, (expected, answer))| {
-                                    if multi_answers.get(*index).copied().unwrap_or(false) {
-                                        let mut chosen = answer
-                                            .as_array()
-                                            .map(|a| {
-                                                a.iter()
-                                                    .filter_map(|v| v.as_u64())
-                                                    .map(|v| v as usize)
-                                                    .collect::<Vec<_>>()
-                                            })
-                                            .unwrap_or_default();
-                                        let mut expected = (*expected).clone();
-                                        chosen.sort_unstable();
-                                        expected.sort_unstable();
-                                        chosen == *expected
-                                    } else {
-                                        answer
-                                            .as_u64()
-                                            .is_some_and(|v| expected.contains(&(v as usize)))
-                                    }
-                                })
-                                .count();
-                            let total = correct.len();
-                            let mut canonical_answers =
-                                vec![serde_json::Value::Null; answers.len()];
-                            for (index, answer) in answers.iter().enumerate() {
-                                let map = maps.get(index).cloned().unwrap_or_default();
-                                let selected = answer
+                            let mut score = 0;
+                            let mut canonical_answers = vec![Vec::new(); answers.len()];
+                            let mut question_stats = state.session.question_stats.clone();
+                            let order = state.question_order.clone();
+                            for (display_index, answer) in answers.iter().enumerate() {
+                                let index =
+                                    order.get(display_index).copied().unwrap_or(display_index);
+                                let Some(question) = state.quiz.questions.get(index) else {
+                                    continue;
+                                };
+                                let mut selected = answer
                                     .as_array()
-                                    .map(|a| {
-                                        a.iter()
-                                            .filter_map(|v| v.as_u64())
-                                            .map(|n| n as usize)
+                                    .map(|values| {
+                                        values
+                                            .iter()
+                                            .filter_map(|value| value.as_u64().map(|n| n as usize))
                                             .collect::<Vec<_>>()
                                     })
-                                    .unwrap_or_else(|| {
-                                        answer
-                                            .as_u64()
-                                            .map(|n| vec![n as usize])
-                                            .unwrap_or_default()
-                                    });
-                                canonical_answers[index] = serde_json::json!(
-                                    selected
-                                        .iter()
-                                        .filter_map(|choice| map.get(*choice).copied())
-                                        .collect::<Vec<_>>()
-                                );
-                            }
-                            let mut question_stats = session.question_stats.clone();
-                            for (idx, answer) in canonical_answers.iter().enumerate() {
-                                if let Some(counts) = question_stats.get_mut(idx) {
-                                    if multi_answers.get(idx).copied().unwrap_or(false) {
-                                        if let Some(selected) = answer.as_array() {
-                                            for choice in selected
-                                                .iter()
-                                                .filter_map(|n| n.as_u64())
-                                                .map(|n| n as usize)
-                                            {
-                                                if choice < counts.len() {
-                                                    counts[choice] += 1;
-                                                }
-                                            }
-                                        }
-                                    } else if let Some(choice) = answer.as_u64().map(|n| n as usize)
-                                        && choice < counts.len()
-                                    {
-                                        counts[choice] += 1;
+                                    .or_else(|| answer.as_u64().map(|n| vec![n as usize]))
+                                    .unwrap_or_default();
+                                let choice_map = state
+                                    .choice_maps
+                                    .get(display_index)
+                                    .cloned()
+                                    .unwrap_or_default();
+                                selected = selected
+                                    .iter()
+                                    .filter_map(|choice| choice_map.get(*choice).copied())
+                                    .collect();
+                                selected.sort_unstable();
+                                let mut expected = correct_answers(question);
+                                expected.sort_unstable();
+                                if selected == expected {
+                                    score += 1;
+                                }
+                                if question_stats.len() <= index {
+                                    question_stats.resize_with(index + 1, Vec::new);
+                                }
+                                if question_stats[index].len() < question.choices.len() {
+                                    question_stats[index].resize(question.choices.len(), 0);
+                                }
+                                for choice in &selected {
+                                    if let Some(count) = question_stats[index].get_mut(*choice) {
+                                        *count += 1;
                                     }
                                 }
+                                canonical_answers[index] = selected;
                             }
-                            session.question_stats = question_stats;
-                            session.results.push(QuizResult {
-                                student,
+                            state.session.question_stats = question_stats;
+                            let student_id = state
+                                .students
+                                .iter()
+                                .find(|(_, name)| name.eq_ignore_ascii_case(&student))
+                                .map(|(id, _)| *id);
+                            let result = QuizResult {
+                                student: student.clone(),
+                                student_id,
                                 answers: canonical_answers
                                     .iter()
-                                    .map(|v| v.as_u64().unwrap_or(usize::MAX as u64) as usize)
+                                    .map(|answer| answer.first().copied().unwrap_or(usize::MAX))
                                     .collect(),
                                 score,
-                                multi_answers: Some(
-                                    canonical_answers
-                                        .iter()
-                                        .map(|v| {
-                                            v.as_array()
-                                                .map(|a| {
-                                                    a.iter()
-                                                        .filter_map(|n| n.as_u64())
-                                                        .map(|n| n as usize)
-                                                        .collect()
-                                                })
-                                                .unwrap_or_default()
-                                        })
-                                        .collect(),
-                                ),
-                            });
-                            session
-                                .tokens
-                                .retain(|(_, saved_token)| saved_token != &token);
-                            save(&data);
-                            json(200, &ResultView { score, total })
+                                multi_answers: Some(canonical_answers),
+                            };
+                            state.session.results.push(result.clone());
+                            state.session.tokens.retain(|(_, saved)| saved != &token);
+                            let _ = result_sender.send(result);
+                            json(
+                                200,
+                                &ResultView {
+                                    score,
+                                    total: state.quiz.questions.len(),
+                                },
+                            )
                         }
-                    } else {
-                        error(403, "La session est fermée.")
                     }
-                } else {
-                    error(404, "QCM introuvable.")
-                }
-            } else {
-                error(500, "Données indisponibles.")
+                    (Ok(_), Ok(_)) => error(403, "La session est fermée."),
+                    (Ok(_), Err(_)) => error(400, "Réponses invalides."),
+                    (Err(_), _) => error(500, "Données indisponibles."),
+                },
             }
         }
         _ => error(404, "Page introuvable."),
     };
     let _ = request.respond(response);
 }
-pub fn serve(server: Server, data: Arc<Mutex<Data>>, class: usize, quiz: usize, code: String) {
+
+pub fn serve(
+    server: Server,
+    state: Arc<Mutex<ServerState>>,
+    code: String,
+    result_sender: Sender<QuizResult>,
+) {
+    let (requests_tx, requests_rx) = std::sync::mpsc::sync_channel(16);
+    let requests_rx = Arc::new(Mutex::new(requests_rx));
+    for _ in 0..6 {
+        let requests = Arc::clone(&requests_rx);
+        let state = Arc::clone(&state);
+        let code = code.clone();
+        let sender = result_sender.clone();
+        thread::spawn(move || {
+            loop {
+                let request = requests
+                    .lock()
+                    .ok()
+                    .and_then(|receiver| receiver.recv().ok());
+                let Some(request) = request else { break };
+                send(request, &state, &code, &sender);
+            }
+        });
+    }
     loop {
-        let active = data
-            .lock()
-            .ok()
-            .and_then(|d| {
-                d.classes
-                    .get(class)?
-                    .quizzes
-                    .get(quiz)?
-                    .sessions
-                    .iter()
-                    .find(|s| s.code == code)
-                    .map(|s| s.active)
-            })
-            .unwrap_or(false);
-        if !active {
+        if !state.lock().ok().is_some_and(|state| state.session.active) {
             break;
         }
         match server.recv_timeout(Duration::from_millis(250)) {
-            Ok(Some(request)) => send(request, &data, class, quiz, &code),
+            Ok(Some(request)) => {
+                let _ = requests_tx.try_send(request);
+            }
             Ok(None) => {}
             Err(_) => break,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn server_generates_128_bit_hex_tokens() {
+        let token = student_token().unwrap();
+        assert_eq!(token.len(), 32);
+        assert!(token.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn response_headers_do_not_allow_cross_origin_access() {
+        let response = json(200, &serde_json::json!({"ok": true}));
+        assert!(!response.headers().iter().any(|header| {
+            header
+                .field
+                .as_str()
+                .as_str()
+                .eq_ignore_ascii_case("Access-Control-Allow-Origin")
+        }));
     }
 }

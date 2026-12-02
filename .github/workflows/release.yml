@@ -1,0 +1,23 @@
+name: Release AppImage
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build AppImage
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y squashfs-tools libfuse2 libwayland-dev libxkbcommon-dev libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+          ./scripts/build-appimage.sh
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: Classe-Facile-*.AppImage

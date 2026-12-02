@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     fs,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, mpsc},
     thread,
 };
 mod server;
@@ -30,6 +30,8 @@ const BACKGROUND: Color32 = Color32::from_rgb(246, 248, 252);
 struct Data {
     classes: Vec<Classroom>,
     active_class: usize,
+    #[serde(default)]
+    next_student_id: u64,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct Classroom {
@@ -54,6 +56,8 @@ struct Classroom {
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct Student {
+    #[serde(default)]
+    id: u64,
     first: String,
     last: String,
     #[serde(default)]
@@ -65,6 +69,8 @@ struct Grade {
     date: String,
     max: f32,
     scores: Vec<Option<f32>>,
+    #[serde(default)]
+    scores_by_student_id: std::collections::HashMap<u64, Option<f32>>,
     #[serde(default = "default_coefficient")]
     coefficient: f32,
     #[serde(default = "default_period")]
@@ -76,12 +82,16 @@ struct SeatingPlan {
     rows: usize,
     columns: usize,
     seats: Vec<Option<usize>>,
+    #[serde(default)]
+    student_ids: Vec<Option<u64>>,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct Appreciation {
     student: usize,
     period: String,
     text: String,
+    #[serde(default)]
+    student_id: u64,
 }
 fn default_coefficient() -> f32 {
     1.0
@@ -110,6 +120,14 @@ struct Quiz {
     #[serde(default)]
     timer_seconds: u32,
 }
+#[derive(Clone)]
+struct ServerState {
+    students: Vec<(u64, String)>,
+    quiz: Quiz,
+    session: QuizSession,
+    choice_maps: Vec<Vec<usize>>,
+    question_order: Vec<usize>,
+}
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct QuizSession {
     code: String,
@@ -124,6 +142,8 @@ struct QuizSession {
 struct QuizResult {
     student: String,
     answers: Vec<usize>,
+    #[serde(default)]
+    student_id: Option<u64>,
     score: usize,
     #[serde(default)]
     multi_answers: Option<Vec<Vec<usize>>>,
@@ -143,6 +163,7 @@ impl Classroom {
             rows: 4,
             columns: 6,
             seats: vec![None; 24],
+            student_ids: vec![None; 24],
         };
         Self {
             name,
@@ -163,63 +184,62 @@ impl Classroom {
         }
     }
 }
-struct InstanceLock {
-    path: PathBuf,
+struct InstanceLock(fs::File);
+impl InstanceLock {
+    fn acquire() -> std::io::Result<Option<Self>> {
+        let path = directories::BaseDirs::new()
+            .map(|dirs| dirs.data_dir().join("classe-facile/app.lock"))
+            .unwrap_or_else(|| PathBuf::from("classe-facile.lock"));
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(path)?;
+        use fs2::FileExt;
+        match file.try_lock_exclusive() {
+            Ok(()) => Ok(Some(Self(file))),
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
 }
 impl Drop for InstanceLock {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
+        let _ = fs2::FileExt::unlock(&self.0);
     }
 }
 fn acquire_instance_lock() -> std::io::Result<Option<InstanceLock>> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default();
-    let folder = home.join(".local/share/classe-facile");
-    fs::create_dir_all(&folder)?;
-    let path = folder.join("app.lock");
-    for _ in 0..2 {
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
-            Ok(mut file) => {
-                use std::io::Write;
-                writeln!(file, "{}", std::process::id())?;
-                return Ok(Some(InstanceLock { path }));
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                let pid = fs::read_to_string(&path)
-                    .ok()
-                    .and_then(|s| s.trim().parse::<u32>().ok());
-                let running = pid.is_some_and(|pid| {
-                    fs::read(format!("/proc/{pid}/cmdline"))
-                        .ok()
-                        .is_some_and(|cmd| String::from_utf8_lossy(&cmd).contains("classe-facile"))
-                });
-                if running {
-                    return Ok(None);
-                }
-                let _ = fs::remove_file(&path);
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    Ok(None)
+    InstanceLock::acquire()
 }
 fn data_path() -> PathBuf {
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default()
-        .join(".classe-facile.json")
+    directories::BaseDirs::new()
+        .map(|dirs| dirs.home_dir().join(".classe-facile.json"))
+        .unwrap_or_else(|| PathBuf::from(".classe-facile.json"))
 }
 static STORE_PASSWORD: std::sync::OnceLock<Mutex<Option<String>>> = std::sync::OnceLock::new();
 fn store_password() -> &'static Mutex<Option<String>> {
     STORE_PASSWORD.get_or_init(|| Mutex::new(None))
 }
 fn load() -> Data {
-    if secure_store_exists() {
+    let blocked_marker = data_path().with_file_name(".classe-facile.json.blocked");
+    if blocked_marker.exists() {
+        STORAGE_BLOCKED.store(true, std::sync::atomic::Ordering::SeqCst);
+        set_storage_alert("Une corruption de données a été détectée précédemment. Le fichier est protégé contre l’écrasement; restaurez-le ou déplacez-le manuellement avant de réactiver les sauvegardes.".into());
+        return Data::default();
+    }
+    let result = if secure_store_exists() {
+        if secure_store_path()
+            .with_file_name(".classe-facile.json.blocked")
+            .exists()
+        {
+            STORAGE_BLOCKED.store(true, std::sync::atomic::Ordering::SeqCst);
+            set_storage_alert("Une corruption chiffrée a été détectée auparavant. Le fichier est en lecture seule jusqu’à récupération.".into());
+            return Data::default();
+        }
         let password=std::process::Command::new("zenity").args(["--password","--title=Déverrouiller Classe Facile","--text=Saisissez le mot de passe. En cas de perte, les données sont irrécupérables."]).output().ok().filter(|output|output.status.success()).map(|output|String::from_utf8_lossy(&output.stdout).trim().to_owned());
         let Some(password) = password else {
             return Data::default();
@@ -227,30 +247,157 @@ fn load() -> Data {
         let Ok(bytes) = fs::read(secure_store_path()) else {
             return Data::default();
         };
-        if let Some(plain) = decrypt_store(&bytes, password.as_bytes()) {
-            if let Ok(mut saved) = store_password().lock() {
-                *saved = Some(password);
-            }
-            let mut data: Data = serde_json::from_slice(&plain).unwrap_or_default();
-            migrate_data(&mut data);
-            return data;
-        }
-        return Data::default();
-    }
-    let bytes = fs::read(data_path()).ok();
-    if let Some(bytes) = bytes {
-        if bytes.starts_with(b"CFENC1") {
+        let Some(plain) = decrypt_store(&bytes, password.as_bytes()) else {
             return Data::default();
+        };
+        if let Ok(mut saved) = store_password().lock() {
+            *saved = Some(password);
         }
-        let mut data: Data = serde_json::from_slice(&bytes).unwrap_or_default();
-        migrate_data(&mut data);
-        data
+        serde_json::from_slice::<Data>(&plain)
     } else {
-        Data::default()
+        match fs::read(data_path()) {
+            Ok(bytes) if bytes.starts_with(b"CFENC1") => return Data::default(),
+            Ok(bytes) => serde_json::from_slice::<Data>(&bytes),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Data::default(),
+            Err(error) => {
+                set_storage_alert(format!("Lecture des données impossible : {error}"));
+                return Data::default();
+            }
+        }
+    };
+    match result {
+        Ok(mut data) => {
+            migrate_data(&mut data);
+            data
+        }
+        Err(error) => {
+            let path = if secure_store_exists() {
+                secure_store_path()
+            } else {
+                data_path()
+            };
+            match quarantine_corrupt_file(&path) {
+                Ok(()) => set_storage_alert("Le fichier de données était invalide. Il a été conservé sous un nom .corrupt-*. Aucune sauvegarde ne l’écrasera; récupérez ou restaurez vos données avant de continuer.".into()),
+                Err(rename_error) => set_storage_alert(format!("Données invalides ({error}); déplacement de protection impossible : {rename_error}. Aucune sauvegarde ne sera effectuée.")),
+            }
+            Data::default()
+        }
     }
 }
+static STORAGE_ALERT: std::sync::OnceLock<Mutex<Option<String>>> = std::sync::OnceLock::new();
+fn set_storage_alert(message: String) {
+    if let Ok(mut alert) = STORAGE_ALERT.get_or_init(|| Mutex::new(None)).lock() {
+        *alert = Some(message);
+    }
+}
+fn storage_alert() -> Option<String> {
+    STORAGE_ALERT
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .ok()
+        .and_then(|alert| alert.clone())
+}
+static STORAGE_BLOCKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn quarantine_corrupt_file(path: &std::path::Path) -> std::io::Result<()> {
+    use std::io::Write;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let target = path.with_file_name(format!(
+        "{}.corrupt-{stamp}",
+        path.file_name().unwrap_or_default().to_string_lossy()
+    ));
+    fs::rename(path, &target)?;
+    STORAGE_BLOCKED.store(true, std::sync::atomic::Ordering::SeqCst);
+    let marker = path.with_file_name(".classe-facile.json.blocked");
+    fs::File::create(marker)?.write_all(b"Do not overwrite recovered data")
+}
 fn migrate_data(data: &mut Data) {
+    data.next_student_id = data.next_student_id.max(1);
     for class in &mut data.classes {
+        for student in &mut class.students {
+            if student.id == 0 {
+                student.id = data.next_student_id;
+                data.next_student_id = data.next_student_id.saturating_add(1).max(1);
+            } else {
+                data.next_student_id = data.next_student_id.max(student.id.saturating_add(1));
+            }
+        }
+        for grade in &mut class.grades {
+            if grade.scores_by_student_id.is_empty() {
+                grade.scores_by_student_id = class
+                    .students
+                    .iter()
+                    .zip(&grade.scores)
+                    .map(|(student, score)| (student.id, *score))
+                    .collect();
+            }
+            grade.scores = class
+                .students
+                .iter()
+                .map(|student| {
+                    grade
+                        .scores_by_student_id
+                        .get(&student.id)
+                        .copied()
+                        .flatten()
+                })
+                .collect();
+        }
+        for plan in &mut class.plans {
+            if plan.student_ids.is_empty() {
+                plan.student_ids = plan
+                    .seats
+                    .iter()
+                    .map(|seat| {
+                        seat.and_then(|index| class.students.get(index).map(|student| student.id))
+                    })
+                    .collect();
+            } else {
+                plan.seats = plan
+                    .student_ids
+                    .iter()
+                    .map(|id| {
+                        id.and_then(|id| class.students.iter().position(|student| student.id == id))
+                    })
+                    .collect();
+            }
+        }
+        for appreciation in &mut class.appreciations {
+            if appreciation.student_id == 0 {
+                appreciation.student_id = class
+                    .students
+                    .get(appreciation.student)
+                    .map(|student| student.id)
+                    .unwrap_or_default();
+            }
+            if let Some(index) = class
+                .students
+                .iter()
+                .position(|student| student.id == appreciation.student_id)
+            {
+                appreciation.student = index;
+            }
+        }
+        for quiz in &mut class.quizzes {
+            for session in &mut quiz.sessions {
+                for result in &mut session.results {
+                    if result.student_id.is_none() {
+                        let mut matches = class.students.iter().filter(|student| {
+                            format!("{} {}", student.first, student.last)
+                                .eq_ignore_ascii_case(&result.student)
+                        });
+                        let found = matches.next().map(|student| student.id);
+                        result.student_id = if matches.next().is_none() {
+                            found
+                        } else {
+                            None
+                        };
+                    }
+                }
+            }
+        }
         if class.periods.is_empty() {
             class.periods = vec![
                 "Trimestre 1".into(),
@@ -270,6 +417,12 @@ fn migrate_data(data: &mut Data) {
                 name: "Plan principal".into(),
                 rows,
                 columns,
+                student_ids: seats
+                    .iter()
+                    .map(|seat| {
+                        seat.and_then(|index| class.students.get(index).map(|student| student.id))
+                    })
+                    .collect(),
                 seats,
             });
             class.current_plan = 0;
@@ -283,37 +436,70 @@ fn migrate_data(data: &mut Data) {
     }
 }
 fn save(data: &Data) {
-    if let Ok(json) = serde_json::to_vec_pretty(data) {
-        let destination = if secure_store_exists() {
-            secure_store_path()
-        } else {
-            data_path()
-        };
-        let bytes = if secure_store_exists() {
-            let Ok(saved) = store_password().lock() else {
-                return;
-            };
-            let Some(password) = saved.as_ref() else {
-                return;
-            };
-            let Some(encrypted) = encrypt_store(&json, password.as_bytes()) else {
-                return;
-            };
-            encrypted
-        } else {
-            json
-        };
-        let temp = destination.with_extension("tmp");
-        if fs::write(&temp, bytes).is_ok() {
-            let _ = fs::rename(temp, destination);
-        }
+    if let Err(error) = save_inner(data) {
+        set_storage_alert(format!("Sauvegarde impossible : {error}"));
     }
 }
+fn save_inner(data: &Data) -> Result<(), String> {
+    if STORAGE_BLOCKED.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err("Sauvegarde désactivée après détection de données corrompues.".into());
+    }
+    let json = serde_json::to_vec_pretty(data).map_err(|error| error.to_string())?;
+    let encrypted = secure_store_exists();
+    let destination = if encrypted {
+        secure_store_path()
+    } else {
+        data_path()
+    };
+    let bytes = if encrypted {
+        let saved = store_password().lock().map_err(|error| error.to_string())?;
+        let password = saved
+            .as_ref()
+            .ok_or_else(|| "Mot de passe de sauvegarde indisponible.".to_owned())?;
+        encrypt_store(&json, password.as_bytes())
+            .ok_or_else(|| "Chiffrement de sauvegarde impossible.".to_owned())?
+    } else {
+        json
+    };
+    if destination.exists() {
+        rotate_backups(&destination)?;
+    } else if !encrypted && backup_path(&destination, 1).exists() {
+        return Err("Une sauvegarde de récupération existe déjà; restaurez ou retirez-la avant de créer un nouveau fichier.".into());
+    }
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let temp = destination.with_extension("tmp");
+    fs::write(&temp, bytes).map_err(|error| error.to_string())?;
+    fs::rename(&temp, &destination).map_err(|error| error.to_string())
+}
+fn rotate_backups(destination: &std::path::Path) -> Result<(), String> {
+    for rotation in (1..=3).rev() {
+        let old = backup_path(destination, rotation);
+        let new = backup_path(destination, rotation + 1);
+        if rotation == 3 {
+            if old.exists() {
+                fs::remove_file(old).map_err(|error| error.to_string())?;
+            }
+        } else if old.exists() {
+            fs::rename(old, new).map_err(|error| error.to_string())?;
+        }
+    }
+    fs::copy(destination, backup_path(destination, 1)).map_err(|error| error.to_string())?;
+    Ok(())
+}
+fn backup_path(destination: &std::path::Path, rotation: usize) -> PathBuf {
+    let suffix = if rotation == 1 {
+        ".bak".to_owned()
+    } else {
+        format!(".bak.{}", rotation - 1)
+    };
+    destination.with_file_name(format!(".classe-facile.json{suffix}"))
+}
 fn secure_store_path() -> PathBuf {
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default()
-        .join(".classe-facile.secure")
+    directories::BaseDirs::new()
+        .map(|dirs| dirs.home_dir().join(".classe-facile.secure"))
+        .unwrap_or_else(|| PathBuf::from(".classe-facile.secure"))
 }
 fn secure_store_exists() -> bool {
     secure_store_path().exists()
@@ -423,10 +609,9 @@ fn draw_qr(ctx: &egui::Context, text: &str) -> Option<egui::TextureHandle> {
 fn copy_student_photo(source: &str) -> Option<String> {
     let source = PathBuf::from(source);
     let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("img");
-    let folder = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_default()
-        .join(".local/share/classe-facile/photos");
+    let folder = directories::BaseDirs::new()
+        .map(|dirs| dirs.data_dir().join("classe-facile/photos"))
+        .unwrap_or_else(|| PathBuf::from("classe-facile/photos"));
     fs::create_dir_all(&folder).ok()?;
     let name = format!(
         "photo-{}.{}",
@@ -457,7 +642,8 @@ struct StudentDraft {
 }
 struct ClasseFacileApp {
     data: Data,
-    server: Option<Arc<Mutex<Data>>>,
+    server: Option<Arc<Mutex<ServerState>>>,
+    server_results: Option<mpsc::Receiver<QuizResult>>,
     server_address: Option<String>,
     server_error: Option<String>,
     session_started: Option<std::time::Instant>,
@@ -536,6 +722,7 @@ impl Default for ClasseFacileApp {
         Self {
             data: load(),
             server: None,
+            server_results: None,
             server_address: None,
             server_error: None,
             session_started: None,
@@ -662,20 +849,54 @@ impl ClasseFacileApp {
         let question_count = self.data.classes[class_index].quizzes[quiz_index]
             .questions
             .len();
+        let mut session = QuizSession {
+            code: code.clone(),
+            active: true,
+            results: vec![],
+            tokens: vec![],
+            question_stats: vec![vec![]; question_count],
+        };
+        let quiz = self.data.classes[class_index].quizzes[quiz_index].clone();
+        let public = server::public_quiz(&quiz)
+            .map_err(|error| format!("Préparation du QCM aléatoire impossible : {error}"))?;
+        session.question_stats = public
+            .questions
+            .iter()
+            .map(|question| vec![0; question.choices.len()])
+            .collect();
         self.data.classes[class_index].quizzes[quiz_index]
             .sessions
-            .push(QuizSession {
-                code: code.clone(),
-                active: true,
-                results: vec![],
-                tokens: vec![],
-                question_stats: vec![vec![0; 4]; question_count],
-            });
+            .push(session);
         save(&self.data);
-        let shared = Arc::new(Mutex::new(self.data.clone()));
+        let students = self.data.classes[class_index]
+            .students
+            .iter()
+            .map(|student| (student.id, format!("{} {}", student.first, student.last)))
+            .collect();
+        let session = self.data.classes[class_index].quizzes[quiz_index]
+            .sessions
+            .last()
+            .cloned()
+            .unwrap_or_default();
+        let public = server::public_quiz(&quiz)
+            .map_err(|error| format!("Préparation du QCM aléatoire impossible : {error}"))?;
+        let choice_maps = public
+            .questions
+            .iter()
+            .map(|question| question.choice_map.clone())
+            .collect();
+        let shared = Arc::new(Mutex::new(ServerState {
+            students,
+            quiz,
+            session,
+            choice_maps,
+            question_order: public.order,
+        }));
         let session_code = code.clone();
         let worker_data = Arc::clone(&shared);
-        thread::spawn(move || server::serve(listener, worker_data, class_index, quiz_index, code));
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || server::serve(listener, worker_data, code, sender));
+        self.server_results = Some(receiver);
         self.server = Some(shared);
         self.session_started = Some(std::time::Instant::now());
         self.server_address = Some(address.clone());
@@ -683,22 +904,29 @@ impl ClasseFacileApp {
         Ok(self.server_address.clone().unwrap_or_default())
     }
     fn sync_from_server(&mut self) {
-        if let Some(shared) = &self.server {
-            let snapshot = shared.lock().ok().map(|data| data.clone());
-            if let Some(data) = snapshot {
-                self.data = data;
-                save(&self.data);
+        let results = self
+            .server_results
+            .as_ref()
+            .map(|receiver| std::iter::from_fn(|| receiver.try_recv().ok()).collect::<Vec<_>>())
+            .unwrap_or_default();
+        let has_results = !results.is_empty();
+        let session_code = self.quiz_session_code.clone();
+        for result in results {
+            if let Some(session) = self.current_mut().and_then(|class| {
+                class
+                    .quizzes
+                    .iter_mut()
+                    .flat_map(|quiz| &mut quiz.sessions)
+                    .find(|session| session.code == session_code)
+            }) {
+                session.results.push(result);
             }
         }
-    }
-    fn sync_to_server(&mut self) {
-        if let Some(shared) = &self.server {
-            if let Ok(mut data) = shared.lock() {
-                *data = self.data.clone();
-                save(&data);
-            }
+        if has_results {
+            save(&self.data);
         }
     }
+
     fn push_undo_snapshot(&mut self) {
         self.undo_stack.push(self.data.clone());
         if self.undo_stack.len() > 50 {
@@ -711,7 +939,6 @@ impl ClasseFacileApp {
             self.redo_stack.push(self.data.clone());
             self.data = previous;
             save(&self.data);
-            self.sync_to_server();
             self.toast("Modification annulée.");
         }
     }
@@ -720,7 +947,6 @@ impl ClasseFacileApp {
             self.undo_stack.push(self.data.clone());
             self.data = next;
             save(&self.data);
-            self.sync_to_server();
             self.toast("Modification rétablie.");
         }
     }
@@ -729,40 +955,43 @@ impl ClasseFacileApp {
         let identity = self
             .current()
             .and_then(|c| c.students.get(index))
-            .map(|s| (format!("{} {}", s.first, s.last), s.photo.clone()));
-        let photo = identity.as_ref().and_then(|(_, photo)| photo.clone());
-        let student_name = identity.map(|(name, _)| name).unwrap_or_default();
+            .map(|s| (s.id, format!("{} {}", s.first, s.last), s.photo.clone()));
+        let photo = identity.as_ref().and_then(|(_, _, photo)| photo.clone());
+        let student_id = identity.as_ref().map(|(id, _, _)| *id).unwrap_or_default();
+        let student_name = identity.map(|(_, name, _)| name).unwrap_or_default();
         if let Some(c) = self.current_mut() {
             if index < c.students.len() {
                 c.students.remove(index);
                 for g in &mut c.grades {
+                    g.scores_by_student_id.remove(&student_id);
                     if index < g.scores.len() {
                         g.scores.remove(index);
                     }
                 }
-                for a in &mut c.appreciations {
-                    if a.student == index {
-                        a.text.clear();
-                    } else if a.student > index {
-                        a.student -= 1;
-                    }
-                }
+                c.appreciations
+                    .retain(|appreciation| appreciation.student_id != student_id);
                 for p in &mut c.plans {
                     for seat in &mut p.seats {
-                        if let Some(s) = seat {
-                            if *s == index {
-                                *seat = None
-                            } else if *s > index {
-                                *s -= 1;
-                            }
+                        if seat.is_some_and(|student| student == index) {
+                            *seat = None;
+                        } else if let Some(student) = seat
+                            && *student > index
+                        {
+                            *student -= 1;
+                        }
+                    }
+                    for id in &mut p.student_ids {
+                        if *id == Some(student_id) {
+                            *id = None;
                         }
                     }
                 }
                 for quiz in &mut c.quizzes {
                     for session in &mut quiz.sessions {
-                        session
-                            .results
-                            .retain(|r| !r.student.eq_ignore_ascii_case(&student_name));
+                        session.results.retain(|result| {
+                            result.student_id != Some(student_id)
+                                && !result.student.eq_ignore_ascii_case(&student_name)
+                        });
                         session.tokens.clear();
                     }
                 }
@@ -773,7 +1002,6 @@ impl ClasseFacileApp {
             let _ = fs::remove_file(photo_path);
         }
         save(&self.data);
-        self.sync_to_server();
         self.erase_student_pending = None;
         self.student_erase_confirmed = false;
         self.toast("Données personnelles de l’élève effacées du carnet local.");
@@ -809,26 +1037,35 @@ impl ClasseFacileApp {
     }
     fn stop_quiz_session(&mut self, quiz_index: usize, code: &str) {
         if let Some(shared) = self.server.as_ref() {
-            if let Ok(mut data) = shared.lock() {
-                if let Some(session) = data
+            if let Ok(mut state) = shared.lock() {
+                state.session.active = false;
+                if let Some(session) = self
+                    .data
                     .classes
                     .get_mut(self.data.active_class)
-                    .and_then(|c| c.quizzes.get_mut(quiz_index))
-                    .and_then(|q| q.sessions.iter_mut().find(|s| s.code == code))
+                    .and_then(|class| class.quizzes.get_mut(quiz_index))
+                    .and_then(|quiz| {
+                        quiz.sessions
+                            .iter_mut()
+                            .find(|session| session.code == code)
+                    })
                 {
                     session.active = false;
+                    session.results = state.session.results.clone();
+                    session.question_stats = state.session.question_stats.clone();
                 }
-                self.data = data.clone();
-                save(&data);
+                save(&self.data);
             }
-        } else {
-            if let Some(session) = self
-                .current_mut()
-                .and_then(|c| c.quizzes.get_mut(quiz_index))
-                .and_then(|q| q.sessions.iter_mut().find(|s| s.code == code))
-            {
-                session.active = false;
-            }
+        } else if let Some(session) = self
+            .current_mut()
+            .and_then(|class| class.quizzes.get_mut(quiz_index))
+            .and_then(|quiz| {
+                quiz.sessions
+                    .iter_mut()
+                    .find(|session| session.code == code)
+            })
+        {
+            session.active = false;
             save(&self.data);
         }
         self.server = None;
@@ -858,10 +1095,21 @@ impl ClasseFacileApp {
             .students
             .iter()
             .map(|student| {
-                let name = format!("{} {}", student.first, student.last);
                 results
                     .iter()
-                    .find(|result| result.student.eq_ignore_ascii_case(&name))
+                    .find(|result| result.student_id == Some(student.id))
+                    .or_else(|| {
+                        let name = format!("{} {}", student.first, student.last);
+                        let mut matches = results
+                            .iter()
+                            .filter(|result| result.student.eq_ignore_ascii_case(&name));
+                        let first = matches.next();
+                        if matches.next().is_none() {
+                            first
+                        } else {
+                            None
+                        }
+                    })
                     .map(|result| result.score as f32)
             })
             .collect::<Vec<_>>();
@@ -870,13 +1118,18 @@ impl ClasseFacileApp {
                 title,
                 date: String::new(),
                 max,
+                scores_by_student_id: class
+                    .students
+                    .iter()
+                    .zip(scores.iter())
+                    .map(|(student, score)| (student.id, *score))
+                    .collect(),
                 scores,
                 coefficient: 1.0,
                 period,
             });
         }
         save(&self.data);
-        self.sync_to_server();
         self.toast("Résultats importés dans le carnet de notes.");
     }
     fn current(&self) -> Option<&Classroom> {
@@ -1364,16 +1617,28 @@ impl ClasseFacileApp {
                             self.push_undo_snapshot();
                             let photo = self.draft.photo.clone();
                             let edit_index = self.edit_student;
+                            let new_id = self.data.next_student_id;
+                            self.data.next_student_id = self.data.next_student_id.saturating_add(1);
                             if let Some(c) = self.current_mut() {
                                 if let Some(index) = edit_index.filter(|i| *i < c.students.len()) {
-                                    c.students[index] = Student { first, last, photo };
+                                    let id = c.students[index].id;
+                                    c.students[index] = Student {
+                                        id,
+                                        first,
+                                        last,
+                                        photo,
+                                    };
                                 } else {
-                                    c.students.push(Student { first, last, photo });
+                                    c.students.push(Student {
+                                        id: new_id,
+                                        first,
+                                        last,
+                                        photo,
+                                    });
                                     c.seats.resize(c.students.len().max(24), None);
                                 }
                             }
                             save(&self.data);
-                            self.sync_to_server();
                             self.selected_student = None;
                             self.edit_student = None;
                             self.student_form_edit = false;
@@ -1486,38 +1751,63 @@ impl ClasseFacileApp {
         if self.delete_student_confirmed {
             if let Some(id) = self.student_delete_pending.take() {
                 self.push_undo_snapshot();
-                let deleted_name = self
+                let deleted_student = self
                     .current()
                     .and_then(|c| c.students.get(id))
-                    .map(|s| format!("{} {}", s.first, s.last))
+                    .map(|student| (student.id, format!("{} {}", student.first, student.last)));
+                let deleted_id = deleted_student
+                    .as_ref()
+                    .map(|(id, _)| *id)
                     .unwrap_or_default();
+                let deleted_name = deleted_student.map(|(_, name)| name).unwrap_or_default();
                 if let Some(c) = self.current_mut() {
                     if id < c.students.len() {
                         c.students.remove(id);
                         for grade in &mut c.grades {
+                            grade.scores_by_student_id.remove(&deleted_id);
                             if id < grade.scores.len() {
                                 grade.scores.remove(id);
                             }
                         }
                         for quiz in &mut c.quizzes {
                             for session in &mut quiz.sessions {
-                                session.results.retain(|r| r.student != deleted_name);
+                                session.results.retain(|result| {
+                                    result.student_id != Some(deleted_id)
+                                        && result.student != deleted_name
+                                });
                                 session.tokens.retain(|(name, _)| name != &deleted_name);
                             }
                         }
                         for seat in &mut c.seats {
-                            if let Some(s) = seat {
-                                if *s == id {
-                                    *seat = None
-                                } else if *s > id {
-                                    *s -= 1;
+                            if let Some(student) = seat {
+                                if *student == id {
+                                    *seat = None;
+                                } else if *student > id {
+                                    *student -= 1;
+                                }
+                            }
+                        }
+                        c.appreciations
+                            .retain(|appreciation| appreciation.student_id != deleted_id);
+                        for plan in &mut c.plans {
+                            for seat in &mut plan.seats {
+                                if let Some(student) = seat {
+                                    if *student == id {
+                                        *seat = None;
+                                    } else if *student > id {
+                                        *student -= 1;
+                                    }
+                                }
+                            }
+                            for student_id in &mut plan.student_ids {
+                                if *student_id == Some(deleted_id) {
+                                    *student_id = None;
                                 }
                             }
                         }
                     }
                 }
                 save(&self.data);
-                self.sync_to_server();
                 self.delete_student_confirmed = false;
                 self.toast("Fiche élève supprimée, notes conservées pour les autres élèves.");
             }
@@ -1553,7 +1843,12 @@ impl ClasseFacileApp {
                 let mut record = vec![student.first.clone(), student.last.clone()];
                 let (mut sum, mut coeff) = (0.0, 0.0);
                 for grade in &class.grades {
-                    let score = grade.scores.get(i).copied().flatten();
+                    let score = grade
+                        .scores_by_student_id
+                        .get(&student.id)
+                        .copied()
+                        .flatten()
+                        .or_else(|| grade.scores.get(i).copied().flatten());
                     record.push(score.map(|n| n.to_string()).unwrap_or_default());
                     record.push(grade.max.to_string());
                     record.push(grade.coefficient.to_string());
@@ -1598,7 +1893,18 @@ impl ClasseFacileApp {
                                 g.title.clone(),
                                 g.date.clone(),
                                 g.max,
-                                g.scores.clone(),
+                                c.students
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(index, student)| {
+                                        g.scores_by_student_id
+                                            .get(&student.id)
+                                            .copied()
+                                            .unwrap_or_else(|| {
+                                                g.scores.get(index).copied().flatten()
+                                            })
+                                    })
+                                    .collect::<Vec<_>>(),
                                 g.coefficient,
                                 g.period.clone(),
                             )
@@ -1606,7 +1912,7 @@ impl ClasseFacileApp {
                         .collect::<Vec<_>>(),
                     c.students
                         .iter()
-                        .map(|s| (s.first.clone(), s.last.clone(), s.photo.clone()))
+                        .map(|s| (s.id, s.first.clone(), s.last.clone(), s.photo.clone()))
                         .collect::<Vec<_>>(),
                     c.periods.clone(),
                 )
@@ -1740,7 +2046,7 @@ impl ClasseFacileApp {
                 egui::ScrollArea::vertical()
                     .max_height(200.0)
                     .show(ui, |ui| {
-                        for (i, (first, last, _photo)) in students.iter().enumerate() {
+                        for (i, (_id, first, last, _photo)) in students.iter().enumerate() {
                             if i < self.grade_scores.len() {
                                 ui.horizontal(|ui| {
                                     ui.label(format!("{first} {last}"));
@@ -1782,7 +2088,7 @@ impl ClasseFacileApp {
                             "Indiquez un titre, une note maximale et un coefficient positif."
                                 .into();
                     } else {
-                        let scores = self
+                        let scores: Vec<Option<f32>> = self
                             .grade_scores
                             .iter()
                             .map(|s| {
@@ -1798,6 +2104,12 @@ impl ClasseFacileApp {
                         self.push_undo_snapshot();
                         if let Some(c) = self.current_mut() {
                             c.grades.push(Grade {
+                                scores_by_student_id: c
+                                    .students
+                                    .iter()
+                                    .zip(scores.iter())
+                                    .map(|(student, score)| (student.id, *score))
+                                    .collect(),
                                 title,
                                 date,
                                 max,
@@ -1916,7 +2228,7 @@ impl ClasseFacileApp {
                                 }
                             });
                     (
-                        students[student].0.clone(),
+                        students[student].0,
                         students[student].1.clone(),
                         if total > 0.0 { Some(sum / total) } else { None },
                     )
@@ -2001,7 +2313,7 @@ impl ClasseFacileApp {
                                 }
                                 ui.label(RichText::new("MOYENNE").strong().color(BLUE));
                                 ui.end_row();
-                                for (student_index, (first, last, photo)) in
+                                for (student_index, (_student_id, first, last, photo)) in
                                     students.iter().enumerate()
                                 {
                                     ui.horizontal(|ui| {
@@ -2158,7 +2470,7 @@ impl ClasseFacileApp {
                             .replace(',', ".")
                             .parse::<f32>()
                             .unwrap_or(0.0);
-                        let scores = self
+                        let scores: Vec<Option<f32>> = self
                             .edit_grade_scores
                             .iter()
                             .map(|s| {
@@ -2177,11 +2489,11 @@ impl ClasseFacileApp {
                             if let Some(class) = self.current_mut() {
                                 if let Some(grade) = grade_index.and_then(|i|class.grades.get_mut(i)) {
                                     grade.coefficient = coefficient;
+                                    grade.scores_by_student_id = class.students.iter().zip(scores.iter()).map(|(student, score)| (student.id, *score)).collect();
                                     grade.scores = scores;
                                 }
                             }
                             save(&self.data);
-                            self.sync_to_server();
                             self.edit_grade = None;
                             self.toast("Notes enregistrées.");
                         } else {
@@ -2260,7 +2572,7 @@ impl ClasseFacileApp {
                     })
                     .collect();
             }
-            if let Some((first, last, _)) = students.get(self.appreciation_student) {
+            if let Some((_student_id, first, last, _)) = students.get(self.appreciation_student) {
                 ui.label(format!("{} {}", first, last));
                 if self.appreciation_student < self.appreciation_texts.len() {
                     ui.add(
@@ -2289,6 +2601,11 @@ impl ClasseFacileApp {
                         } else {
                             c.appreciations.push(Appreciation {
                                 student: app_student,
+                                student_id: c
+                                    .students
+                                    .get(app_student)
+                                    .map(|student| student.id)
+                                    .unwrap_or_default(),
                                 period: app_period,
                                 text,
                             });
@@ -2331,7 +2648,7 @@ impl ClasseFacileApp {
                         egui::Grid::new(format!("grade_{title}_{date}"))
                             .striped(true)
                             .show(ui, |ui| {
-                                for (i, (first, last, _photo)) in students.iter().enumerate() {
+                                for (i, (_id, first, last, _photo)) in students.iter().enumerate() {
                                     ui.label(format!("{first} {last}"));
                                     let score = scores
                                         .get(i)
@@ -3056,11 +3373,11 @@ impl ClasseFacileApp {
         ui.add_space(12.0);
         Self::card(ui, |ui| {
             ui.label(
-                RichText::new("À propos de cette première version")
+                RichText::new("À propos de Classe Facile")
                     .strong()
                     .color(INK),
             );
-            ui.label(RichText::new("Les QCM peuvent être créés et testés dans l’application. L’envoi sur les ordinateurs des élèves et la correction collective en réseau viendront dans une prochaine étape.").size(12.0).color(MUTED));
+            ui.label(RichText::new("Créez des QCM, partagez-les sur le réseau local avec vos élèves et importez les résultats dans le carnet de notes.").size(12.0).color(MUTED));
         });
     }
     fn seating_page(&mut self, ui: &mut egui::Ui) {
@@ -3074,7 +3391,7 @@ impl ClasseFacileApp {
                         .unwrap_or_else(|| c.seats.clone()),
                     c.students
                         .iter()
-                        .map(|s| format!("{} {}", s.first, s.last))
+                        .map(|student| (student.id, format!("{} {}", student.first, student.last)))
                         .collect::<Vec<_>>(),
                     c.plans.clone(),
                     c.current_plan,
@@ -3158,6 +3475,7 @@ impl ClasseFacileApp {
                             rows,
                             columns,
                             seats: vec![None; rows * columns],
+                            student_ids: vec![None; rows * columns],
                         });
                         c.current_plan = c.plans.len() - 1;
                     }
@@ -3182,12 +3500,16 @@ impl ClasseFacileApp {
                         ui.horizontal(|ui| {
                             for col in 0..columns {
                                 let pos = row * columns + col;
-                                let occupant = seats
-                                    .get(pos)
-                                    .and_then(|s| *s)
-                                    .and_then(|s| students.get(s))
-                                    .cloned();
-                                let label = occupant.clone().unwrap_or_else(|| "＋\nLibre".into());
+                                let occupant = plans
+                                    .get(active_plan)
+                                    .and_then(|plan| plan.student_ids.get(pos))
+                                    .copied()
+                                    .flatten()
+                                    .and_then(|id| students.iter().find(|student| student.0 == id));
+                                let label = occupant
+                                    .as_ref()
+                                    .map(|(_, name)| name.as_str())
+                                    .unwrap_or("＋\nLibre");
                                 let fill = if occupant.is_some() {
                                     PALE_BLUE
                                 } else {
@@ -3212,7 +3534,7 @@ impl ClasseFacileApp {
                                             63.0,
                                         ));
                                         ui.centered_and_justified(|ui| {
-                                            ui.label(RichText::new(&label).size(11.0).color(color));
+                                            ui.label(RichText::new(label).size(11.0).color(color));
                                         });
                                     },
                                 );
@@ -3261,7 +3583,7 @@ impl ClasseFacileApp {
                     egui::ScrollArea::vertical()
                         .max_height(420.0)
                         .show(ui, |ui| {
-                            for (i, s) in students.iter().enumerate() {
+                            for (i, (_, s)) in students.iter().enumerate() {
                                 let placed =
                                     seats.iter().position(|p| *p == Some(i)).map(|p| p + 1);
                                 let text = if let Some(n) = placed {
@@ -3296,7 +3618,7 @@ impl ClasseFacileApp {
                     if let Some(i) = self.selected_student.filter(|i| *i < students.len()) {
                         ui.add_space(10.0);
                         ui.label(
-                            RichText::new(format!("Sélectionné : {}", students[i]))
+                            RichText::new(format!("Sélectionné : {}", students[i].1))
                                 .strong()
                                 .color(BLUE),
                         );
@@ -3330,6 +3652,12 @@ impl ClasseFacileApp {
                                     }
                                 }
                                 plan.seats[seat] = Some(student);
+                                plan.student_ids.resize(plan.seats.len(), None);
+                                for (slot, occupant) in plan.seats.iter().enumerate() {
+                                    plan.student_ids[slot] = occupant.and_then(|index| {
+                                        students.get(index).map(|student| student.0)
+                                    });
+                                }
                                 if let Some(occupant) = occupant.filter(|old| *old != student) {
                                     if let Some(slot) = plan.seats.iter_mut().find(|s| s.is_none())
                                     {
@@ -3350,6 +3678,15 @@ impl ClasseFacileApp {
 impl eframe::App for ClasseFacileApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.sync_from_server();
+        if let Some(alert) = storage_alert() {
+            egui::Window::new("Alerte de sauvegarde")
+                .collapsible(false)
+                .resizable(true)
+                .show(ctx, |ui| {
+                    ui.colored_label(Color32::from_rgb(190, 67, 67), alert);
+                    ui.label("L’application fonctionne en lecture seule pour protéger le fichier récupéré.");
+                });
+        }
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Z)) {
             self.undo();
         }
@@ -3474,6 +3811,82 @@ impl eframe::App for ClasseFacileApp {
         }
     }
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migration_assigns_stable_student_ids_and_preserves_grade_values() {
+        let mut data = Data {
+            classes: vec![Classroom {
+                students: vec![Student {
+                    id: 0,
+                    first: "Ada".into(),
+                    last: "Lovelace".into(),
+                    photo: None,
+                }],
+                grades: vec![Grade {
+                    title: "Test".into(),
+                    scores: vec![Some(17.0)],
+                    ..Grade::default()
+                }],
+                ..Classroom::default()
+            }],
+            ..Data::default()
+        };
+        migrate_data(&mut data);
+        let class = &data.classes[0];
+        let id = class.students[0].id;
+        assert_ne!(id, 0);
+        assert_eq!(
+            class.grades[0].scores_by_student_id.get(&id),
+            Some(&Some(17.0))
+        );
+        assert_eq!(class.grades[0].scores, vec![Some(17.0)]);
+        let next_id = data.next_student_id;
+        migrate_data(&mut data);
+        assert_eq!(data.classes[0].students[0].id, id);
+        assert_eq!(data.next_student_id, next_id);
+    }
+
+    #[test]
+    fn ambiguous_legacy_quiz_names_are_not_linked_to_an_arbitrary_student() {
+        let mut data = Data {
+            classes: vec![Classroom {
+                students: vec![
+                    Student {
+                        first: "Sam".into(),
+                        last: "Lee".into(),
+                        ..Student::default()
+                    },
+                    Student {
+                        first: "Sam".into(),
+                        last: "Lee".into(),
+                        ..Student::default()
+                    },
+                ],
+                quizzes: vec![Quiz {
+                    sessions: vec![QuizSession {
+                        results: vec![QuizResult {
+                            student: "Sam Lee".into(),
+                            ..QuizResult::default()
+                        }],
+                        ..QuizSession::default()
+                    }],
+                    ..Quiz::default()
+                }],
+                ..Classroom::default()
+            }],
+            ..Data::default()
+        };
+        migrate_data(&mut data);
+        assert_eq!(
+            data.classes[0].quizzes[0].sessions[0].results[0].student_id,
+            None
+        );
+    }
+}
+
 fn main() -> eframe::Result<()> {
     let _instance_lock = match acquire_instance_lock() {
         Ok(Some(lock)) => lock,
