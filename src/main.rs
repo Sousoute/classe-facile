@@ -1311,9 +1311,10 @@ impl ClasseFacileApp {
             });
     }
     fn sidebar(&mut self, ctx: &egui::Context) {
-        egui::SidePanel::left("sidebar")
+        // New panel ID resets any stale persisted width/position from earlier layouts.
+        egui::SidePanel::left("sidebar_v2")
             .resizable(false)
-            .exact_width(218.0)
+            .width_range(egui::Rangef::new(218.0, 218.0))
             .frame(
                 egui::Frame::new()
                     .fill(Color32::WHITE)
@@ -3723,6 +3724,19 @@ impl eframe::App for ClasseFacileApp {
             .text_styles
             .insert(egui::TextStyle::Body, FontId::proportional(14.0));
         ctx.set_style(style);
+        // egui clears unpainted panel gaps with the renderer's black clear color.
+        // Paint the whole client area first so stale panel geometry cannot leave a black strip.
+        let client_rect = ctx.screen_rect();
+        let background = if self.dark_theme {
+            Color32::from_rgb(27, 35, 48)
+        } else {
+            BACKGROUND
+        };
+        ctx.layer_painter(egui::LayerId::background()).rect_filled(
+            client_rect,
+            CornerRadius::ZERO,
+            background,
+        );
         self.top_bar(ctx);
         self.sidebar(ctx);
         if self.settings_open {
