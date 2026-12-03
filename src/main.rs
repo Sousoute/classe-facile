@@ -2585,30 +2585,6 @@ impl ClasseFacileApp {
                     })
                     .collect();
             }
-            if let Some(index) = self.delete_grade_pending {
-                let title = grades
-                    .get(index)
-                    .map(|grade| grade.0.as_str())
-                    .unwrap_or("cette évaluation");
-                ui.horizontal(|ui| {
-                    ui.colored_label(Color32::from_rgb(190, 67, 67), format!("Supprimer définitivement l’évaluation « {title} » et toutes ses notes ?"));
-                    if ui.button("Confirmer la suppression").clicked() {
-                        self.push_undo_snapshot();
-                        if let Some(class) = self.current_mut() {
-                            if index < class.grades.len() {
-                                class.grades.remove(index);
-                            }
-                        }
-                        save(&self.data);
-                        self.delete_grade_pending = None;
-                        self.edit_grade = None;
-                        self.toast("Évaluation supprimée.");
-                    }
-                    if ui.button("Annuler").clicked() {
-                        self.delete_grade_pending = None;
-                    }
-                });
-            }
             if let Some(index) = self.edit_grade {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
@@ -2678,6 +2654,36 @@ impl ClasseFacileApp {
                     }
                 });
             }
+        }
+        if let Some(index) = self.delete_grade_pending {
+            let title = grades
+                .get(index)
+                .map(|grade| grade.0.as_str())
+                .unwrap_or("cette évaluation");
+            ui.add_space(8.0);
+            Self::card(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.colored_label(
+                        Color32::from_rgb(190, 67, 67),
+                        format!("Supprimer l’évaluation « {title} » et toutes ses notes ?"),
+                    );
+                    if ui.button("Confirmer la suppression").clicked() {
+                        self.push_undo_snapshot();
+                        if let Some(class) = self.current_mut() {
+                            if index < class.grades.len() {
+                                class.grades.remove(index);
+                            }
+                        }
+                        save(&self.data);
+                        self.delete_grade_pending = None;
+                        self.edit_grade = None;
+                        self.toast("Évaluation supprimée.");
+                    }
+                    if ui.button("Annuler").clicked() {
+                        self.delete_grade_pending = None;
+                    }
+                });
+            });
         }
         ui.add_space(12.0);
         Self::card(ui, |ui| {
