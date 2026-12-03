@@ -723,7 +723,12 @@ struct ClasseFacileApp {
     secure_message: String,
     erase_student_pending: Option<usize>,
     edit_grade: Option<usize>,
+    delete_grade_pending: Option<usize>,
     edit_grade_scores: Vec<String>,
+    edit_grade_title: String,
+    edit_grade_date: String,
+    edit_grade_max: String,
+    edit_grade_period: String,
     edit_grade_coefficient: String,
     gradebook_compact: bool,
     new_class_name: String,
@@ -809,7 +814,12 @@ impl Default for ClasseFacileApp {
             secure_message: String::new(),
             erase_student_pending: None,
             edit_grade: None,
+            delete_grade_pending: None,
             edit_grade_scores: vec![],
+            edit_grade_title: String::new(),
+            edit_grade_date: String::new(),
+            edit_grade_max: "20".into(),
+            edit_grade_period: "Trimestre 1".into(),
             edit_grade_coefficient: "1".into(),
             gradebook_compact: false,
             new_class_name: String::new(),
@@ -1985,7 +1995,8 @@ impl ClasseFacileApp {
                     c.name.clone(),
                     c.grades
                         .iter()
-                        .map(|g| {
+                        .enumerate()
+                        .map(|(grade_index, g)| {
                             (
                                 g.title.clone(),
                                 g.date.clone(),
@@ -2004,6 +2015,7 @@ impl ClasseFacileApp {
                                     .collect::<Vec<_>>(),
                                 g.coefficient,
                                 g.period.clone(),
+                                grade_index,
                             )
                         })
                         .collect::<Vec<_>>(),
@@ -2234,6 +2246,7 @@ impl ClasseFacileApp {
             })
             .cloned()
             .collect::<Vec<_>>();
+        let mut requested_delete_grade = None;
         if !self.csv_export_message.is_empty() {
             ui.label(RichText::new(&self.csv_export_message).color(GREEN));
         }
@@ -2383,7 +2396,7 @@ impl ClasseFacileApp {
                             .min_col_width(116.0)
                             .show(ui, |ui| {
                                 ui.label(RichText::new("ÉLÈVES").size(11.0).strong().color(MUTED));
-                                for (grade_index, (title, date, max, _, coefficient, _period)) in
+                                for (grade_index, (title, date, max, _, coefficient, _period, _)) in
                                     filtered_grades.iter().enumerate()
                                 {
                                     ui.vertical_centered(|ui| {
@@ -2399,13 +2412,23 @@ impl ClasseFacileApp {
                                             .size(10.0)
                                             .color(MUTED),
                                         );
-                                        if ui
-                                            .small_button("✎")
-                                            .on_hover_text("Modifier cette évaluation")
-                                            .clicked()
-                                        {
-                                            requested_edit = Some(grade_index);
-                                        }
+                                        ui.horizontal(|ui| {
+                                            if ui
+                                                .small_button("✎")
+                                                .on_hover_text("Modifier cette évaluation")
+                                                .clicked()
+                                            {
+                                                requested_edit = Some(grade_index);
+                                            }
+                                            if ui
+                                                .small_button("🗑")
+                                                .on_hover_text("Supprimer cette évaluation")
+                                                .clicked()
+                                            {
+                                                requested_delete_grade =
+                                                    Some(filtered_grades[grade_index].6);
+                                            }
+                                        });
                                     });
                                 }
                                 ui.label(RichText::new("MOYENNE").strong().color(BLUE));
@@ -2422,8 +2445,10 @@ impl ClasseFacileApp {
                                     });
                                     let mut sum = 0.0_f32;
                                     let mut total = 0.0_f32;
-                                    for (grade_index, (_, _, max, scores, coefficient, _period)) in
-                                        filtered_grades.iter().enumerate()
+                                    for (
+                                        grade_index,
+                                        (_, _, max, scores, coefficient, _period, _),
+                                    ) in filtered_grades.iter().enumerate()
                                     {
                                         let value = if self.edit_grade == Some(grade_index) {
                                             self.edit_grade_scores.get(student_index).and_then(
@@ -2511,7 +2536,7 @@ impl ClasseFacileApp {
                                     ui.end_row();
                                 }
                                 ui.label(RichText::new("MOYENNE CLASSE").strong().color(INK));
-                                for (_, _, max, scores, _, _) in &filtered_grades {
+                                for (_, _, max, scores, _, _, _) in &filtered_grades {
                                     let values = scores
                                         .iter()
                                         .flatten()
@@ -2536,8 +2561,15 @@ impl ClasseFacileApp {
                             });
                     });
             });
+            if let Some(index) = requested_delete_grade {
+                self.delete_grade_pending = Some(index);
+            }
             if let Some(index) = requested_edit {
                 self.edit_grade = Some(index);
+                self.edit_grade_title = filtered_grades[index].0.clone();
+                self.edit_grade_date = filtered_grades[index].1.clone();
+                self.edit_grade_max = filtered_grades[index].2.to_string();
+                self.edit_grade_period = filtered_grades[index].5.clone();
                 self.edit_grade_coefficient = filtered_grades[index].4.to_string();
                 self.edit_grade_scores = students
                     .iter()
@@ -2553,15 +2585,54 @@ impl ClasseFacileApp {
                     })
                     .collect();
             }
+            if let Some(index) = self.delete_grade_pending {
+                let title = grades
+                    .get(index)
+                    .map(|grade| grade.0.as_str())
+                    .unwrap_or("cette évaluation");
+                ui.horizontal(|ui| {
+                    ui.colored_label(Color32::from_rgb(190, 67, 67), format!("Supprimer définitivement l’évaluation « {title} » et toutes ses notes ?"));
+                    if ui.button("Confirmer la suppression").clicked() {
+                        self.push_undo_snapshot();
+                        if let Some(class) = self.current_mut() {
+                            if index < class.grades.len() {
+                                class.grades.remove(index);
+                            }
+                        }
+                        save(&self.data);
+                        self.delete_grade_pending = None;
+                        self.edit_grade = None;
+                        self.toast("Évaluation supprimée.");
+                    }
+                    if ui.button("Annuler").clicked() {
+                        self.delete_grade_pending = None;
+                    }
+                });
+            }
             if let Some(index) = self.edit_grade {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    ui.label("Coefficient :");
+                    ui.label("Titre :");
+                    ui.add(egui::TextEdit::singleline(&mut self.edit_grade_title).desired_width(150.0));
+                    ui.label("Date :");
+                    ui.add(egui::TextEdit::singleline(&mut self.edit_grade_date).desired_width(90.0));
+                    ui.label("Sur :");
+                    ui.add(egui::TextEdit::singleline(&mut self.edit_grade_max).desired_width(55.0));
+                    ui.label("Coef. :");
                     ui.add(
                         egui::TextEdit::singleline(&mut self.edit_grade_coefficient)
-                            .desired_width(70.0),
+                            .desired_width(55.0),
                     );
+                    egui::ComboBox::from_id_salt("edit_grade_period")
+                        .selected_text(&self.edit_grade_period)
+                        .show_ui(ui, |ui| {
+                            for period in &periods {
+                                ui.selectable_value(&mut self.edit_grade_period, period.clone(), period);
+                            }
+                        });
                     if ui.button("Enregistrer les modifications").clicked() {
+                        let title = self.edit_grade_title.trim().to_owned();
+                        let max = self.edit_grade_max.replace(',', ".").parse::<f32>().unwrap_or(0.0);
                         let coefficient = self
                             .edit_grade_coefficient
                             .replace(',', ".")
@@ -2578,13 +2649,18 @@ impl ClasseFacileApp {
                                 }
                             })
                             .collect::<Vec<_>>();
-                        let max = filtered_grades.get(index).map(|grade| grade.2).unwrap_or(20.0);
-                        let scores_valid = self.edit_grade_scores.iter().all(|s| s.trim().is_empty() || s.replace(',', ".").parse::<f32>().is_ok_and(|n| n >= 0.0 && n <= max));
-                        if coefficient > 0.0 && scores_valid {
+                        let scores_valid = max > 0.0 && self.edit_grade_scores.iter().all(|s| s.trim().is_empty() || s.replace(',', ".").parse::<f32>().is_ok_and(|n| n >= 0.0 && n <= max));
+                        if !title.is_empty() && coefficient > 0.0 && scores_valid {
+                            let date = self.edit_grade_date.trim().to_owned();
+                            let period = self.edit_grade_period.clone();
                             self.push_undo_snapshot();
-                            let grade_index=filtered_grades.get(index).and_then(|edited|grades.iter().position(|g|g.0==edited.0&&g.1==edited.1));
+                            let grade_index = filtered_grades.get(index).map(|edited| edited.6);
                             if let Some(class) = self.current_mut() {
-                                if let Some(grade) = grade_index.and_then(|i|class.grades.get_mut(i)) {
+                                if let Some(grade) = grade_index.and_then(|i| class.grades.get_mut(i)) {
+                                    grade.title = title;
+                                    grade.date = date;
+                                    grade.max = max;
+                                    grade.period = period;
                                     grade.coefficient = coefficient;
                                     grade.scores_by_student_id = class.students.iter().zip(scores.iter()).map(|(student, score)| (student.id, *score)).collect();
                                     grade.scores = scores;
@@ -2715,7 +2791,10 @@ impl ClasseFacileApp {
         });
         if self.gradebook_compact {
             egui::ScrollArea::vertical().show(ui, |ui| {
-                for (title, date, max, scores, coefficient, _period) in filtered_grades.iter().rev()
+                for (
+                    filtered_index,
+                    (title, date, max, scores, coefficient, _period, grade_index),
+                ) in filtered_grades.iter().enumerate().rev()
                 {
                     Self::card(ui, |ui| {
                         ui.horizontal(|ui| {
@@ -2740,6 +2819,23 @@ impl ClasseFacileApp {
                                     );
                                 },
                             );
+                            if ui.small_button("✎ Modifier").clicked() {
+                                self.gradebook_compact = false;
+                                self.edit_grade = Some(filtered_index);
+                                self.edit_grade_title = title.clone();
+                                self.edit_grade_date = date.clone();
+                                self.edit_grade_max = max.to_string();
+                                self.edit_grade_period = _period.clone();
+                                self.edit_grade_coefficient = coefficient.to_string();
+                                self.edit_grade_scores = scores
+                                    .iter()
+                                    .map(|score| score.map(|n| n.to_string()).unwrap_or_default())
+                                    .collect();
+                            }
+                            if ui.small_button("🗑 Supprimer").clicked() {
+                                self.gradebook_compact = false;
+                                self.delete_grade_pending = Some(*grade_index);
+                            }
                         });
                         ui.add_space(8.0);
                         egui::Grid::new(format!("grade_{title}_{date}"))
