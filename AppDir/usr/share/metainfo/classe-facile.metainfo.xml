@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>classe-facile</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Classe Facile</name>
+  <summary>Carnet de notes et outils de classe, local et facile à utiliser</summary>
+  <description>
+    <p>Classe Facile est une application de classe pour Linux : carnet de notes en
+    matrice visuelle avec moyennes pondérées, plans de classe déplaçables, roulette
+    aléatoire avec photos, QCM en réseau local avec correction automatique, export
+    CSV, statistiques et chiffrement optionnel du fichier de données.</p>
+    <p>Les données restent sur l'ordinateur, dans le dossier personnel de
+    l'utilisateur.</p>
+  </description>
+  <launchable type="desktop-id">classe-facile.desktop</launchable>
+  <url type="homepage">https://github.com/Sousoute/classe-facile</url>
+  <url type="bugtracker">https://github.com/Sousoute/classe-facile/issues</url>
+  <developer id="io.github.sousoute">
+    <name>Sousoute</name>
+  </developer>
+  <content_rating type="oars-1.1" />
+  <provides>
+    <binary>classe-facile</binary>
+  </provides>
+  <releases>
+    <release version="1.1.6" date="2026-12-04">
+      <description>
+        <p>Correction de la notation des QCM, de l'édition et de la suppression des évaluations, de la saisie et du stockage ; ajout de la licence MIT, du journal des modifications et des métadonnées AppStream.</p>
+      </description>
+    </release>
+    <release version="1.1.5" date="2026-12-04">
+      <description>
+        <p>Version initiale publiée.</p>
+      </description>
+    </release>
+  </releases>
+</component>

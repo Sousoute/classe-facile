@@ -22,12 +22,19 @@ jobs:
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
       - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
       - name: Build AppImage
         run: |
           sudo apt-get update
           sudo apt-get install -y squashfs-tools libfuse2 libwayland-dev libxkbcommon-dev libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
           ./scripts/build-appimage.sh
+      - name: Checksums
+        run: |
+          sha256sum Classe-Facile-*.AppImage > Classe-Facile-x86_64.AppImage.sha256
+          cat Classe-Facile-x86_64.AppImage.sha256
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          files: Classe-Facile-*.AppImage
+          files: |
+            Classe-Facile-*.AppImage
+            Classe-Facile-*.AppImage.sha256
