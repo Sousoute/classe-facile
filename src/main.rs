@@ -145,8 +145,6 @@ struct ServerState {
     students: Vec<(u64, String)>,
     quiz: Quiz,
     session: QuizSession,
-    choice_maps: Vec<Vec<usize>>,
-    question_order: Vec<usize>,
     public_quiz: server::PublicQuiz,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -177,6 +175,81 @@ struct Question {
     #[serde(default)]
     correct_answers: Vec<usize>,
 }
+fn remove_student_records(
+    class: &mut Classroom,
+    index: usize,
+    clear_all_tokens: bool,
+) -> Option<String> {
+    if index >= class.students.len() {
+        return None;
+    }
+    let removed = class.students.remove(index);
+    let student_id = removed.id;
+    let student_name = format!("{} {}", removed.first, removed.last);
+    for grade in &mut class.grades {
+        grade.scores_by_student_id.remove(&student_id);
+        if index < grade.scores.len() {
+            grade.scores.remove(index);
+        }
+    }
+    class.appreciations.retain(|appreciation| {
+        appreciation.student_id != student_id
+            && !(appreciation.student_id == 0 && appreciation.student == index)
+    });
+    for appreciation in &mut class.appreciations {
+        if appreciation.student > index {
+            appreciation.student -= 1;
+        }
+    }
+    class.wheel_excluded_ids.retain(|&id| id != student_id);
+    for seat in &mut class.seats {
+        if let Some(student) = seat {
+            if *student == index {
+                *seat = None;
+            } else if *student > index {
+                *student -= 1;
+            }
+        }
+    }
+    for plan in &mut class.plans {
+        for seat in &mut plan.seats {
+            if seat.is_some_and(|student| student == index) {
+                *seat = None;
+            } else if let Some(student) = seat
+                && *student > index
+            {
+                *student -= 1;
+            }
+        }
+        for id in &mut plan.student_ids {
+            if *id == Some(student_id) {
+                *id = None;
+            }
+        }
+        for desk in &mut plan.desk_positions {
+            if desk.student_id == student_id {
+                desk.student_id = 0;
+            }
+        }
+    }
+    for quiz in &mut class.quizzes {
+        for session in &mut quiz.sessions {
+            session.results.retain(|result| {
+                result.student_id != Some(student_id)
+                    && !result.student.eq_ignore_ascii_case(&student_name)
+            });
+            if clear_all_tokens {
+                session.tokens.clear();
+            } else {
+                session
+                    .tokens
+                    .retain(|(name, _)| !name.eq_ignore_ascii_case(&student_name));
+            }
+        }
+    }
+    removed.photo
+}
+
 impl Classroom {
     fn new(name: String) -> Self {
         let primary_plan = SeatingPlan {
@@ -253,12 +326,20 @@ fn load() -> Data {
     let result = if secure_store_exists() {
         let password=std::process::Command::new("zenity").args(["--password","--title=Déverrouiller Classe Facile","--text=Saisissez le mot de passe. En cas de perte, les données sont irrécupérables."]).output().ok().filter(|output|output.status.success()).map(|output|String::from_utf8_lossy(&output.stdout).trim().to_owned());
         let Some(password) = password else {
+            set_storage_alert(
+                "Déverrouillage annulé : aucune donnée chiffrée n’a été chargée.".into(),
+            );
             return Data::default();
         };
         let Ok(bytes) = fs::read(secure_store_path()) else {
+            set_storage_alert("Lecture du fichier chiffré impossible.".into());
             return Data::default();
         };
         let Some(plain) = decrypt_store(&bytes, password.as_bytes()) else {
+            set_storage_alert(
+                "Mot de passe incorrect : les données chiffrées n’ont pas pu être déverrouillées."
+                    .into(),
+            );
             return Data::default();
         };
         if let Ok(mut saved) = store_password().lock() {
@@ -528,7 +609,11 @@ fn backup_path(destination: &std::path::Path, rotation: usize) -> PathBuf {
     } else {
         format!(".bak.{}", rotation - 1)
     };
-    destination.with_file_name(format!(".classe-facile.json{suffix}"))
+    let name = destination
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(".classe-facile.json");
+    destination.with_file_name(format!("{name}{suffix}"))
 }
 fn secure_store_path() -> PathBuf {
     directories::BaseDirs::new()
@@ -710,6 +795,7 @@ struct ClasseFacileApp {
     grade_message: String,
     selected_period: String,
     appreciation_period: String,
+    appreciation_new_period: String,
     appreciation_student: usize,
     appreciation_texts: Vec<String>,
     csv_export_message: String,
@@ -755,6 +841,7 @@ struct ClasseFacileApp {
     qr_texture: Option<egui::TextureHandle>,
     seating_rows: String,
     seating_columns: String,
+    seating_synced_plan: Option<(usize, usize)>,
     plan_name: String,
     settings_open: bool,
     student_erase_confirmed: bool,
@@ -801,6 +888,7 @@ impl Default for ClasseFacileApp {
             grade_message: String::new(),
             selected_period: "Tous les trimestres".into(),
             appreciation_period: "Trimestre 1".into(),
+            appreciation_new_period: String::new(),
             appreciation_student: 0,
             appreciation_texts: vec![],
             csv_export_message: String::new(),
@@ -846,6 +934,7 @@ impl Default for ClasseFacileApp {
             qr_texture: None,
             seating_rows: "4".into(),
             seating_columns: "6".into(),
+            seating_synced_plan: None,
             plan_name: String::new(),
             settings_open: false,
             student_erase_confirmed: false,
@@ -906,24 +995,25 @@ impl ClasseFacileApp {
         {
             return Err("Impossible de générer un code de session unique.".into());
         }
-        let question_count = self.data.classes[class_index].quizzes[quiz_index]
-            .questions
-            .len();
+        let quiz = self.data.classes[class_index].quizzes[quiz_index].clone();
+        let public = server::public_quiz(&quiz)
+            .map_err(|error| format!("Préparation du QCM aléatoire impossible : {error}"))?;
         let mut session = QuizSession {
             code: code.clone(),
             active: true,
             results: vec![],
             tokens: vec![],
-            question_stats: vec![vec![]; question_count],
+            question_stats: quiz
+                .questions
+                .iter()
+                .map(|question| vec![0; question.choices.len()])
+                .collect(),
         };
-        let quiz = self.data.classes[class_index].quizzes[quiz_index].clone();
-        let public = server::public_quiz(&quiz)
-            .map_err(|error| format!("Préparation du QCM aléatoire impossible : {error}"))?;
-        session.question_stats = public
-            .questions
-            .iter()
-            .map(|question| vec![0; question.choices.len()])
-            .collect();
+        if session.question_stats.len() < quiz.questions.len() {
+            session
+                .question_stats
+                .resize_with(quiz.questions.len(), Vec::new);
+        }
         self.data.classes[class_index].quizzes[quiz_index]
             .sessions
             .push(session);
@@ -933,25 +1023,6 @@ impl ClasseFacileApp {
             .iter()
             .map(|student| (student.id, format!("{} {}", student.first, student.last)))
             .collect();
-        let mut public = server::public_quiz(&quiz)
-            .map_err(|error| format!("Préparation du QCM aléatoire impossible : {error}"))?;
-        if quiz.shuffle_answers {
-            for question in &mut public.questions {
-                let original_choices = question.choices.clone();
-                let original_map = question.choice_map.clone();
-                let mut order = (0..original_choices.len()).collect::<Vec<_>>();
-                for i in (1..order.len()).rev() {
-                    let mut random = [0u8; 4];
-                    getrandom::fill(&mut random).map_err(|error| error.to_string())?;
-                    order.swap(i, u32::from_ne_bytes(random) as usize % (i + 1));
-                }
-                question.choices = order
-                    .iter()
-                    .map(|&index| original_choices[index].clone())
-                    .collect();
-                question.choice_map = order.iter().map(|&index| original_map[index]).collect();
-            }
-        }
         let session = self.data.classes[class_index].quizzes[quiz_index]
             .sessions
             .last()
@@ -961,12 +1032,6 @@ impl ClasseFacileApp {
             students,
             quiz,
             session,
-            choice_maps: public
-                .questions
-                .iter()
-                .map(|question| question.choice_map.clone())
-                .collect(),
-            question_order: public.order.clone(),
             public_quiz: public,
         }));
         let session_code = code.clone();
@@ -1029,51 +1094,9 @@ impl ClasseFacileApp {
     }
     fn erase_student_personal_data(&mut self, index: usize) {
         self.push_undo_snapshot();
-        let identity = self
-            .current()
-            .and_then(|c| c.students.get(index))
-            .map(|s| (s.id, format!("{} {}", s.first, s.last), s.photo.clone()));
-        let photo = identity.as_ref().and_then(|(_, _, photo)| photo.clone());
-        let student_id = identity.as_ref().map(|(id, _, _)| *id).unwrap_or_default();
-        let student_name = identity.map(|(_, name, _)| name).unwrap_or_default();
-        if let Some(c) = self.current_mut() {
-            if index < c.students.len() {
-                c.students.remove(index);
-                for g in &mut c.grades {
-                    g.scores_by_student_id.remove(&student_id);
-                    if index < g.scores.len() {
-                        g.scores.remove(index);
-                    }
-                }
-                c.appreciations
-                    .retain(|appreciation| appreciation.student_id != student_id);
-                for p in &mut c.plans {
-                    for seat in &mut p.seats {
-                        if seat.is_some_and(|student| student == index) {
-                            *seat = None;
-                        } else if let Some(student) = seat
-                            && *student > index
-                        {
-                            *student -= 1;
-                        }
-                    }
-                    for id in &mut p.student_ids {
-                        if *id == Some(student_id) {
-                            *id = None;
-                        }
-                    }
-                }
-                for quiz in &mut c.quizzes {
-                    for session in &mut quiz.sessions {
-                        session.results.retain(|result| {
-                            result.student_id != Some(student_id)
-                                && !result.student.eq_ignore_ascii_case(&student_name)
-                        });
-                        session.tokens.clear();
-                    }
-                }
-            }
-        }
+        let photo = self
+            .current_mut()
+            .and_then(|class| remove_student_records(class, index, true));
         if let Some(photo) = photo {
             let photo_path = PathBuf::from(photo);
             let _ = fs::remove_file(photo_path);
@@ -1096,7 +1119,9 @@ impl ClasseFacileApp {
             return;
         };
         let path = secure_store_path();
-        if let Err(error) = rotate_backups(&data_path()) {
+        if data_path().exists()
+            && let Err(error) = rotate_backups(&data_path())
+        {
             self.secure_message = format!("Sauvegarde avant chiffrement impossible : {error}");
             return;
         }
@@ -1106,7 +1131,9 @@ impl ClasseFacileApp {
                 *saved = Some(self.password_first.clone());
             }
             self.encryption_enabled = true;
-            if let Err(error) = fs::remove_file(data_path()) {
+            if data_path().exists()
+                && let Err(error) = fs::remove_file(data_path())
+            {
                 self.secure_message = format!(
                     "Chiffrement écrit, mais suppression du JSON en clair impossible : {error}"
                 );
@@ -1858,61 +1885,8 @@ impl ClasseFacileApp {
         if self.delete_student_confirmed {
             if let Some(id) = self.student_delete_pending.take() {
                 self.push_undo_snapshot();
-                let deleted_student = self
-                    .current()
-                    .and_then(|c| c.students.get(id))
-                    .map(|student| (student.id, format!("{} {}", student.first, student.last)));
-                let deleted_id = deleted_student
-                    .as_ref()
-                    .map(|(id, _)| *id)
-                    .unwrap_or_default();
-                let deleted_name = deleted_student.map(|(_, name)| name).unwrap_or_default();
                 if let Some(c) = self.current_mut() {
-                    if id < c.students.len() {
-                        c.students.remove(id);
-                        for grade in &mut c.grades {
-                            grade.scores_by_student_id.remove(&deleted_id);
-                            if id < grade.scores.len() {
-                                grade.scores.remove(id);
-                            }
-                        }
-                        for quiz in &mut c.quizzes {
-                            for session in &mut quiz.sessions {
-                                session.results.retain(|result| {
-                                    result.student_id != Some(deleted_id)
-                                        && result.student != deleted_name
-                                });
-                                session.tokens.retain(|(name, _)| name != &deleted_name);
-                            }
-                        }
-                        for seat in &mut c.seats {
-                            if let Some(student) = seat {
-                                if *student == id {
-                                    *seat = None;
-                                } else if *student > id {
-                                    *student -= 1;
-                                }
-                            }
-                        }
-                        c.appreciations
-                            .retain(|appreciation| appreciation.student_id != deleted_id);
-                        for plan in &mut c.plans {
-                            for seat in &mut plan.seats {
-                                if let Some(student) = seat {
-                                    if *student == id {
-                                        *seat = None;
-                                    } else if *student > id {
-                                        *student -= 1;
-                                    }
-                                }
-                            }
-                            for student_id in &mut plan.student_ids {
-                                if *student_id == Some(deleted_id) {
-                                    *student_id = None;
-                                }
-                            }
-                        }
-                    }
+                    remove_student_records(c, id, false);
                 }
                 save(&self.data);
                 self.delete_student_confirmed = false;
@@ -1939,12 +1913,19 @@ impl ClasseFacileApp {
                     format!("{} - coefficient", grade.title),
                 ]);
             }
-            header.extend([
-                "Moyenne /20".into(),
-                "Appréciation T1".into(),
-                "Appréciation T2".into(),
-                "Appréciation T3".into(),
-            ]);
+            let export_periods: Vec<String> = if class.periods.is_empty() {
+                vec![
+                    "Trimestre 1".into(),
+                    "Trimestre 2".into(),
+                    "Trimestre 3".into(),
+                ]
+            } else {
+                class.periods.clone()
+            };
+            header.push("Moyenne /20".into());
+            for period in &export_periods {
+                header.push(format!("Appréciation {period}"));
+            }
             let _ = w.write_record(header);
             for (i, student) in class.students.iter().enumerate() {
                 let mut record = vec![student.first.clone(), student.last.clone()];
@@ -1971,12 +1952,16 @@ impl ClasseFacileApp {
                 } else {
                     String::new()
                 });
-                for period in ["Trimestre 1", "Trimestre 2", "Trimestre 3"] {
+                for period in &export_periods {
                     record.push(
                         class
                             .appreciations
                             .iter()
-                            .find(|a| a.student == i && a.period == period)
+                            .find(|a| {
+                                (a.student_id == student.id
+                                    || (a.student_id == 0 && a.student == i))
+                                    && a.period == *period
+                            })
                             .map(|a| a.text.clone())
                             .unwrap_or_default(),
                     );
@@ -1986,6 +1971,45 @@ impl ClasseFacileApp {
             let _ = w.flush();
         }
         self.csv_export_message = format!("Export CSV enregistré dans {}", path.display());
+    }
+    fn begin_edit_grade(&mut self, real_index: usize) {
+        let Some((title, date, max, period, coefficient, scores)) =
+            self.current().and_then(|class| {
+                let grade = class.grades.get(real_index)?;
+                let scores = class
+                    .students
+                    .iter()
+                    .enumerate()
+                    .map(|(i, student)| {
+                        grade
+                            .scores_by_student_id
+                            .get(&student.id)
+                            .copied()
+                            .flatten()
+                            .or_else(|| grade.scores.get(i).copied().flatten())
+                            .map(|n| n.to_string())
+                            .unwrap_or_default()
+                    })
+                    .collect::<Vec<_>>();
+                Some((
+                    grade.title.clone(),
+                    grade.date.clone(),
+                    grade.max.to_string(),
+                    grade.period.clone(),
+                    grade.coefficient.to_string(),
+                    scores,
+                ))
+            })
+        else {
+            return;
+        };
+        self.edit_grade = Some(real_index);
+        self.edit_grade_title = title;
+        self.edit_grade_date = date;
+        self.edit_grade_max = max;
+        self.edit_grade_period = period;
+        self.edit_grade_coefficient = coefficient;
+        self.edit_grade_scores = scores;
     }
     fn grades_page(&mut self, ui: &mut egui::Ui) {
         let (class_name, grades, students, periods) = self
@@ -2247,6 +2271,7 @@ impl ClasseFacileApp {
             .cloned()
             .collect::<Vec<_>>();
         let mut requested_delete_grade = None;
+        let mut requested_edit = None;
         if !self.csv_export_message.is_empty() {
             ui.label(RichText::new(&self.csv_export_message).color(GREEN));
         }
@@ -2383,10 +2408,184 @@ impl ClasseFacileApp {
                 );
             });
         }
+        if let Some(real_index) = self.edit_grade {
+            if real_index < grades.len() {
+                Self::card(ui, |ui| {
+                    ui.label(
+                        RichText::new("Modifier l’évaluation")
+                            .size(16.0)
+                            .strong()
+                            .color(INK),
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label("Titre :");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.edit_grade_title)
+                                .desired_width(150.0),
+                        );
+                        ui.label("Date :");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.edit_grade_date)
+                                .desired_width(90.0),
+                        );
+                        ui.label("Sur :");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.edit_grade_max)
+                                .desired_width(55.0),
+                        );
+                        ui.label("Coef. :");
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.edit_grade_coefficient)
+                                .desired_width(55.0),
+                        );
+                        egui::ComboBox::from_id_salt("edit_grade_period")
+                            .selected_text(&self.edit_grade_period)
+                            .show_ui(ui, |ui| {
+                                for period in &periods {
+                                    ui.selectable_value(
+                                        &mut self.edit_grade_period,
+                                        period.clone(),
+                                        period,
+                                    );
+                                }
+                            });
+                    });
+                    if self.gradebook_compact && !students.is_empty() {
+                        ui.add_space(6.0);
+                        egui::Grid::new("edit_grade_compact_scores")
+                            .striped(true)
+                            .show(ui, |ui| {
+                                for (student_index, (_id, first, last, _photo)) in
+                                    students.iter().enumerate()
+                                {
+                                    ui.label(format!("{first} {last}"));
+                                    if let Some(score) =
+                                        self.edit_grade_scores.get_mut(student_index)
+                                    {
+                                        ui.add(
+                                            egui::TextEdit::singleline(score)
+                                                .desired_width(80.0)
+                                                .hint_text("—"),
+                                        );
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                    }
+                    ui.add_space(8.0);
+                    ui.horizontal_wrapped(|ui| {
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new("Enregistrer les modifications")
+                                        .strong()
+                                        .color(Color32::WHITE),
+                                )
+                                .fill(GREEN)
+                                .corner_radius(8),
+                            )
+                            .clicked()
+                        {
+                            let title = self.edit_grade_title.trim().to_owned();
+                            let max = self
+                                .edit_grade_max
+                                .replace(',', ".")
+                                .parse::<f32>()
+                                .unwrap_or(0.0);
+                            let coefficient = self
+                                .edit_grade_coefficient
+                                .replace(',', ".")
+                                .parse::<f32>()
+                                .unwrap_or(0.0);
+                            let scores: Vec<Option<f32>> = self
+                                .edit_grade_scores
+                                .iter()
+                                .map(|s| {
+                                    if s.trim().is_empty() {
+                                        None
+                                    } else {
+                                        s.replace(',', ".").parse::<f32>().ok()
+                                    }
+                                })
+                                .collect::<Vec<_>>();
+                            let scores_valid = max > 0.0
+                                && self.edit_grade_scores.iter().all(|s| {
+                                    s.trim().is_empty()
+                                        || s.replace(',', ".")
+                                            .parse::<f32>()
+                                            .is_ok_and(|n| n >= 0.0 && n <= max)
+                                });
+                            if !title.is_empty() && coefficient > 0.0 && scores_valid {
+                                let date = self.edit_grade_date.trim().to_owned();
+                                let period = self.edit_grade_period.clone();
+                                self.push_undo_snapshot();
+                                if let Some(class) = self.current_mut() {
+                                    if let Some(grade) = class.grades.get_mut(real_index) {
+                                        grade.title = title;
+                                        grade.date = date;
+                                        grade.max = max;
+                                        grade.period = period;
+                                        grade.coefficient = coefficient;
+                                        grade.scores_by_student_id = class
+                                            .students
+                                            .iter()
+                                            .zip(scores.iter())
+                                            .map(|(student, score)| (student.id, *score))
+                                            .collect();
+                                        grade.scores = scores;
+                                    }
+                                }
+                                save(&self.data);
+                                self.edit_grade = None;
+                                self.toast("Notes enregistrées.");
+                            } else {
+                                self.toast("Vérifiez le titre, le coefficient (> 0) et les notes (dans l’intervalle autorisé).");
+                            }
+                        }
+                        if ui.button("Annuler").clicked() {
+                            self.edit_grade = None;
+                        }
+                    });
+                });
+                ui.add_space(10.0);
+            } else {
+                self.edit_grade = None;
+            }
+        }
+        if !self.gradebook_compact && !filtered_grades.is_empty() && students.is_empty() {
+            Self::card(ui, |ui| {
+                ui.label(
+                    RichText::new("Ajoutez des élèves pour saisir leurs notes, ou gérez les évaluations ci-dessous :")
+                        .size(12.0)
+                        .color(MUTED),
+                );
+                ui.add_space(6.0);
+                for (title, date, max, _, coefficient, period, real_grade_index) in &filtered_grades
+                {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(
+                            RichText::new(format!(
+                                "{title} ({period} · {} · /{max} · coef {coefficient})",
+                                if date.is_empty() { "Sans date" } else { date }
+                            ))
+                            .strong()
+                            .color(INK),
+                        );
+                        if ui.small_button("✎ Modifier").clicked() {
+                            requested_edit = Some(*real_grade_index);
+                        }
+                        if ui.small_button("🗑 Supprimer").clicked() {
+                            requested_delete_grade = Some(*real_grade_index);
+                        }
+                    });
+                }
+            });
+            ui.add_space(10.0);
+        }
         if !self.gradebook_compact && !filtered_grades.is_empty() && !students.is_empty() {
-            ui.label(RichText::new("Chaque colonne représente une évaluation. Cliquez sur ✎ pour modifier les notes.").size(12.0).color(MUTED));
+            ui.label(RichText::new("Chaque colonne représente une évaluation. Cliquez sur ✎ pour modifier ou 🗑 pour supprimer.").size(12.0).color(MUTED));
             ui.add_space(8.0);
-            let mut requested_edit = None;
             Self::card(ui, |ui| {
                 egui::ScrollArea::both()
                     .id_salt("gradebook_matrix")
@@ -2396,8 +2595,8 @@ impl ClasseFacileApp {
                             .min_col_width(116.0)
                             .show(ui, |ui| {
                                 ui.label(RichText::new("ÉLÈVES").size(11.0).strong().color(MUTED));
-                                for (grade_index, (title, date, max, _, coefficient, _period, _)) in
-                                    filtered_grades.iter().enumerate()
+                                for (title, date, max, _, coefficient, _period, real_grade_index) in
+                                    &filtered_grades
                                 {
                                     ui.vertical_centered(|ui| {
                                         ui.label(RichText::new(title).strong().color(INK));
@@ -2418,15 +2617,14 @@ impl ClasseFacileApp {
                                                 .on_hover_text("Modifier cette évaluation")
                                                 .clicked()
                                             {
-                                                requested_edit = Some(grade_index);
+                                                requested_edit = Some(*real_grade_index);
                                             }
                                             if ui
                                                 .small_button("🗑")
                                                 .on_hover_text("Supprimer cette évaluation")
                                                 .clicked()
                                             {
-                                                requested_delete_grade =
-                                                    Some(filtered_grades[grade_index].6);
+                                                requested_delete_grade = Some(*real_grade_index);
                                             }
                                         });
                                     });
@@ -2446,11 +2644,16 @@ impl ClasseFacileApp {
                                     let mut sum = 0.0_f32;
                                     let mut total = 0.0_f32;
                                     for (
-                                        grade_index,
-                                        (_, _, max, scores, coefficient, _period, _),
-                                    ) in filtered_grades.iter().enumerate()
+                                        _,
+                                        _,
+                                        max,
+                                        scores,
+                                        coefficient,
+                                        _period,
+                                        real_grade_index,
+                                    ) in &filtered_grades
                                     {
-                                        let value = if self.edit_grade == Some(grade_index) {
+                                        let value = if self.edit_grade == Some(*real_grade_index) {
                                             self.edit_grade_scores.get(student_index).and_then(
                                                 |s| {
                                                     if s.trim().is_empty() {
@@ -2482,7 +2685,7 @@ impl ClasseFacileApp {
                                             .corner_radius(8)
                                             .inner_margin(egui::Margin::symmetric(5, 4))
                                             .show(ui, |ui| {
-                                                if self.edit_grade == Some(grade_index) {
+                                                if self.edit_grade == Some(*real_grade_index) {
                                                     if let Some(score) = self
                                                         .edit_grade_scores
                                                         .get_mut(student_index)
@@ -2561,129 +2764,6 @@ impl ClasseFacileApp {
                             });
                     });
             });
-            if let Some(index) = requested_delete_grade {
-                self.delete_grade_pending = Some(index);
-            }
-            if let Some(index) = requested_edit {
-                self.edit_grade = Some(index);
-                self.edit_grade_title = filtered_grades[index].0.clone();
-                self.edit_grade_date = filtered_grades[index].1.clone();
-                self.edit_grade_max = filtered_grades[index].2.to_string();
-                self.edit_grade_period = filtered_grades[index].5.clone();
-                self.edit_grade_coefficient = filtered_grades[index].4.to_string();
-                self.edit_grade_scores = students
-                    .iter()
-                    .enumerate()
-                    .map(|(i, _)| {
-                        filtered_grades[index]
-                            .3
-                            .get(i)
-                            .copied()
-                            .flatten()
-                            .map(|n| n.to_string())
-                            .unwrap_or_default()
-                    })
-                    .collect();
-            }
-            if let Some(index) = self.edit_grade {
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    ui.label("Titre :");
-                    ui.add(egui::TextEdit::singleline(&mut self.edit_grade_title).desired_width(150.0));
-                    ui.label("Date :");
-                    ui.add(egui::TextEdit::singleline(&mut self.edit_grade_date).desired_width(90.0));
-                    ui.label("Sur :");
-                    ui.add(egui::TextEdit::singleline(&mut self.edit_grade_max).desired_width(55.0));
-                    ui.label("Coef. :");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.edit_grade_coefficient)
-                            .desired_width(55.0),
-                    );
-                    egui::ComboBox::from_id_salt("edit_grade_period")
-                        .selected_text(&self.edit_grade_period)
-                        .show_ui(ui, |ui| {
-                            for period in &periods {
-                                ui.selectable_value(&mut self.edit_grade_period, period.clone(), period);
-                            }
-                        });
-                    if ui.button("Enregistrer les modifications").clicked() {
-                        let title = self.edit_grade_title.trim().to_owned();
-                        let max = self.edit_grade_max.replace(',', ".").parse::<f32>().unwrap_or(0.0);
-                        let coefficient = self
-                            .edit_grade_coefficient
-                            .replace(',', ".")
-                            .parse::<f32>()
-                            .unwrap_or(0.0);
-                        let scores: Vec<Option<f32>> = self
-                            .edit_grade_scores
-                            .iter()
-                            .map(|s| {
-                                if s.trim().is_empty() {
-                                    None
-                                } else {
-                                    s.replace(',', ".").parse::<f32>().ok()
-                                }
-                            })
-                            .collect::<Vec<_>>();
-                        let scores_valid = max > 0.0 && self.edit_grade_scores.iter().all(|s| s.trim().is_empty() || s.replace(',', ".").parse::<f32>().is_ok_and(|n| n >= 0.0 && n <= max));
-                        if !title.is_empty() && coefficient > 0.0 && scores_valid {
-                            let date = self.edit_grade_date.trim().to_owned();
-                            let period = self.edit_grade_period.clone();
-                            self.push_undo_snapshot();
-                            let grade_index = filtered_grades.get(index).map(|edited| edited.6);
-                            if let Some(class) = self.current_mut() {
-                                if let Some(grade) = grade_index.and_then(|i| class.grades.get_mut(i)) {
-                                    grade.title = title;
-                                    grade.date = date;
-                                    grade.max = max;
-                                    grade.period = period;
-                                    grade.coefficient = coefficient;
-                                    grade.scores_by_student_id = class.students.iter().zip(scores.iter()).map(|(student, score)| (student.id, *score)).collect();
-                                    grade.scores = scores;
-                                }
-                            }
-                            save(&self.data);
-                            self.edit_grade = None;
-                            self.toast("Notes enregistrées.");
-                        } else {
-                            self.toast("Vérifiez le coefficient (> 0) et les notes (dans l’intervalle autorisé).");
-                        }
-                    }
-                    if ui.button("Annuler").clicked() {
-                        self.edit_grade = None;
-                    }
-                });
-            }
-        }
-        if let Some(index) = self.delete_grade_pending {
-            let title = grades
-                .get(index)
-                .map(|grade| grade.0.as_str())
-                .unwrap_or("cette évaluation");
-            ui.add_space(8.0);
-            Self::card(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.colored_label(
-                        Color32::from_rgb(190, 67, 67),
-                        format!("Supprimer l’évaluation « {title} » et toutes ses notes ?"),
-                    );
-                    if ui.button("Confirmer la suppression").clicked() {
-                        self.push_undo_snapshot();
-                        if let Some(class) = self.current_mut() {
-                            if index < class.grades.len() {
-                                class.grades.remove(index);
-                            }
-                        }
-                        save(&self.data);
-                        self.delete_grade_pending = None;
-                        self.edit_grade = None;
-                        self.toast("Évaluation supprimée.");
-                    }
-                    if ui.button("Annuler").clicked() {
-                        self.delete_grade_pending = None;
-                    }
-                });
-            });
         }
         ui.add_space(12.0);
         Self::card(ui, |ui| {
@@ -2701,19 +2781,22 @@ impl ClasseFacileApp {
                             ui.selectable_value(&mut self.appreciation_period, p.clone(), p);
                         }
                     });
-                let mut new_period = String::new();
                 ui.horizontal(|ui| {
                     ui.add(
-                        egui::TextEdit::singleline(&mut new_period).hint_text("Nouvelle période"),
+                        egui::TextEdit::singleline(&mut self.appreciation_new_period)
+                            .hint_text("Nouvelle période"),
                     );
-                    if ui.button("＋ Ajouter").clicked() && !new_period.trim().is_empty() {
-                        let value = new_period.trim().to_owned();
+                    if ui.button("＋ Ajouter").clicked()
+                        && !self.appreciation_new_period.trim().is_empty()
+                    {
+                        let value = self.appreciation_new_period.trim().to_owned();
                         if let Some(class) = self.current_mut() {
                             if !class.periods.iter().any(|p| p.eq_ignore_ascii_case(&value)) {
                                 class.periods.push(value.clone());
                             }
                         }
                         self.appreciation_period = value;
+                        self.appreciation_new_period.clear();
                         save(&self.data);
                     }
                 });
@@ -2722,12 +2805,12 @@ impl ClasseFacileApp {
                     .selected_text(
                         students
                             .get(student)
-                            .map(|s| format!("{} {}", s.0, s.1))
+                            .map(|s| format!("{} {}", s.1, s.2))
                             .unwrap_or_else(|| "Choisir un élève".into()),
                     )
                     .show_ui(ui, |ui| {
                         for (i, s) in students.iter().enumerate() {
-                            ui.selectable_value(&mut student, i, format!("{} {}", s.0, s.1));
+                            ui.selectable_value(&mut student, i, format!("{} {}", s.1, s.2));
                         }
                     });
                 self.appreciation_student = student;
@@ -2739,11 +2822,13 @@ impl ClasseFacileApp {
                 self.appreciation_texts = students
                     .iter()
                     .enumerate()
-                    .map(|(i, _)| {
+                    .map(|(i, (student_id, _, _, _))| {
                         self.current()
                             .and_then(|c| {
                                 c.appreciations.iter().find(|a| {
-                                    a.student == i && a.period == self.appreciation_period
+                                    (a.student_id == *student_id
+                                        || (a.student_id == 0 && a.student == i))
+                                        && a.period == self.appreciation_period
                                 })
                             })
                             .map(|a| a.text.clone())
@@ -2751,7 +2836,8 @@ impl ClasseFacileApp {
                     })
                     .collect();
             }
-            if let Some((_student_id, first, last, _)) = students.get(self.appreciation_student) {
+            if let Some((student_id, first, last, _)) = students.get(self.appreciation_student) {
+                let target_student_id = *student_id;
                 ui.label(format!("{} {}", first, last));
                 if self.appreciation_student < self.appreciation_texts.len() {
                     ui.add(
@@ -2771,20 +2857,18 @@ impl ClasseFacileApp {
                     let app_student = self.appreciation_student;
                     let app_period = self.appreciation_period.clone();
                     if let Some(c) = self.current_mut() {
-                        if let Some(a) = c
-                            .appreciations
-                            .iter_mut()
-                            .find(|a| a.student == app_student && a.period == app_period)
-                        {
+                        if let Some(a) = c.appreciations.iter_mut().find(|a| {
+                            (a.student_id == target_student_id
+                                || (a.student_id == 0 && a.student == app_student))
+                                && a.period == app_period
+                        }) {
                             a.text = text;
+                            a.student = app_student;
+                            a.student_id = target_student_id;
                         } else {
                             c.appreciations.push(Appreciation {
                                 student: app_student,
-                                student_id: c
-                                    .students
-                                    .get(app_student)
-                                    .map(|student| student.id)
-                                    .unwrap_or_default(),
+                                student_id: target_student_id,
                                 period: app_period,
                                 text,
                             });
@@ -2798,7 +2882,7 @@ impl ClasseFacileApp {
         if self.gradebook_compact {
             egui::ScrollArea::vertical().show(ui, |ui| {
                 for (
-                    filtered_index,
+                    _filtered_index,
                     (title, date, max, scores, coefficient, _period, grade_index),
                 ) in filtered_grades.iter().enumerate().rev()
                 {
@@ -2808,7 +2892,8 @@ impl ClasseFacileApp {
                                 ui.label(RichText::new(title).size(17.0).strong().color(INK));
                                 ui.label(
                                     RichText::new(format!(
-                                        "{}  •  Sur {max}  •  Coef. {coefficient}",
+                                        "{}  •  {}  •  Sur {max}  •  Coef. {coefficient}",
+                                        _period,
                                         if date.is_empty() { "Sans date" } else { date }
                                     ))
                                     .size(12.0)
@@ -2818,6 +2903,20 @@ impl ClasseFacileApp {
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
+                                    if ui
+                                        .small_button("🗑 Supprimer")
+                                        .on_hover_text("Supprimer cette évaluation")
+                                        .clicked()
+                                    {
+                                        requested_delete_grade = Some(*grade_index);
+                                    }
+                                    if ui
+                                        .small_button("✎ Modifier")
+                                        .on_hover_text("Modifier cette évaluation et ses notes")
+                                        .clicked()
+                                    {
+                                        requested_edit = Some(*grade_index);
+                                    }
                                     let graded = scores.iter().filter(|s| s.is_some()).count();
                                     ui.label(
                                         RichText::new(format!("{graded}/{} notés", students.len()))
@@ -2825,26 +2924,9 @@ impl ClasseFacileApp {
                                     );
                                 },
                             );
-                            if ui.small_button("✎ Modifier").clicked() {
-                                self.gradebook_compact = false;
-                                self.edit_grade = Some(filtered_index);
-                                self.edit_grade_title = title.clone();
-                                self.edit_grade_date = date.clone();
-                                self.edit_grade_max = max.to_string();
-                                self.edit_grade_period = _period.clone();
-                                self.edit_grade_coefficient = coefficient.to_string();
-                                self.edit_grade_scores = scores
-                                    .iter()
-                                    .map(|score| score.map(|n| n.to_string()).unwrap_or_default())
-                                    .collect();
-                            }
-                            if ui.small_button("🗑 Supprimer").clicked() {
-                                self.gradebook_compact = false;
-                                self.delete_grade_pending = Some(*grade_index);
-                            }
                         });
                         ui.add_space(8.0);
-                        egui::Grid::new(format!("grade_{title}_{date}"))
+                        egui::Grid::new(format!("grade_{grade_index}_{title}_{date}"))
                             .striped(true)
                             .show(ui, |ui| {
                                 for (i, (_id, first, last, _photo)) in students.iter().enumerate() {
@@ -2863,6 +2945,59 @@ impl ClasseFacileApp {
                     ui.add_space(8.0);
                 }
             });
+        }
+        if let Some(index) = requested_delete_grade {
+            self.delete_grade_pending = Some(index);
+        }
+        if let Some(index) = requested_edit {
+            self.begin_edit_grade(index);
+        }
+        if let Some(index) = self.delete_grade_pending {
+            let title = grades
+                .get(index)
+                .map(|grade| grade.0.as_str())
+                .unwrap_or("cette évaluation");
+            egui::Window::new("Confirmer la suppression de l’évaluation")
+                .collapsible(false)
+                .resizable(false)
+                .show(ui.ctx(), |ui| {
+                    ui.colored_label(
+                        Color32::from_rgb(190, 67, 67),
+                        format!("Supprimer définitivement l’évaluation « {title} » et toutes ses notes ?"),
+                    );
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        if ui.button("Annuler").clicked() {
+                            self.delete_grade_pending = None;
+                        }
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    RichText::new("Supprimer définitivement").color(Color32::WHITE),
+                                )
+                                .fill(Color32::from_rgb(190, 67, 67)),
+                            )
+                            .clicked()
+                        {
+                            self.push_undo_snapshot();
+                            if let Some(class) = self.current_mut() {
+                                if index < class.grades.len() {
+                                    class.grades.remove(index);
+                                }
+                            }
+                            save(&self.data);
+                            self.delete_grade_pending = None;
+                            if self.edit_grade == Some(index) {
+                                self.edit_grade = None;
+                            } else if let Some(editing) = self.edit_grade
+                                && editing > index
+                            {
+                                self.edit_grade = Some(editing - 1);
+                            }
+                            self.toast("Évaluation supprimée.");
+                        }
+                    });
+                });
         }
     }
     fn quiz_page(&mut self, ui: &mut egui::Ui) {
@@ -3385,7 +3520,22 @@ impl ClasseFacileApp {
                             {
                                 preview_quiz = Some(i);
                             }
-                            ui.checkbox(&mut self.quiz_shuffle_questions,"Mélanger questions");ui.checkbox(&mut self.quiz_shuffle_answers,"Mélanger réponses");
+                            let mut shuffle_questions = quiz.shuffle_questions;
+                            let mut shuffle_answers = quiz.shuffle_answers;
+                            ui.checkbox(&mut shuffle_questions, "Mélanger questions");
+                            ui.checkbox(&mut shuffle_answers, "Mélanger réponses");
+                            if shuffle_questions != quiz.shuffle_questions
+                                || shuffle_answers != quiz.shuffle_answers
+                            {
+                                self.push_undo_snapshot();
+                                if let Some(class) = self.current_mut() {
+                                    if let Some(target_quiz) = class.quizzes.get_mut(i) {
+                                        target_quiz.shuffle_questions = shuffle_questions;
+                                        target_quiz.shuffle_answers = shuffle_answers;
+                                    }
+                                }
+                                save(&self.data);
+                            }
                             if ui
                                 .button(if quiz.sessions.iter().any(|s| s.active) {
                                     "⏹ Terminer"
@@ -3416,7 +3566,9 @@ impl ClasseFacileApp {
                                 }
                             }
                         });
-                        if let Some(address) = &self.server_address {
+                        if quiz.sessions.iter().any(|s| s.active)
+                            && let Some(address) = &self.server_address
+                        {
                             ui.label(RichText::new(format!("Adresse élève : {address} • Code : {}",self.quiz_session_code)).strong().color(GREEN));
                             if self.qr_texture.is_none(){self.qr_texture=draw_qr(ui.ctx(),address);}
                             if let Some(qr)=&self.qr_texture{ui.add(egui::Image::new(qr).fit_to_exact_size(Vec2::splat(120.0)));}
@@ -3821,9 +3973,12 @@ impl ClasseFacileApp {
             if ui.button("Grille classique…").clicked() {
                 self.notice = Some("Utilisez les commandes de grille ci-dessous pour remettre les bureaux en grille.".into());
             }
-            ui.collapsing("Options de grille", |ui| {
+            if self.seating_synced_plan != Some((self.data.active_class, active_plan)) {
                 self.seating_rows = rows.to_string();
                 self.seating_columns = columns.to_string();
+                self.seating_synced_plan = Some((self.data.active_class, active_plan));
+            }
+            ui.collapsing("Options de grille", |ui| {
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.seating_rows).desired_width(48.0));
                     ui.label("×");
@@ -3847,7 +4002,6 @@ impl ClasseFacileApp {
                     }
                 });
             });
-            self.plan_name.clear();
             ui.add(
                 egui::TextEdit::singleline(&mut self.plan_name)
                     .hint_text("Nom du nouveau plan")
@@ -3871,6 +4025,8 @@ impl ClasseFacileApp {
                         });
                         c.current_plan = c.plans.len() - 1;
                     }
+                    self.plan_name.clear();
+                    self.seating_synced_plan = None;
                     save(&self.data);
                     self.toast("Nouveau plan créé.");
                 }
@@ -4226,8 +4382,8 @@ impl ClasseFacileApp {
         self.top_bar(root_ui);
         self.sidebar(root_ui);
         if self.settings_open {
-            egui::Window::new("Paramètres et protection des données").collapsible(false).resizable(true).show(&ctx,|ui|{ui.checkbox(&mut self.dark_theme,"Thème sombre");ui.separator();ui.label(RichText::new("Chiffrement optionnel du fichier de données").strong());if secure_store_exists(){ui.label("La sauvegarde chiffrée est active; un mot de passe sera demandé au prochain démarrage.");ui.label("⚠ Perdre ce mot de passe rendra les données irrécupérables.");ui.add(egui::TextEdit::singleline(&mut self.password_disable_confirm).password(true).hint_text("Mot de passe actuel pour désactiver"));if ui.button("Désactiver le chiffrement (créer une copie JSON)").clicked(){let encrypted=fs::read(secure_store_path()).ok();let password=store_password().lock().ok().and_then(|p|p.clone());if let (Some(bytes),Some(_stored_password))=(encrypted,password){if let Some(plain)=decrypt_store(&bytes,self.password_disable_confirm.as_bytes()){let temp=data_path().with_extension("json.tmp");if fs::write(&temp,plain).is_ok()&&fs::rename(temp,data_path()).is_ok(){let _=fs::remove_file(secure_store_path());self.encryption_enabled=false;self.secure_message="Une copie JSON non chiffrée est maintenant active.".into();}}}else{self.secure_message="Mot de passe incorrect ou fichier indisponible.".into();}}}else{ui.label("Le mot de passe ne peut pas être récupéré. Conservez-le avant activation.");ui.add(egui::TextEdit::singleline(&mut self.password_first).password(true).hint_text("Mot de passe (10 caractères minimum)"));ui.add(egui::TextEdit::singleline(&mut self.password_confirm).password(true).hint_text("Confirmer le mot de passe"));if ui.button("Activer le chiffrement").clicked(){self.save_encrypted();}}
-            ui.separator();ui.label(RichText::new("Effacer les données personnelles d’un élève").strong());let names=self.current().map(|c|c.students.iter().map(|s|format!("{} {}",s.first,s.last)).collect::<Vec<_>>()).unwrap_or_default();if let Some(index)=self.erase_student_pending{ui.label(format!("Confirmez l’effacement complet de {} ?",names.get(index).map(String::as_str).unwrap_or("cet élève")));ui.horizontal(|ui|{if ui.button("Annuler").clicked(){self.erase_student_pending=None;}if ui.button("Effacer définitivement").clicked(){self.student_erase_confirmed=true;}});if self.student_erase_confirmed{self.push_undo_snapshot();self.erase_student_personal_data(index);}}else{egui::ComboBox::from_id_salt("erase_student").selected_text("Choisir un élève à effacer…").show_ui(ui,|ui|{for (i,name) in names.iter().enumerate(){if ui.selectable_label(false,name).clicked(){self.erase_student_pending=Some(i);}}});}
+            egui::Window::new("Paramètres et protection des données").collapsible(false).resizable(true).show(&ctx,|ui|{ui.checkbox(&mut self.dark_theme,"Thème sombre");ui.separator();ui.label(RichText::new("Chiffrement optionnel du fichier de données").strong());if secure_store_exists(){ui.label("La sauvegarde chiffrée est active; un mot de passe sera demandé au prochain démarrage.");ui.label("⚠ Perdre ce mot de passe rendra les données irrécupérables.");ui.add(egui::TextEdit::singleline(&mut self.password_disable_confirm).password(true).hint_text("Mot de passe actuel pour désactiver"));if ui.button("Désactiver le chiffrement (créer une copie JSON)").clicked(){let encrypted=fs::read(secure_store_path()).ok();let has_password=store_password().lock().ok().is_some_and(|p|p.is_some());if let Some(bytes)=encrypted.filter(|_|has_password){if let Some(plain)=decrypt_store(&bytes,self.password_disable_confirm.as_bytes()){let temp=data_path().with_extension("json.tmp");if fs::write(&temp,plain).is_ok()&&fs::rename(temp,data_path()).is_ok(){let _=fs::remove_file(secure_store_path());if let Ok(mut saved)=store_password().lock(){*saved=None;}self.password_disable_confirm.clear();self.encryption_enabled=false;self.secure_message="Une copie JSON non chiffrée est maintenant active.".into();}else{self.secure_message="Impossible d’écrire le fichier JSON en clair.".into();}}else{self.secure_message="Mot de passe incorrect.".into();}}else{self.secure_message="Mot de passe incorrect ou fichier indisponible.".into();}}}else{ui.label("Le mot de passe ne peut pas être récupéré. Conservez-le avant activation.");ui.add(egui::TextEdit::singleline(&mut self.password_first).password(true).hint_text("Mot de passe (10 caractères minimum)"));ui.add(egui::TextEdit::singleline(&mut self.password_confirm).password(true).hint_text("Confirmer le mot de passe"));if ui.button("Activer le chiffrement").clicked(){self.save_encrypted();}}
+            ui.separator();ui.label(RichText::new("Effacer les données personnelles d’un élève").strong());let names=self.current().map(|c|c.students.iter().map(|s|format!("{} {}",s.first,s.last)).collect::<Vec<_>>()).unwrap_or_default();if let Some(index)=self.erase_student_pending{ui.label(format!("Confirmez l’effacement complet de {} ?",names.get(index).map(String::as_str).unwrap_or("cet élève")));ui.horizontal(|ui|{if ui.button("Annuler").clicked(){self.erase_student_pending=None;}if ui.button("Effacer définitivement").clicked(){self.student_erase_confirmed=true;}});if self.student_erase_confirmed{self.erase_student_personal_data(index);}}else{egui::ComboBox::from_id_salt("erase_student").selected_text("Choisir un élève à effacer…").show_ui(ui,|ui|{for (i,name) in names.iter().enumerate(){if ui.selectable_label(false,name).clicked(){self.erase_student_pending=Some(i);}}});}
             if !self.secure_message.is_empty(){ui.colored_label(GREEN,&self.secure_message);}
         });
         }
@@ -4461,6 +4617,88 @@ mod tests {
             data.classes[0].quizzes[0].sessions[0].results[0].student_id,
             None
         );
+    }
+
+    #[test]
+    fn backup_path_preserves_destination_name() {
+        assert_eq!(
+            backup_path(std::path::Path::new("/tmp/.classe-facile.json"), 1),
+            PathBuf::from("/tmp/.classe-facile.json.bak")
+        );
+        assert_eq!(
+            backup_path(std::path::Path::new("/tmp/.classe-facile.secure"), 2),
+            PathBuf::from("/tmp/.classe-facile.secure.bak.1")
+        );
+    }
+
+    #[test]
+    fn encrypt_and_decrypt_store_roundtrip() {
+        let plain = br#"{"classes":[]}"#;
+        let encrypted = encrypt_store(plain, b"mot-de-passe-long").unwrap();
+        assert!(encrypted.starts_with(b"CFENC1"));
+        assert_eq!(
+            decrypt_store(&encrypted, b"mot-de-passe-long").as_deref(),
+            Some(plain.as_slice())
+        );
+        assert!(decrypt_store(&encrypted, b"mauvais-mot-de-passe").is_none());
+    }
+
+    #[test]
+    fn remove_student_records_updates_appreciations_desks_and_exclusions() {
+        let mut class = Classroom::new("6e A".into());
+        class.students = vec![
+            Student {
+                id: 10,
+                first: "Ada".into(),
+                last: "Lovelace".into(),
+                photo: Some("/tmp/ada.png".into()),
+            },
+            Student {
+                id: 11,
+                first: "Alan".into(),
+                last: "Turing".into(),
+                photo: None,
+            },
+        ];
+        class.appreciations = vec![
+            Appreciation {
+                student: 0,
+                student_id: 10,
+                period: "Trimestre 1".into(),
+                text: "Très bien".into(),
+            },
+            Appreciation {
+                student: 1,
+                student_id: 11,
+                period: "Trimestre 1".into(),
+                text: "Excellent".into(),
+            },
+        ];
+        class.wheel_excluded_ids = vec![10, 11];
+        class.plans[0].desk_positions = vec![
+            DeskPosition {
+                id: 1,
+                student_id: 10,
+                x: 0.1,
+                y: 0.1,
+            },
+            DeskPosition {
+                id: 2,
+                student_id: 11,
+                x: 0.4,
+                y: 0.1,
+            },
+        ];
+        let removed_photo = remove_student_records(&mut class, 0, true);
+        assert_eq!(removed_photo.as_deref(), Some("/tmp/ada.png"));
+        assert_eq!(class.students.len(), 1);
+        assert_eq!(class.students[0].id, 11);
+        assert_eq!(class.appreciations.len(), 1);
+        assert_eq!(class.appreciations[0].student, 0);
+        assert_eq!(class.appreciations[0].student_id, 11);
+        assert_eq!(class.wheel_excluded_ids, vec![11]);
+        assert_eq!(class.plans[0].desk_positions[0].student_id, 0);
+        assert_eq!(class.plans[0].desk_positions[1].student_id, 11);
     }
 }
 

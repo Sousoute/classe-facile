@@ -82,19 +82,30 @@ fn form(request: &mut Request) -> Result<Vec<(String, String)>, ()> {
 fn value<'a>(form: &'a [(String, String)], key: &str) -> Option<&'a str> {
     form.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
 }
+fn shuffle_indices(len: usize) -> Result<Vec<usize>, getrandom::Error> {
+    let mut order = (0..len).collect::<Vec<_>>();
+    for i in (1..order.len()).rev() {
+        let mut random = [0u8; 4];
+        getrandom::fill(&mut random)?;
+        order.swap(i, u32::from_ne_bytes(random) as usize % (i + 1));
+    }
+    Ok(order)
+}
+
 pub fn public_quiz(quiz: &Quiz) -> Result<PublicQuiz, getrandom::Error> {
     let mut questions = Vec::with_capacity(quiz.questions.len());
-    let mut order = (0..quiz.questions.len()).collect::<Vec<_>>();
-    if quiz.shuffle_questions {
-        for i in (1..order.len()).rev() {
-            let mut random = [0u8; 4];
-            getrandom::fill(&mut random)?;
-            order.swap(i, u32::from_ne_bytes(random) as usize % (i + 1));
-        }
-    }
+    let order = if quiz.shuffle_questions {
+        shuffle_indices(quiz.questions.len())?
+    } else {
+        (0..quiz.questions.len()).collect()
+    };
     for &index in &order {
         let question = &quiz.questions[index];
-        let choice_map = (0..question.choices.len()).collect::<Vec<_>>();
+        let choice_map = if quiz.shuffle_answers {
+            shuffle_indices(question.choices.len())?
+        } else {
+            (0..question.choices.len()).collect()
+        };
         let correct = correct_answers(question);
         questions.push(PublicQuestion {
             prompt: question.prompt.clone(),
@@ -171,6 +182,49 @@ fn correct_answers(question: &crate::Question) -> Vec<usize> {
     } else {
         question.correct_answers.clone()
     }
+}
+
+fn grade_submission(
+    quiz: &Quiz,
+    answers: &[serde_json::Value],
+    question_stats: &mut Vec<Vec<usize>>,
+) -> (usize, Vec<Vec<usize>>) {
+    let mut score = 0;
+    let mut canonical_answers = vec![Vec::new(); quiz.questions.len()];
+    for (index, (question, answer)) in quiz.questions.iter().zip(answers.iter()).enumerate() {
+        let mut selected = answer
+            .as_array()
+            .map(|values| {
+                values
+                    .iter()
+                    .filter_map(|value| value.as_u64().map(|n| n as usize))
+                    .collect::<Vec<_>>()
+            })
+            .or_else(|| answer.as_u64().map(|n| vec![n as usize]))
+            .unwrap_or_default();
+        selected.retain(|&choice| choice < question.choices.len());
+        selected.sort_unstable();
+        selected.dedup();
+        let mut expected = correct_answers(question);
+        expected.sort_unstable();
+        expected.dedup();
+        if selected == expected {
+            score += 1;
+        }
+        if question_stats.len() <= index {
+            question_stats.resize_with(index + 1, Vec::new);
+        }
+        if question_stats[index].len() < question.choices.len() {
+            question_stats[index].resize(question.choices.len(), 0);
+        }
+        for choice in &selected {
+            if let Some(count) = question_stats[index].get_mut(*choice) {
+                *count += 1;
+            }
+        }
+        canonical_answers[index] = selected;
+    }
+    (score, canonical_answers)
 }
 fn send(
     mut request: Request,
@@ -315,54 +369,9 @@ fn send(
                         } else if answers.len() != state.quiz.questions.len() {
                             error(400, "Nombre de réponses invalide.")
                         } else {
-                            let mut score = 0;
-                            let mut canonical_answers = vec![Vec::new(); answers.len()];
                             let mut question_stats = state.session.question_stats.clone();
-                            let order = state.question_order.clone();
-                            for (display_index, answer) in answers.iter().enumerate() {
-                                let index =
-                                    order.get(display_index).copied().unwrap_or(display_index);
-                                let Some(question) = state.quiz.questions.get(index) else {
-                                    continue;
-                                };
-                                let mut selected = answer
-                                    .as_array()
-                                    .map(|values| {
-                                        values
-                                            .iter()
-                                            .filter_map(|value| value.as_u64().map(|n| n as usize))
-                                            .collect::<Vec<_>>()
-                                    })
-                                    .or_else(|| answer.as_u64().map(|n| vec![n as usize]))
-                                    .unwrap_or_default();
-                                let choice_map = state
-                                    .choice_maps
-                                    .get(display_index)
-                                    .cloned()
-                                    .unwrap_or_default();
-                                selected = selected
-                                    .iter()
-                                    .filter_map(|choice| choice_map.get(*choice).copied())
-                                    .collect();
-                                selected.sort_unstable();
-                                let mut expected = correct_answers(question);
-                                expected.sort_unstable();
-                                if selected == expected {
-                                    score += 1;
-                                }
-                                if question_stats.len() <= index {
-                                    question_stats.resize_with(index + 1, Vec::new);
-                                }
-                                if question_stats[index].len() < question.choices.len() {
-                                    question_stats[index].resize(question.choices.len(), 0);
-                                }
-                                for choice in &selected {
-                                    if let Some(count) = question_stats[index].get_mut(*choice) {
-                                        *count += 1;
-                                    }
-                                }
-                                canonical_answers[index] = selected;
-                            }
+                            let (score, canonical_answers) =
+                                grade_submission(&state.quiz, &answers, &mut question_stats);
                             state.session.question_stats = question_stats;
                             let student_id = state
                                 .students
@@ -443,6 +452,7 @@ pub fn serve(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Question;
 
     #[test]
     fn server_generates_128_bit_hex_tokens() {
@@ -461,5 +471,87 @@ mod tests {
                 .as_str()
                 .eq_ignore_ascii_case("Access-Control-Allow-Origin")
         }));
+    }
+
+    #[test]
+    fn public_quiz_and_grade_submission_score_shuffled_questions_and_choices() {
+        let quiz = Quiz {
+            title: "Maths".into(),
+            shuffle_questions: true,
+            shuffle_answers: true,
+            questions: vec![
+                Question {
+                    prompt: "2 + 2 ?".into(),
+                    choices: vec!["1".into(), "4".into(), "5".into(), "9".into()],
+                    correct: 1,
+                    correct_answers: vec![1],
+                },
+                Question {
+                    prompt: "Nombres pairs".into(),
+                    choices: vec!["2".into(), "3".into(), "4".into(), "5".into()],
+                    correct: 0,
+                    correct_answers: vec![0, 2],
+                },
+                Question {
+                    prompt: "3 x 3 ?".into(),
+                    choices: vec!["6".into(), "9".into(), "12".into(), "15".into()],
+                    correct: 1,
+                    correct_answers: vec![1],
+                },
+            ],
+            ..Quiz::default()
+        };
+        let public = public_quiz(&quiz).unwrap();
+        assert_eq!(public.questions.len(), 3);
+        let mut sorted_order = public.order.clone();
+        sorted_order.sort_unstable();
+        assert_eq!(sorted_order, vec![0, 1, 2]);
+
+        let mut canonical = vec![serde_json::Value::Null; quiz.questions.len()];
+        for (display_idx, pq) in public.questions.iter().enumerate() {
+            let orig_q = &quiz.questions[pq.original_index];
+            for (choice_pos, mapped) in pq.choice_map.iter().enumerate() {
+                assert_eq!(pq.choices[choice_pos], orig_q.choices[*mapped]);
+            }
+            let expected = correct_answers(orig_q);
+            let selected_values: Vec<usize> = pq
+                .choice_map
+                .iter()
+                .copied()
+                .filter(|orig_choice| expected.contains(orig_choice))
+                .collect();
+            canonical[public.order[display_idx]] = if pq.is_multi {
+                serde_json::json!(selected_values)
+            } else {
+                serde_json::json!(selected_values[0])
+            };
+        }
+
+        let mut stats = vec![vec![0; 4]; 3];
+        let (score, recorded) = grade_submission(&quiz, &canonical, &mut stats);
+        assert_eq!(score, 3);
+        assert_eq!(recorded, vec![vec![1], vec![0, 2], vec![1]]);
+        assert_eq!(stats[0], vec![0, 1, 0, 0]);
+        assert_eq!(stats[1], vec![1, 0, 1, 0]);
+        assert_eq!(stats[2], vec![0, 1, 0, 0]);
+    }
+
+    #[test]
+    fn grade_submission_filters_invalid_and_duplicate_choices() {
+        let quiz = Quiz {
+            questions: vec![Question {
+                prompt: "Multi".into(),
+                choices: vec!["A".into(), "B".into(), "C".into(), "D".into()],
+                correct: 0,
+                correct_answers: vec![0, 2],
+            }],
+            ..Quiz::default()
+        };
+        let mut stats = Vec::new();
+        let answers = vec![serde_json::json!([2, 0, 2, 99])];
+        let (score, recorded) = grade_submission(&quiz, &answers, &mut stats);
+        assert_eq!(score, 1);
+        assert_eq!(recorded, vec![vec![0, 2]]);
+        assert_eq!(stats, vec![vec![1, 0, 1, 0]]);
     }
 }
