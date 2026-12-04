@@ -1,8 +1,9 @@
 [package]
 name = "classe-facile"
-version = "1.1.5"
+version = "1.1.6"
 edition = "2024"
 description = "Carnet de notes et outils de classe, local et facile à utiliser"
+license = "MIT"
 
 [dependencies]
 eframe = { version = "0.35", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }

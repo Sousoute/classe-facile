@@ -1,6 +1,14 @@
 # Classe Facile
 
+[![CI](https://github.com/Sousoute/classe-facile/actions/workflows/ci.yml/badge.svg)](https://github.com/Sousoute/classe-facile/actions/workflows/ci.yml)
+[![Release](https://github.com/Sousoute/classe-facile/actions/workflows/release.yml/badge.svg)](https://github.com/Sousoute/classe-facile/releases)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 Application de classe en Rust avec interface graphique, conçue pour Linux et Zorin OS. Les données restent sur l'ordinateur dans `~/.classe-facile.json`.
+
+## Journal des modifications
+
+Les changements de chaque version sont décrits dans le [CHANGELOG.md](CHANGELOG.md).
 
 ## Démarrer
 
