@@ -114,19 +114,17 @@ impl ClasseFacileApp {
                             self.data.next_student_id = self.data.next_student_id.saturating_add(1);
                             if let Some(c) = self.current_mut() {
                                 if let Some(index) = edit_index.filter(|i| *i < c.students.len()) {
-                                    let id = c.students[index].id;
-                                    c.students[index] = Student {
-                                        id,
-                                        first,
-                                        last,
-                                        photo,
-                                    };
+                                    let student = &mut c.students[index];
+                                    student.first = first;
+                                    student.last = last;
+                                    student.photo = photo;
                                 } else {
                                     c.students.push(Student {
                                         id: new_id,
                                         first,
                                         last,
                                         photo,
+                                        access_code: generate_access_code(),
                                     });
                                 }
                             }

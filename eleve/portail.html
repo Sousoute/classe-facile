@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rallye lecture — Classe Facile</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1e293b;background:#f4f7fc}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}
+.wrap{max-width:780px;margin:0 auto;padding:32px 18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{color:#2f63e0;font-weight:800;font-size:17px}
+.who{color:#64748b;font-size:14px}
+.card{margin-top:18px;background:#fff;border:1px solid #e3e9f2;border-radius:18px;padding:24px;box-shadow:0 10px 40px #2638540d}
+h1{font-size:26px;margin:4px 0 6px}h2{font-size:19px;margin:0}
+p{color:#64748b;line-height:1.55;margin:6px 0}
+label{display:block;font-weight:600;margin-top:12px}
+.field{width:100%;padding:13px 14px;border:1px solid #d5dce9;border-radius:11px;font-size:17px;margin-top:6px;background:#fff}
+.code{letter-spacing:.3em;text-transform:uppercase;font-weight:700}
+.btn{border:0;border-radius:11px;padding:13px 18px;background:#2f63e0;color:#fff;font-size:16px;font-weight:700;cursor:pointer;margin-top:16px}
+.btn.light{background:#eef3ff;color:#2f63e0}.btn:disabled{opacity:.45;cursor:not-allowed}
+.alert{padding:12px 14px;border-radius:11px;background:#fff1f0;color:#ae3434;margin-top:12px}
+.list{display:grid;gap:10px;margin-top:14px}
+.quiz{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border:1px solid #e3e9f2;border-radius:13px;background:#fff}
+.quiz small{color:#64748b}.done{background:#f3fbf7;border-color:#cdeedd}
+.badge{font-weight:700;color:#188b67;white-space:nowrap}
+.choice{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid #e3e9f2;border-radius:12px;margin:9px 0;cursor:pointer}
+.choice:has(input:checked){border-color:#2f63e0;background:#eff4ff}
+.choice input{accent-color:#2f63e0;width:19px;height:19px}
+.progress{height:8px;background:#edf1f8;border-radius:9px;margin:14px 0}
+.progress i{display:block;height:100%;background:#2f63e0;border-radius:9px}
+.score{font-size:52px;font-weight:800;color:#188b67;margin:8px 0}
+.timer{font-weight:700;color:#ae3434}
+.stats{display:flex;gap:18px;color:#64748b;font-size:14px;margin-top:6px}
+@media(max-width:540px){.wrap{padding:16px 11px}.card{padding:18px}h1{font-size:22px}}
+</style></head>
+<body><main class="wrap">
+<div class="top"><div class="brand">📚 Rallye lecture · Classe Facile</div><div class="who" id="who"></div></div>
+<section class="card" id="app"><p>Chargement…</p></section>
+</main>
+<script>
+const app=document.querySelector('#app'),who=document.querySelector('#who');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S={token:sessionStorage.getItem('cf_token')||'',me:null,run:null,timer:null};
+async function api(path,body){
+  const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/x-www-form-urlencoded'}:{},body:body?new URLSearchParams(body):undefined});
+  let d={};try{d=await r.json()}catch(_){}
+  if(!r.ok){const e=Error(d.error||'Le portail ne répond pas. Vérifie que tu es sur le réseau du collège.');e.status=r.status;throw e}
+  return d}
+function logout(){sessionStorage.removeItem('cf_token');S={token:'',me:null,run:null,timer:null};who.innerHTML='';login()}
+function setWho(){who.innerHTML=S.me?`${esc(S.me.name)} · ${esc(S.me.class)} — <a href="#" onclick="logout();return false">Ce n’est pas moi</a>`:''}
+
+async function login(message){
+  clearInterval(S.timer);
+  let classes=[];
+  try{classes=(await api('/api/classes')).classes}catch(e){app.innerHTML=`<div class="alert">${esc(e.message)}</div><button class="btn" onclick="location.reload()">Réessayer</button>`;return}
+  if(!classes.length){app.innerHTML='<h1>Aucun QCM ouvert</h1><p>Ton professeur n’a pas encore mis de QCM à disposition.</p>';return}
+  app.innerHTML=`<h1>Bonjour !</h1><p>Choisis ta classe et ton nom, puis tape le code personnel écrit sur ta carte.</p>
+  <label for="cls">Ma classe</label><select class="field" id="cls"><option value="">— Choisis ta classe —</option>${classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+  <label for="stu">Mon nom</label><select class="field" id="stu" disabled><option>— Choisis d’abord ta classe —</option></select>
+  <label for="code">Mon code personnel</label><input class="field code" id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="•••••">
+  <button class="btn" id="go">Voir mes QCM</button><div id="msg">${message?`<div class="alert">${esc(message)}</div>`:''}</div>`;
+  const cls=document.querySelector('#cls'),stu=document.querySelector('#stu'),msg=document.querySelector('#msg');
+  cls.onchange=async()=>{stu.disabled=true;if(cls.value==='')return;try{const d=await api('/api/students?class='+cls.value);stu.innerHTML='<option value="">— Choisis ton nom —</option>'+d.students.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');stu.disabled=false}catch(e){msg.innerHTML=`<div class="alert">${esc(e.message)}</div>`}};
+  const go=async()=>{if(!stu.value){msg.innerHTML='<div class="alert">Choisis ton nom.</div>';return}
+    try{const d=await api('/api/login',{student:stu.value,code:document.querySelector('#code').value});S.token=d.token;sessionStorage.setItem('cf_token',d.token);S.me=d;setWho();dashboard(d)}
+    catch(e){msg.innerHTML=`<div class="alert">${esc(e.message)}</div>`}};
+  document.querySelector('#go').onclick=go;
+  document.querySelector('#code').onkeydown=e=>{if(e.key==='Enter')go()};
+}
+
+async function refresh(){
+  if(!S.token)return login();
+  try{const d=await api('/api/quizzes?token='+encodeURIComponent(S.token));S.me=d;setWho();dashboard(d)}
+  catch(e){if(e.status===401){sessionStorage.removeItem('cf_token');S.token='';return login(e.message)}app.innerHTML=`<div class="alert">${esc(e.message)}</div><button class="btn" onclick="refresh()">Réessayer</button>`}
+}
+
+function dashboard(d,filter=''){
+  clearInterval(S.timer);
+  const todo=d.quizzes.filter(q=>!q.done).length,done=d.quizzes.length-todo;
+  const f=filter.trim().toLowerCase(),shown=d.quizzes.filter(q=>!f||q.title.toLowerCase().includes(f));
+  app.innerHTML=`<h1>Mes QCM</h1><div class="stats"><span>✅ ${done} fait${done>1?'s':''}</span><span>📖 ${todo} à faire</span></div>
+  ${d.quizzes.length>6?`<input class="field" id="filter" placeholder="Chercher un livre…" value="${esc(filter)}">`:''}
+  <div class="list">${shown.map(q=>`<div class="quiz ${q.done?'done':''}"><div><h2>${esc(q.title)}</h2><small>${q.questions} question${q.questions>1?'s':''}${q.timer_seconds?` · ${Math.ceil(q.timer_seconds/60)} min`:''}</small></div>
+  ${q.done?`<span class="badge">✓ ${q.score!=null?`${q.score} / ${q.total}`:'Envoyé'}</span>`:`<button class="btn" style="margin:0" onclick="startQuiz(${q.id})">Commencer</button>`}</div>`).join('')||'<p>Aucun livre ne correspond.</p>'}</div>`;
+  const input=document.querySelector('#filter');
+  if(input){input.oninput=()=>{const pos=input.selectionStart;dashboard(d,input.value);const again=document.querySelector('#filter');again.focus();again.setSelectionRange(pos,pos)}}
+}
+
+async function startQuiz(id){
+  const q=S.me.quizzes.find(q=>q.id===id);
+  if(!confirm(`Commencer « ${q.title} » ?\n\nTu n’as qu’un seul essai : ta note sera envoyée à ton professeur.${q.timer_seconds?`\nTemps limité : ${Math.ceil(q.timer_seconds/60)} min.`:''}`))return;
+  try{const d=await api('/api/start',{token:S.token,quiz:id});S.run={attempt:d.attempt,quiz:d.quiz,index:0,answers:[],deadline:d.quiz.time_limit_seconds?Date.now()+d.quiz.time_limit_seconds*1000:0};question()}
+  catch(e){if(e.status===401)return login(e.message);alert(e.message);refresh()}
+}
+
+function question(){
+  const R=S.run,q=R.quiz.questions[R.index],n=R.quiz.questions.length,multi=q.is_multi;
+  app.innerHTML=`<p>${esc(R.quiz.title)}</p>${R.deadline?'<p class="timer" id="timer">Temps restant : …</p>':''}
+  <div class="progress"><i style="width:${R.index/n*100}%"></i></div><p>QUESTION ${R.index+1} / ${n}</p>
+  <h1>${esc(q.prompt)}</h1>${multi?'<p>Plusieurs réponses possibles.</p>':''}
+  ${q.choices.map((text,i)=>`<label class="choice"><input type="${multi?'checkbox':'radio'}" name="a" value="${q.choice_map[i]}"><span>${esc(text)}</span></label>`).join('')}
+  <button class="btn" id="next" disabled>${R.index+1===n?'Terminer et envoyer':'Valider et continuer →'}</button>`;
+  const next=document.querySelector('#next'),picked=()=>[...document.querySelectorAll('input[name=a]:checked')].map(i=>Number(i.value));
+  document.querySelectorAll('input[name=a]').forEach(i=>i.onchange=()=>{next.disabled=!picked().length});
+  next.onclick=()=>{const p=picked();if(!p.length)return;R.answers.push(p);if(R.index+1<n){R.index++;question()}else submit()};
+  clearInterval(S.timer);
+  if(R.deadline){const tick=()=>{const left=Math.max(0,Math.ceil((R.deadline-Date.now())/1000)),t=document.querySelector('#timer');if(t)t.textContent=`Temps restant : ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;if(left===0){clearInterval(S.timer);submit()}};tick();S.timer=setInterval(tick,250)}
+}
+
+async function submit(){
+  clearInterval(S.timer);
+  const R=S.run,n=R.quiz.questions.length;while(R.answers.length<n)R.answers.push([]);
+  const canonical=Array(n);R.answers.forEach((a,display)=>{canonical[R.quiz.order[display]]=a});
+  app.innerHTML='<p>Envoi de tes réponses…</p>';
+  try{const r=await api('/api/submit',{attempt:R.attempt,answers:JSON.stringify(canonical)});S.run=null;
+    app.innerHTML=`<p>${esc(R.quiz.title)}</p><h1>QCM terminé !</h1><div class="score">${r.score} / ${r.total}</div><p>Ta note a été envoyée à ton professeur.</p><button class="btn" onclick="refresh()">Retour à mes QCM</button>`}
+  catch(e){app.innerHTML=`<div class="alert">${esc(e.message)}</div><p>Préviens ton professeur si le problème continue.</p><button class="btn light" onclick="refresh()">Retour à mes QCM</button>`}
+}
+refresh();
+</script></body></html>

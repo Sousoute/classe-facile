@@ -8,6 +8,7 @@
 mod app;
 mod export;
 mod model;
+mod portal;
 mod server;
 mod stats;
 mod storage;

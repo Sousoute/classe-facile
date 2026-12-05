@@ -14,6 +14,7 @@ use std::{
 mod grades;
 mod home;
 mod layout;
+mod portal_ui;
 mod quiz;
 mod roulette;
 mod seating;
@@ -170,6 +171,13 @@ pub(crate) struct ClasseFacileApp {
     student_erase_confirmed: bool,
     notice: Option<String>,
     storage_alert: Option<String>,
+    portal: Option<crate::portal::PortalHandle>,
+    portal_results: Option<mpsc::Receiver<crate::portal::PortalSubmission>>,
+    portal_error: Option<String>,
+    portal_qr: Option<egui::TextureHandle>,
+    portal_last_sync: Option<std::time::Instant>,
+    portal_detail: Option<u64>,
+    portal_codes_open: bool,
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
     wheel_winner_id: Option<u64>,
@@ -178,7 +186,7 @@ pub(crate) struct ClasseFacileApp {
 impl Default for ClasseFacileApp {
     fn default() -> Self {
         let encryption_enabled = secure_store_exists();
-        Self {
+        let mut app = Self {
             data: load(),
             server: None,
             server_results: None,
@@ -264,11 +272,22 @@ impl Default for ClasseFacileApp {
             student_erase_confirmed: false,
             notice: None,
             storage_alert: None,
+            portal: None,
+            portal_results: None,
+            portal_error: None,
+            portal_qr: None,
+            portal_last_sync: None,
+            portal_detail: None,
+            portal_codes_open: false,
             textures: vec![],
             wheel_spin: None,
             wheel_winner_id: None,
             wheel_elapsed_ids: vec![],
+        };
+        if app.data.portal_enabled {
+            app.start_portal();
         }
+        app
     }
 }
 impl ClasseFacileApp {
@@ -402,7 +421,9 @@ impl ClasseFacileApp {
         self.redo_stack.clear();
     }
     pub(crate) fn undo(&mut self) {
-        if let Some(previous) = self.undo_stack.pop() {
+        if let Some(mut previous) = self.undo_stack.pop() {
+            let period = self.portal_period();
+            carry_portal_attempts(&self.data, &mut previous, &period);
             self.redo_stack.push(self.data.clone());
             self.data = previous;
             save(&self.data);
@@ -410,7 +431,9 @@ impl ClasseFacileApp {
         }
     }
     pub(crate) fn redo(&mut self) {
-        if let Some(next) = self.redo_stack.pop() {
+        if let Some(mut next) = self.redo_stack.pop() {
+            let period = self.portal_period();
+            carry_portal_attempts(&self.data, &mut next, &period);
             self.undo_stack.push(self.data.clone());
             self.data = next;
             save(&self.data);

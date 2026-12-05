@@ -5,6 +5,26 @@ Tous les changements notables de Classe Facile sont documentés ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
+## [1.3.0] - 2026-12-05
+
+### Ajouté
+
+- **Portail QCM permanent (rallye lecture)** : les QCM cochés « Disponible en
+  permanence » restent ouverts à toutes les classes sur une adresse fixe du
+  réseau local (port 8765), rouverte automatiquement au démarrage.
+- Codes personnels par élève (5 caractères sans ambiguïté), cartes imprimables
+  et régénération d'un code perdu ; blocage temporaire après 8 codes faux.
+- Un essai par élève et par QCM ; la note crée ou complète une colonne
+  « Rallye — titre » du carnet ; l'enseignant peut autoriser un nouvel essai.
+- Page élève adaptée au téléphone : liste « à faire / fait » avec la note,
+  recherche par titre au-delà de 6 QCM.
+
+### Corrigé
+
+- L'export JSON d'un QCM contenait les noms et résultats des élèves.
+- La liste des QCM était coincée dans une petite zone de défilement et les
+  boutons des cartes débordaient de l'écran.
+
 ## [1.2.1] - 2026-12-05
 
 ### Corrigé
@@ -71,6 +91,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.3.0]: https://github.com/Sousoute/classe-facile/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Sousoute/classe-facile/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Sousoute/classe-facile/compare/v1.1.6...v1.2.0
 [1.1.6]: https://github.com/Sousoute/classe-facile/compare/v1.1.5...v1.1.6

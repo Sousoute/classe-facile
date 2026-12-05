@@ -76,12 +76,14 @@ mod tests {
                 first: "Ada".into(),
                 last: "Lovelace".into(),
                 photo: None,
+                access_code: String::new(),
             },
             Student {
                 id: 2,
                 first: "Alan".into(),
                 last: "Turing".into(),
                 photo: None,
+                access_code: String::new(),
             },
         ];
         for (title, max, coefficient, scores) in [

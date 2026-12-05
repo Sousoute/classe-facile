@@ -47,7 +47,7 @@ struct ErrorView {
     error: String,
 }
 
-fn json<T: Serialize>(status: u16, value: &T) -> Response<std::io::Cursor<Vec<u8>>> {
+pub(crate) fn json<T: Serialize>(status: u16, value: &T) -> Response<std::io::Cursor<Vec<u8>>> {
     let body = serde_json::to_vec(value).unwrap_or_else(|_| b"{}".to_vec());
     let mut response = Response::from_data(body).with_status_code(status);
     if let Ok(header) = Header::from_bytes(
@@ -58,7 +58,7 @@ fn json<T: Serialize>(status: u16, value: &T) -> Response<std::io::Cursor<Vec<u8
     }
     response
 }
-fn error(status: u16, message: &str) -> Response<std::io::Cursor<Vec<u8>>> {
+pub(crate) fn error(status: u16, message: &str) -> Response<std::io::Cursor<Vec<u8>>> {
     json(
         status,
         &ErrorView {
@@ -66,8 +66,8 @@ fn error(status: u16, message: &str) -> Response<std::io::Cursor<Vec<u8>>> {
         },
     )
 }
-const MAX_POST_BYTES: u64 = 64 * 1024;
-fn form(request: &mut Request) -> Result<Vec<(String, String)>, ()> {
+pub(crate) const MAX_POST_BYTES: u64 = 64 * 1024;
+pub(crate) fn form(request: &mut Request) -> Result<Vec<(String, String)>, ()> {
     let mut body = String::new();
     request
         .as_reader()
@@ -79,7 +79,7 @@ fn form(request: &mut Request) -> Result<Vec<(String, String)>, ()> {
     }
     serde_urlencoded::from_str(&body).map_err(|_| ())
 }
-fn value<'a>(form: &'a [(String, String)], key: &str) -> Option<&'a str> {
+pub(crate) fn value<'a>(form: &'a [(String, String)], key: &str) -> Option<&'a str> {
     form.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
 }
 fn shuffle_indices(len: usize) -> Result<Vec<usize>, getrandom::Error> {
@@ -126,7 +126,7 @@ pub fn public_quiz(quiz: &Quiz) -> Result<PublicQuiz, getrandom::Error> {
         order,
     })
 }
-fn request_ip(request: &Request) -> String {
+pub(crate) fn request_ip(request: &Request) -> String {
     request
         .remote_addr()
         .map(|address| address.ip().to_string())
@@ -156,7 +156,7 @@ fn record_bad_code(ip: &str) {
         entry.0 = entry.0.saturating_add(1);
     }
 }
-fn student_token() -> Result<String, getrandom::Error> {
+pub(crate) fn student_token() -> Result<String, getrandom::Error> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes)?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
@@ -184,7 +184,7 @@ fn correct_answers(question: &crate::Question) -> Vec<usize> {
     }
 }
 
-fn grade_submission(
+pub(crate) fn grade_submission(
     quiz: &Quiz,
     answers: &[serde_json::Value],
     question_stats: &mut Vec<Vec<usize>>,
