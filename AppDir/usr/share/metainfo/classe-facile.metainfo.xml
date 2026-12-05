@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.2.1" date="2026-12-05">
+      <description><p>Affichage des alertes de stockage, validation des notes à la création d’une évaluation, moyenne pondérée unique et export CSV fiable ; code réorganisé et mieux testé.</p></description>
+    </release>
     <release version="1.2.0" date="2026-12-05">
       <description><p>Refonte visuelle de l’interface enseignant, avec système de style harmonisé et amélioration des panneaux en thèmes clair et sombre.</p></description>
     </release>
