@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.2.0" date="2026-12-05">
+      <description><p>Refonte visuelle de l’interface enseignant, avec système de style harmonisé et amélioration des panneaux en thèmes clair et sombre.</p></description>
+    </release>
     <release version="1.1.6" date="2026-12-04">
       <description>
         <p>Correction de la notation des QCM, de l'édition et de la suppression des évaluations, de la saisie et du stockage ; ajout de la licence MIT, du journal des modifications et des métadonnées AppStream.</p>

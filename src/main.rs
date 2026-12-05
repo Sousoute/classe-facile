@@ -18,14 +18,10 @@ use std::{
     thread,
 };
 mod server;
+mod theme;
 mod wheel;
 
-const INK: Color32 = Color32::from_rgb(30, 41, 59);
-const MUTED: Color32 = Color32::from_rgb(100, 116, 139);
-const BLUE: Color32 = Color32::from_rgb(59, 108, 245);
-const PALE_BLUE: Color32 = Color32::from_rgb(235, 241, 255);
-const GREEN: Color32 = Color32::from_rgb(24, 154, 112);
-const BACKGROUND: Color32 = Color32::from_rgb(246, 248, 252);
+use theme::{BACKGROUND, BLUE, GREEN, INK, MUTED, PALE_BLUE};
 
 #[derive(Serialize, Deserialize, Default, Clone)]
 struct Data {
@@ -1262,14 +1258,10 @@ impl ClasseFacileApp {
     }
     fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         egui::Frame::new()
-            .fill(if ui.visuals().dark_mode {
-                Color32::from_rgb(38, 49, 66)
-            } else {
-                Color32::WHITE
-            })
-            .stroke(Stroke::new(1.0_f32, Color32::from_rgb(231, 235, 243)))
+            .fill(theme::card_fill(ui.visuals().dark_mode))
+            .stroke(Stroke::new(1.0, theme::border(ui.visuals().dark_mode)))
             .corner_radius(CornerRadius::same(16))
-            .inner_margin(egui::Margin::same(18))
+            .inner_margin(egui::Margin::same(20))
             .show(ui, add)
             .inner
     }
@@ -1341,9 +1333,9 @@ impl ClasseFacileApp {
         egui::Panel::top("top_v2")
             .frame(
                 egui::Frame::new()
-                    .fill(Color32::WHITE)
-                    .inner_margin(egui::Margin::symmetric(16, 8))
-                    .stroke(Stroke::new(1.0_f32, Color32::from_rgb(231, 235, 243))),
+                    .fill(theme::card_fill(self.dark_theme))
+                    .inner_margin(egui::Margin::symmetric(26, 15))
+                    .stroke(Stroke::new(1.0, theme::border(self.dark_theme))),
             )
             .show(root_ui, |ui| {
                 ui.horizontal(|ui| {
@@ -1351,10 +1343,30 @@ impl ClasseFacileApp {
                         RichText::new("✦ Classe Facile")
                             .size(19.0)
                             .strong()
-                            .color(BLUE),
+                            .color(theme::accent(self.dark_theme)),
                     );
+                    if let Some(class) = self.current() {
+                        ui.separator();
+                        ui.label(
+                            RichText::new(format!("{}  {}", class.icon, class.name))
+                                .size(13.0)
+                                .strong()
+                                .color(theme::text(self.dark_theme)),
+                        );
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(RichText::new("Données locales").size(11.0).color(GREEN));
+                        egui::Frame::new()
+                            .fill(theme::selected_fill(self.dark_theme))
+                            .corner_radius(CornerRadius::same(20))
+                            .inner_margin(egui::Margin::symmetric(10, 5))
+                            .show(ui, |ui| {
+                                ui.label(
+                                    RichText::new("●  Données locales")
+                                        .size(11.0)
+                                        .strong()
+                                        .color(if self.dark_theme { theme::accent(true) } else { GREEN }),
+                                );
+                            });
                     });
                 });
                 if !self.data.classes.is_empty() {
@@ -1408,9 +1420,9 @@ impl ClasseFacileApp {
             .exact_size(236.0)
             .frame(
                 egui::Frame::new()
-                    .fill(Color32::WHITE)
-                    .inner_margin(egui::Margin::symmetric(12, 20))
-                    .stroke(Stroke::new(1.0_f32, Color32::from_rgb(231, 235, 243))),
+                    .fill(if self.dark_theme { Color32::from_rgb(26, 35, 49) } else { theme::SIDEBAR })
+                    .inner_margin(egui::Margin::symmetric(16, 22))
+                    .stroke(Stroke::new(1.0, theme::border(self.dark_theme))),
             )
             .show(root_ui, |ui| {
                 ui.set_clip_rect(ui.max_rect());
@@ -1433,16 +1445,24 @@ impl ClasseFacileApp {
                     let button = egui::Button::new(
                         RichText::new(format!("{icon}     {label}"))
                             .size(14.0)
-                            .color(if selected { BLUE } else { INK }),
+                            .color(if selected {
+                                theme::accent(self.dark_theme)
+                            } else {
+                                theme::text(self.dark_theme)
+                            }),
                     )
                     .fill(if selected {
-                        PALE_BLUE
+                        theme::selected_fill(self.dark_theme)
                     } else {
                         Color32::TRANSPARENT
                     })
-                    .corner_radius(10)
-                    .stroke(Stroke::NONE);
-                    if ui.add_sized([ui.available_width(), 42.0], button).clicked() {
+                    .corner_radius(11)
+                    .stroke(if selected {
+                        Stroke::new(1.0, theme::border(self.dark_theme))
+                    } else {
+                        Stroke::NONE
+                    });
+                    if ui.add_sized([ui.available_width(), 44.0], button).clicked() {
                         self.page = page;
                     }
                     ui.add_space(4.0);
@@ -4345,32 +4365,12 @@ impl ClasseFacileApp {
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Y)) {
             self.redo();
         }
-        let mut style = (*ctx.global_style()).clone();
-        style.visuals = if self.dark_theme {
-            egui::Visuals::dark()
-        } else {
-            egui::Visuals::light()
-        };
-        style.visuals.panel_fill = if self.dark_theme {
-            Color32::from_rgb(27, 35, 48)
-        } else {
-            BACKGROUND
-        };
-        style.visuals.window_fill = if self.dark_theme {
-            Color32::from_rgb(34, 44, 59)
-        } else {
-            Color32::WHITE
-        };
-        style.spacing.item_spacing = Vec2::new(10.0, 8.0);
-        style
-            .text_styles
-            .insert(egui::TextStyle::Body, FontId::proportional(14.0));
-        ctx.set_global_style(style);
+        theme::apply(&ctx, self.dark_theme);
         // egui clears unpainted panel gaps with the renderer's black clear color.
         // Paint the whole client area first so stale panel geometry cannot leave a black strip.
         let client_rect = ctx.content_rect();
         let background = if self.dark_theme {
-            Color32::from_rgb(27, 35, 48)
+            Color32::from_rgb(23, 31, 44)
         } else {
             BACKGROUND
         };
@@ -4509,11 +4509,11 @@ impl ClasseFacileApp {
             .frame(
                 egui::Frame::new()
                     .fill(if self.dark_theme {
-                        Color32::from_rgb(27, 35, 48)
+                        Color32::from_rgb(23, 31, 44)
                     } else {
                         BACKGROUND
                     })
-                    .inner_margin(egui::Margin::same(28)),
+                    .inner_margin(egui::Margin::symmetric(32, 30)),
             )
             .show(root_ui, |ui| {
                 egui::ScrollArea::vertical()
