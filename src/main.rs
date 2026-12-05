@@ -1364,7 +1364,11 @@ impl ClasseFacileApp {
                                     RichText::new("●  Données locales")
                                         .size(11.0)
                                         .strong()
-                                        .color(if self.dark_theme { theme::accent(true) } else { GREEN }),
+                                        .color(if self.dark_theme {
+                                            theme::accent(true)
+                                        } else {
+                                            GREEN
+                                        }),
                                 );
                             });
                     });
@@ -1420,7 +1424,11 @@ impl ClasseFacileApp {
             .exact_size(236.0)
             .frame(
                 egui::Frame::new()
-                    .fill(if self.dark_theme { Color32::from_rgb(26, 35, 49) } else { theme::SIDEBAR })
+                    .fill(if self.dark_theme {
+                        Color32::from_rgb(26, 35, 49)
+                    } else {
+                        theme::SIDEBAR
+                    })
                     .inner_margin(egui::Margin::symmetric(16, 22))
                     .stroke(Stroke::new(1.0, theme::border(self.dark_theme))),
             )
