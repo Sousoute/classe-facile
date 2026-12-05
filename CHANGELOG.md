@@ -5,7 +5,7 @@ Tous les changements notables de Classe Facile sont documentés ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [1.3.0] - 2026-12-05
 
 ### Ajouté
 
@@ -91,6 +91,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.3.0]: https://github.com/Sousoute/classe-facile/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Sousoute/classe-facile/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/Sousoute/classe-facile/compare/v1.1.6...v1.2.0
 [1.1.6]: https://github.com/Sousoute/classe-facile/compare/v1.1.5...v1.1.6
