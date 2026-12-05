@@ -32,6 +32,10 @@ pub fn text(dark: bool) -> Color32 {
     if dark { DARK_TEXT } else { INK }
 }
 
+pub fn muted(dark: bool) -> Color32 {
+    if dark { DARK_MUTED } else { MUTED }
+}
+
 pub fn accent(dark: bool) -> Color32 {
     if dark { DARK_BLUE } else { BLUE }
 }
@@ -42,10 +46,18 @@ pub fn selected_fill(dark: bool) -> Color32 {
 
 pub fn apply(ctx: &egui::Context, dark: bool) {
     let mut style = (*ctx.global_style()).clone();
-    style.visuals = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+    style.visuals = if dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    };
     style.visuals.panel_fill = if dark { DARK_CANVAS } else { BACKGROUND };
     style.visuals.window_fill = if dark { DARK_PANEL } else { Color32::WHITE };
-    style.visuals.faint_bg_color = if dark { DARK_PANEL } else { Color32::from_rgb(249, 251, 254) };
+    style.visuals.faint_bg_color = if dark {
+        DARK_PANEL
+    } else {
+        Color32::from_rgb(249, 251, 254)
+    };
     style.visuals.extreme_bg_color = if dark { DARK_CANVAS } else { Color32::WHITE };
     style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, border(dark));
     style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, text(dark));
@@ -72,10 +84,21 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     style.spacing.button_padding = Vec2::new(13.0, 9.0);
     style.spacing.indent = 20.0;
     style.spacing.interact_size = Vec2::new(40.0, 38.0);
-    style.text_styles.insert(egui::TextStyle::Body, FontId::proportional(14.0));
-    style.text_styles.insert(egui::TextStyle::Button, FontId::proportional(14.0));
-    style.text_styles.insert(egui::TextStyle::Small, FontId::proportional(12.0));
-    style.text_styles.insert(egui::TextStyle::Heading, FontId::proportional(25.0));
-    style.text_styles.insert(egui::TextStyle::Name("title".into()), FontId::proportional(30.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Body, FontId::proportional(14.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Button, FontId::proportional(14.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Small, FontId::proportional(12.0));
+    style
+        .text_styles
+        .insert(egui::TextStyle::Heading, FontId::proportional(25.0));
+    style.text_styles.insert(
+        egui::TextStyle::Name("title".into()),
+        FontId::proportional(30.0),
+    );
     ctx.set_global_style(style);
 }

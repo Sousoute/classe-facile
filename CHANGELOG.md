@@ -5,6 +5,33 @@ Tous les changements notables de Classe Facile sont documentés ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+
+- Les alertes de stockage (sauvegarde impossible, mot de passe incorrect,
+  fichier illisible mis de côté) étaient enregistrées mais jamais affichées :
+  elles s'ouvrent désormais dans une fenêtre dédiée.
+- La création d'une évaluation acceptait des notes hors barème, négatives ou
+  `NaN`, et effaçait sans prévenir une saisie mal tapée : elle valide
+  maintenant chaque note comme la modification et nomme l'élève concerné.
+- L'export CSV annonçait un succès même en cas d'échec d'écriture.
+- Les titres de page restaient en couleur claire en thème sombre.
+- L'intégration continue échouait sur une constante de thème inutilisée.
+
+### Modifié
+
+- Code réparti en modules (`model`, `storage`, `stats`, `export`, une page
+  d'interface par fichier) au lieu d'un fichier unique de 4 700 lignes.
+- Les notes, appréciations et plans ne s'appuient plus que sur l'identifiant
+  stable des élèves ; les anciens champs par position ne servent qu'à la
+  migration et restent lisibles par les versions antérieures.
+- Un seul calcul de moyenne pondérée /20, partagé par le carnet, la synthèse
+  et l'export CSV (trois variantes divergentes auparavant).
+- L'enregistrement d'une appréciation peut être annulé (Ctrl+Z).
+- 22 tests automatisés au lieu de 9 : migration, moyennes, saisie, export CSV,
+  sauvegardes tournantes, chiffrement.
+
 ## [1.2.0] - 2026-12-05
 
 ### Amélioré

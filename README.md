@@ -20,7 +20,7 @@ Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cel
 
 ### Depuis les sources
 
-Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un terminal dans le dossier `ClasseFacile`, puis lancez `cargo run --release`.
+Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un terminal dans le dossier du dépôt (`classe-facile`), puis lancez `cargo run --release`. Les tests se lancent avec `cargo test`.
 
 ## Fonctions disponibles
 
@@ -63,4 +63,21 @@ Le chiffrement optionnel utilise Argon2id et XChaCha20-Poly1305. À l’activati
 
 Les QCM en réseau fonctionnent en prototype sur le réseau local ; ils ne sont pas prévus pour Internet et ne chiffrent pas le trafic. Les élèves choisissent leur nom dans la liste, sans authentification forte : cette solution convient à une première expérimentation surveillée, pas à un examen certifié. Les résultats et les données restent enregistrés localement.
 
-Les données sont enregistrées sans chiffrement dans votre dossier personnel. Gardez une sauvegarde de `~/.classe-facile.json` et n'y stockez pas d'informations sensibles tant que l'application ne dispose pas de protections adaptées.
+Par défaut, les données sont enregistrées **en clair** dans `~/.classe-facile.json`. Pour les protéger, activez le chiffrement dans **Paramètres** (voir [Protection des données](#protection-des-données)) : le fichier devient alors `~/.classe-facile.secure`. Dans les deux cas, l'application conserve automatiquement les trois versions précédentes (`.bak`, `.bak.1`, `.bak.2`) à côté du fichier ; gardez en plus une copie sur un autre support.
+
+Si une sauvegarde échoue, si le mot de passe est incorrect ou si le fichier est illisible, une fenêtre d'alerte s'affiche. Un fichier illisible n'est jamais écrasé : il est mis de côté sous un nom `.corrupt-*`.
+
+## Organisation du code
+
+| Fichier | Rôle |
+| --- | --- |
+| `src/main.rs` | Point d'entrée : verrou d'instance unique et ouverture de la fenêtre |
+| `src/model.rs` | Données (classes, élèves, notes, QCM…), migration des anciens fichiers, suppression d'un élève |
+| `src/storage.rs` | Lecture/écriture du fichier, sauvegardes tournantes, chiffrement, alertes de stockage |
+| `src/stats.rs` | Calculs purs : saisie des notes, moyenne pondérée /20, statistiques, seuils de couleur |
+| `src/export.rs` | Export CSV du carnet de notes |
+| `src/server.rs` | Serveur HTTP local des sessions QCM |
+| `src/app.rs` | État de l'interface et actions communes |
+| `src/app/*.rs` | Une page par fichier : accueil, élèves, notes, QCM, roulette, plan de classe, mise en page |
+
+Toutes les données d'un élève (notes, appréciations, places, résultats QCM) sont rattachées à son **identifiant stable**, jamais à sa position dans la liste : supprimer ou réordonner des élèves ne peut pas décaler les notes. Les anciens champs par position (versions ≤ 1.1) ne sont lus que par la migration au chargement ; ils restent écrits vides pour qu'une version antérieure de l'application puisse encore ouvrir le fichier.
