@@ -21,6 +21,7 @@ impl ClasseFacileApp {
             ),
         );
         ui.add_space(14.0);
+        self.portal_card(ui);
         let mut folders = saved_folders;
         folders.extend(
             quizzes
@@ -393,6 +394,9 @@ impl ClasseFacileApp {
                                     shuffle_questions,
                                     shuffle_answers,
                                     timer_seconds,
+                                    id: 0,
+                                    portal: false,
+                                    attempts: vec![],
                                 });
                             }
                             save(&self.data);
@@ -421,10 +425,9 @@ impl ClasseFacileApp {
                     match fs::read_to_string(path)
                         .ok()
                         .and_then(|json| serde_json::from_str::<Quiz>(&json).ok())
+                        .map(|quiz| quiz.shareable())
                     {
                         Some(mut quiz) => {
-                            quiz.sessions.clear();
-                            quiz.responses.clear();
                             if quiz.title.trim().is_empty() || quiz.questions.is_empty() {
                                 self.toast(
                                     "Le fichier QCM ne contient ni titre ni questions valides.",
@@ -471,11 +474,11 @@ impl ClasseFacileApp {
                 );
             });
         }
-        egui::ScrollArea::vertical().show(ui, |ui| {
+        ui.vertical(|ui| {
             for (i, quiz) in quizzes.iter().enumerate().rev().filter(|(_, quiz)| folder_filter == "Tous les QCM" || quiz.folder.as_deref() == Some(folder_filter.as_str())) {
                 Self::card(ui, |ui| {
                     ui.vertical(|ui| {
-                    ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
                         ui.vertical(|ui| {
                             ui.label(RichText::new(&quiz.title).size(17.0).strong().color(INK));
                             ui.label(RichText::new(format!("📁 {}",quiz.folder.as_deref().unwrap_or("Sans dossier"))).size(11.0).color(BLUE));
@@ -494,7 +497,7 @@ impl ClasseFacileApp {
                             );
                         });
                         ui.vertical(|ui| {
-                        ui.horizontal(|ui| {
+                        ui.horizontal_wrapped(|ui| {
                             let mut folder_selection=quiz.folder.clone().unwrap_or_else(||"Sans dossier".into());
                             egui::ComboBox::from_id_salt(format!("quiz_folder_{i}")).selected_text(format!("📁 {}",folder_selection)).show_ui(ui,|ui|{
                                 ui.selectable_value(&mut folder_selection,"Sans dossier".into(),"Sans dossier");
@@ -648,6 +651,8 @@ impl ClasseFacileApp {
                             }
                         }
                     }
+                    ui.separator();
+                    self.portal_quiz_controls(ui, i, quiz);
                 });
                 ui.add_space(8.0);
             }
@@ -678,7 +683,7 @@ impl ClasseFacileApp {
                     .add_filter("JSON", &["json"])
                     .save_file()
                 {
-                    if let Ok(text) = serde_json::to_string_pretty(quiz) {
+                    if let Ok(text) = serde_json::to_string_pretty(&quiz.shareable()) {
                         let _ = fs::write(path, text);
                         self.toast("QCM exporté en JSON.");
                     }
@@ -690,12 +695,11 @@ impl ClasseFacileApp {
                 .add_filter("JSON", &["json"])
                 .pick_file()
             {
-                if let Some(mut quiz) = fs::read_to_string(path)
+                if let Some(quiz) = fs::read_to_string(path)
                     .ok()
                     .and_then(|text| serde_json::from_str::<Quiz>(&text).ok())
                 {
-                    quiz.sessions.clear();
-                    quiz.responses.clear();
+                    let mut quiz = quiz.shareable();
                     if quiz.questions.iter().any(|q| q.correct_answers.is_empty()) {
                         for q in &mut quiz.questions {
                             q.correct_answers = vec![q.correct];
@@ -704,7 +708,12 @@ impl ClasseFacileApp {
                     self.push_undo_snapshot();
                     if let Some(c) = self.current_mut() {
                         if i < c.quizzes.len() {
-                            quiz.folder = c.quizzes[i].folder.clone();
+                            // Même livre, questions corrigées : on garde le suivi du portail.
+                            let previous = &c.quizzes[i];
+                            quiz.folder = previous.folder.clone();
+                            quiz.id = previous.id;
+                            quiz.portal = previous.portal;
+                            quiz.attempts = previous.attempts.clone();
                             c.quizzes[i] = quiz;
                         }
                     }

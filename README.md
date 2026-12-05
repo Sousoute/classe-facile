@@ -35,6 +35,7 @@ Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs 
 - Coefficients d'évaluation et calcul de la moyenne pondérée par élève
 - Icônes personnalisables pour distinguer les classes
 - Carnet : export CSV, statistiques (moyenne, médiane, écart-type, min/max, histogramme), seuils d’accessibilité, périodes trimestrielles et appréciations par élève
+- Rallye lecture : portail QCM permanent pour toutes les classes, codes élèves personnels, notes envoyées automatiquement au carnet
 - QCM : multi-réponses, mélange des questions/réponses, minuteur, statistiques par question, import/export JSON et QR code de session
 - Plan de classe : dimensions configurables, plusieurs plans enregistrables
 - Paramètres : annuler/rétablir, thème sombre, effacement RGPD par élève et chiffrement optionnel Argon2id/XChaCha20-Poly1305 par mot de passe
@@ -46,6 +47,32 @@ Les photos choisies sont copiées dans `~/.local/share/classe-facile/photos` pou
 ## Classement des QCM
 
 Dans **QCM en ligne**, utilisez la liste **Dossier** pour filtrer les questionnaires. Créez des dossiers (par exemple `6e`, `Livre X`, `Chapitre 2`), choisissez le dossier courant avant de créer un QCM ou changez le dossier d’un questionnaire avec sa liste déroulante. Vous pouvez aussi renommer un dossier ; les QCM qui y sont classés suivent le nouveau nom. Les dossiers sont indépendants pour chaque classe. La suppression d’un dossier conserve ses questionnaires, qui passent dans **Sans dossier**.
+
+## Rallye lecture : portail QCM permanent
+
+Le portail laisse vos QCM ouverts en permanence, pour toutes vos classes à la fois. Chaque élève y répond quand il a fini son livre, et sa note arrive seule dans le carnet.
+
+1. Dans **QCM en ligne**, cochez **Disponible en permanence (rallye)** sur chaque QCM à ouvrir. Chaque classe ne voit que ses propres QCM.
+2. Cliquez sur **Ouvrir le portail**. L'adresse (par exemple `http://192.168.1.20:8765`) et un QR code s'affichent. Le portail se rouvre tout seul à chaque démarrage de l'application.
+3. Cliquez sur **Imprimer les codes élèves** : une page de cartes à découper s'ouvre, avec un code personnel de 5 caractères par élève. **Voir les codes** affiche les codes à l'écran et permet d'en générer un nouveau si une carte est perdue.
+4. L'élève ouvre l'adresse, choisit sa classe et son nom, puis tape son code. Il voit la liste de ses QCM, « à faire » ou « fait » avec sa note.
+5. Chaque réponse crée ou complète une colonne **Rallye — titre du livre** dans le carnet (barème = nombre de questions, coefficient 1, période sélectionnée dans le carnet). Vous pouvez ensuite modifier le barème, le coefficient ou la période de cette colonne : les notes suivantes s'y adaptent.
+
+Règles :
+
+- **Un seul essai par élève et par QCM.** Le bouton **👥 … ont répondu** d'un QCM montre qui a répondu, avec sa note. **Autoriser un nouvel essai** efface la réponse et la note de l'élève concerné.
+- L'élève voit son score, mais pas la correction, pour que les réponses ne circulent pas d'un élève à l'autre.
+- Après 8 codes faux, l'élève (et la machine utilisée) est bloqué 10 minutes.
+- Annuler (Ctrl+Z) n'efface jamais une réponse reçue entre-temps.
+- Corriger un QCM avec **Remplacer depuis JSON** conserve les réponses déjà reçues. L'export JSON d'un QCM ne contient plus aucune donnée d'élève.
+
+Limites :
+
+- **Le poste professeur doit être allumé, l'application ouverte, et les élèves sur le même réseau.** Le portail ne fonctionne pas depuis la maison.
+- **Testez le réseau du collège avant de lancer le rallye.** Beaucoup de réseaux Wi-Fi d'établissement empêchent les appareils de communiquer entre eux (« isolation des clients »). Dans ce cas, personne ne peut joindre le portail ; seul l'administrateur réseau peut lever ce blocage.
+- L'adresse IP du poste peut changer d'un jour à l'autre : c'est pourquoi les cartes imprimées ne l'indiquent pas. Affichez l'adresse ou le QR code de l'application.
+- Le minuteur est contrôlé par le navigateur de l'élève, pas par le serveur.
+- Comme pour le QCM en direct, le trafic n'est pas chiffré : réservé au réseau local de la classe.
 
 ## QCM en réseau local
 
@@ -76,7 +103,8 @@ Si une sauvegarde échoue, si le mot de passe est incorrect ou si le fichier est
 | `src/storage.rs` | Lecture/écriture du fichier, sauvegardes tournantes, chiffrement, alertes de stockage |
 | `src/stats.rs` | Calculs purs : saisie des notes, moyenne pondérée /20, statistiques, seuils de couleur |
 | `src/export.rs` | Export CSV du carnet de notes |
-| `src/server.rs` | Serveur HTTP local des sessions QCM |
+| `src/server.rs` | Serveur HTTP local des sessions QCM en direct |
+| `src/portal.rs` | Portail QCM permanent (rallye lecture) : identification, tentatives, correction |
 | `src/app.rs` | État de l'interface et actions communes |
 | `src/app/*.rs` | Une page par fichier : accueil, élèves, notes, QCM, roulette, plan de classe, mise en page |
 

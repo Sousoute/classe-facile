@@ -213,6 +213,11 @@ impl ClasseFacileApp {
     pub(crate) fn draw(&mut self, root_ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = root_ui.ctx().clone();
         self.sync_from_server();
+        self.sync_portal(false);
+        if self.portal.is_some() {
+            // Sans interaction, egui ne redessine pas : on se réveille pour recevoir les notes.
+            ctx.request_repaint_after(std::time::Duration::from_secs(1));
+        }
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Z)) {
             self.undo();
         }

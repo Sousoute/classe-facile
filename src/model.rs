@@ -1,11 +1,18 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, Default, Clone)]
+#[derive(Serialize, Deserialize, Clone)]
 pub(crate) struct Data {
     pub(crate) classes: Vec<Classroom>,
     pub(crate) active_class: usize,
     #[serde(default)]
     pub(crate) next_student_id: u64,
+    #[serde(default = "default_quiz_id")]
+    pub(crate) next_quiz_id: u64,
+    /// Relance le portail QCM au démarrage s’il était ouvert à la fermeture.
+    #[serde(default)]
+    pub(crate) portal_enabled: bool,
+    #[serde(default = "default_portal_port")]
+    pub(crate) portal_port: u16,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Classroom {
@@ -43,6 +50,9 @@ pub(crate) struct Student {
     pub(crate) last: String,
     #[serde(default)]
     pub(crate) photo: Option<String>,
+    /// Code personnel saisi par l’élève sur le portail QCM.
+    #[serde(default)]
+    pub(crate) access_code: String,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Grade {
@@ -59,6 +69,9 @@ pub(crate) struct Grade {
     pub(crate) coefficient: f32,
     #[serde(default = "default_period")]
     pub(crate) period: String,
+    /// Colonne alimentée automatiquement par les réponses au portail QCM.
+    #[serde(default)]
+    pub(crate) quiz_id: Option<u64>,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct SeatingPlan {
@@ -119,6 +132,206 @@ impl Classroom {
             .find(|a| a.student_id == student_id && a.period == period)
     }
 }
+impl Default for Data {
+    fn default() -> Self {
+        Self {
+            classes: vec![],
+            active_class: 0,
+            next_student_id: 1,
+            next_quiz_id: default_quiz_id(),
+            portal_enabled: false,
+            portal_port: default_portal_port(),
+        }
+    }
+}
+impl Quiz {
+    /// Copie partageable : sans résultats d’élèves ni réglages propres à ce fichier.
+    pub(crate) fn shareable(&self) -> Quiz {
+        Quiz {
+            sessions: vec![],
+            responses: vec![],
+            attempts: vec![],
+            id: 0,
+            portal: false,
+            ..self.clone()
+        }
+    }
+    pub(crate) fn attempt_of(&self, student_id: u64) -> Option<&PortalAttempt> {
+        self.attempts.iter().find(|a| a.student_id == student_id)
+    }
+}
+pub(crate) fn default_quiz_id() -> u64 {
+    1
+}
+pub(crate) fn default_portal_port() -> u16 {
+    8765
+}
+/// Alphabet sans caractères ambigus (0/O, 1/I/L) pour les codes imprimés.
+const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+pub(crate) const ACCESS_CODE_LEN: usize = 5;
+pub(crate) fn generate_access_code() -> String {
+    let mut bytes = [0u8; ACCESS_CODE_LEN];
+    if getrandom::fill(&mut bytes).is_err() {
+        // Repli non cryptographique : le code reste modifiable par l’enseignant.
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        for (i, byte) in bytes.iter_mut().enumerate() {
+            *byte = (nanos >> (i * 8)) as u8;
+        }
+    }
+    bytes
+        .iter()
+        .map(|b| CODE_ALPHABET[*b as usize % CODE_ALPHABET.len()] as char)
+        .collect()
+}
+/// Normalise une saisie élève : majuscules, sans espaces ni tirets.
+pub(crate) fn normalize_access_code(input: &str) -> String {
+    input
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
+}
+/// Attribue les identifiants de QCM manquants ou dupliqués (QCM importés, copiés)
+/// et les codes élèves manquants. Renvoie `true` si quelque chose a changé.
+pub(crate) fn ensure_portal_ids(data: &mut Data) -> bool {
+    let mut changed = false;
+    data.next_quiz_id = data.next_quiz_id.max(1);
+    for quiz in data.classes.iter().flat_map(|c| &c.quizzes) {
+        data.next_quiz_id = data.next_quiz_id.max(quiz.id.saturating_add(1));
+    }
+    let mut seen = std::collections::HashSet::new();
+    for class in &mut data.classes {
+        for quiz in &mut class.quizzes {
+            if quiz.id == 0 || !seen.insert(quiz.id) {
+                quiz.id = data.next_quiz_id;
+                data.next_quiz_id += 1;
+                seen.insert(quiz.id);
+                changed = true;
+            }
+        }
+        for student in &mut class.students {
+            if student.access_code.is_empty() {
+                student.access_code = generate_access_code();
+                changed = true;
+            }
+        }
+    }
+    changed
+}
+/// Recopie la note d’un QCM du portail dans sa colonne du carnet (créée au besoin).
+/// La note est ramenée au barème de la colonne si le QCM a changé de longueur.
+pub(crate) fn sync_portal_grade(class: &mut Classroom, quiz_index: usize, period: &str) {
+    let Some(quiz) = class.quizzes.get(quiz_index) else {
+        return;
+    };
+    let (quiz_id, title, questions) = (quiz.id, quiz.title.clone(), quiz.questions.len());
+    let attempts = quiz.attempts.clone();
+    let grade_index = match class.grades.iter().position(|g| g.quiz_id == Some(quiz_id)) {
+        Some(index) => index,
+        None => {
+            if attempts.is_empty() {
+                return;
+            }
+            class.grades.push(Grade {
+                title: format!("Rallye — {title}"),
+                max: questions.max(1) as f32,
+                coefficient: 1.0,
+                period: period.to_owned(),
+                quiz_id: Some(quiz_id),
+                ..Grade::default()
+            });
+            class.grades.len() - 1
+        }
+    };
+    let grade = &mut class.grades[grade_index];
+    for student in &class.students {
+        let score = attempts
+            .iter()
+            .find(|a| a.student_id == student.id)
+            .filter(|a| a.total > 0)
+            .map(|a| a.score as f32 * grade.max / a.total as f32);
+        grade.scores_by_student_id.insert(student.id, score);
+    }
+}
+/// Enregistre une tentative reçue du portail. Refuse un doublon (une seule tentative).
+pub(crate) fn record_portal_attempt(
+    data: &mut Data,
+    quiz_id: u64,
+    attempt: PortalAttempt,
+    period: &str,
+) -> bool {
+    for class in &mut data.classes {
+        let Some(quiz_index) = class.quizzes.iter().position(|q| q.id == quiz_id) else {
+            continue;
+        };
+        if !class.students.iter().any(|s| s.id == attempt.student_id)
+            || class.quizzes[quiz_index]
+                .attempt_of(attempt.student_id)
+                .is_some()
+        {
+            return false;
+        }
+        class.quizzes[quiz_index].attempts.push(attempt);
+        sync_portal_grade(class, quiz_index, period);
+        return true;
+    }
+    false
+}
+/// Autorise une nouvelle tentative : retire l’ancienne et sa note.
+pub(crate) fn reset_portal_attempt(class: &mut Classroom, quiz_index: usize, student_id: u64) {
+    if let Some(quiz) = class.quizzes.get_mut(quiz_index) {
+        quiz.attempts.retain(|a| a.student_id != student_id);
+        let quiz_id = quiz.id;
+        if let Some(grade) = class.grades.iter_mut().find(|g| g.quiz_id == Some(quiz_id)) {
+            grade.scores_by_student_id.insert(student_id, None);
+        }
+    }
+}
+/// Après une annulation (Ctrl+Z) : réintègre les tentatives reçues entre-temps.
+/// Une réponse d’élève ne doit jamais disparaître du carnet par une annulation.
+/// Pour un même élève, la tentative la plus récente l’emporte.
+pub(crate) fn carry_portal_attempts(from: &Data, to: &mut Data, period: &str) {
+    let received: std::collections::HashMap<u64, &Vec<PortalAttempt>> = from
+        .classes
+        .iter()
+        .flat_map(|c| &c.quizzes)
+        .map(|q| (q.id, &q.attempts))
+        .collect();
+    for class in &mut to.classes {
+        for index in 0..class.quizzes.len() {
+            let Some(incoming) = received.get(&class.quizzes[index].id) else {
+                continue;
+            };
+            let mut changed = false;
+            for attempt in incoming.iter() {
+                if !class.students.iter().any(|s| s.id == attempt.student_id) {
+                    continue;
+                }
+                let attempts = &mut class.quizzes[index].attempts;
+                match attempts
+                    .iter_mut()
+                    .find(|a| a.student_id == attempt.student_id)
+                {
+                    Some(existing) if existing.submitted_at < attempt.submitted_at => {
+                        *existing = attempt.clone();
+                        changed = true;
+                    }
+                    Some(_) => {}
+                    None => {
+                        attempts.push(attempt.clone());
+                        changed = true;
+                    }
+                }
+            }
+            if changed {
+                sync_portal_grade(class, index, period);
+            }
+        }
+    }
+}
 pub(crate) fn default_coefficient() -> f32 {
     1.0
 }
@@ -148,6 +361,26 @@ pub(crate) struct Quiz {
     pub(crate) shuffle_answers: bool,
     #[serde(default)]
     pub(crate) timer_seconds: u32,
+    /// Identifiant stable, unique dans tout le fichier (0 = pas encore attribué).
+    #[serde(default)]
+    pub(crate) id: u64,
+    /// Disponible en permanence sur le portail QCM.
+    #[serde(default)]
+    pub(crate) portal: bool,
+    /// Une tentative au plus par élève sur le portail.
+    #[serde(default)]
+    pub(crate) attempts: Vec<PortalAttempt>,
+}
+#[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
+pub(crate) struct PortalAttempt {
+    pub(crate) student_id: u64,
+    pub(crate) score: usize,
+    pub(crate) total: usize,
+    #[serde(default)]
+    pub(crate) answers: Vec<Vec<usize>>,
+    /// Secondes depuis l’époque Unix.
+    #[serde(default)]
+    pub(crate) submitted_at: u64,
 }
 #[derive(Clone)]
 pub(crate) struct ServerState {
@@ -197,6 +430,10 @@ pub(crate) fn remove_student_records(
     let student_name = format!("{} {}", removed.first, removed.last);
     for grade in &mut class.grades {
         grade.scores_by_student_id.remove(&student_id);
+    }
+    for quiz in &mut class.quizzes {
+        quiz.attempts
+            .retain(|attempt| attempt.student_id != student_id);
     }
     class
         .appreciations
@@ -265,6 +502,10 @@ impl Classroom {
     }
 }
 pub(crate) fn migrate_data(data: &mut Data) {
+    migrate_records(data);
+    ensure_portal_ids(data);
+}
+fn migrate_records(data: &mut Data) {
     data.next_student_id = data.next_student_id.max(1);
     for class in &mut data.classes {
         for student in &mut class.students {
@@ -404,6 +645,7 @@ mod tests {
             first: first.into(),
             last: last.into(),
             photo: None,
+            access_code: String::new(),
         }
     }
 
@@ -543,6 +785,167 @@ mod tests {
         assert_eq!(class.grades[0].score_for(2), Some(12.0));
         assert_eq!(class.grades[0].score_for(3), Some(16.0));
         assert!(remove_student_records(&mut class, 9, false).is_none());
+    }
+
+    fn rally_data() -> Data {
+        let mut class = Classroom::new("6e A".into());
+        class.students = vec![student(1, "Ada", "Lovelace"), student(2, "Alan", "Turing")];
+        class.quizzes = vec![Quiz {
+            id: 7,
+            title: "Le Petit Prince".into(),
+            portal: true,
+            questions: vec![Question::default(); 10],
+            ..Quiz::default()
+        }];
+        Data {
+            classes: vec![class],
+            ..Data::default()
+        }
+    }
+    fn attempt(student_id: u64, score: usize, at: u64) -> PortalAttempt {
+        PortalAttempt {
+            student_id,
+            score,
+            total: 10,
+            answers: vec![],
+            submitted_at: at,
+        }
+    }
+
+    #[test]
+    fn portal_attempt_creates_one_gradebook_column_per_quiz() {
+        let mut data = rally_data();
+        assert!(record_portal_attempt(
+            &mut data,
+            7,
+            attempt(1, 8, 100),
+            "Trimestre 2"
+        ));
+        assert!(record_portal_attempt(
+            &mut data,
+            7,
+            attempt(2, 5, 101),
+            "Trimestre 2"
+        ));
+        let class = &data.classes[0];
+        assert_eq!(class.grades.len(), 1);
+        let grade = &class.grades[0];
+        assert_eq!(grade.title, "Rallye — Le Petit Prince");
+        assert_eq!((grade.max, grade.coefficient), (10.0, 1.0));
+        assert_eq!(grade.period, "Trimestre 2");
+        assert_eq!(grade.quiz_id, Some(7));
+        assert_eq!(grade.score_for(1), Some(8.0));
+        assert_eq!(grade.score_for(2), Some(5.0));
+    }
+
+    #[test]
+    fn portal_refuses_second_attempt_unknown_quiz_and_foreign_student() {
+        let mut data = rally_data();
+        assert!(record_portal_attempt(
+            &mut data,
+            7,
+            attempt(1, 8, 100),
+            "T1"
+        ));
+        assert!(!record_portal_attempt(
+            &mut data,
+            7,
+            attempt(1, 10, 200),
+            "T1"
+        ));
+        assert!(!record_portal_attempt(
+            &mut data,
+            99,
+            attempt(1, 3, 200),
+            "T1"
+        ));
+        assert!(!record_portal_attempt(
+            &mut data,
+            7,
+            attempt(42, 3, 200),
+            "T1"
+        ));
+        assert_eq!(data.classes[0].grades[0].score_for(1), Some(8.0));
+    }
+
+    #[test]
+    fn teacher_column_scale_is_respected_and_reset_clears_the_grade() {
+        let mut data = rally_data();
+        record_portal_attempt(&mut data, 7, attempt(1, 8, 100), "T1");
+        // L'enseignant passe la colonne sur 20 : la note suit.
+        data.classes[0].grades[0].max = 20.0;
+        sync_portal_grade(&mut data.classes[0], 0, "T1");
+        assert_eq!(data.classes[0].grades[0].score_for(1), Some(16.0));
+        reset_portal_attempt(&mut data.classes[0], 0, 1);
+        assert!(data.classes[0].quizzes[0].attempts.is_empty());
+        assert_eq!(data.classes[0].grades[0].score_for(1), None);
+        assert!(record_portal_attempt(
+            &mut data,
+            7,
+            attempt(1, 9, 300),
+            "T1"
+        ));
+        assert_eq!(data.classes[0].grades[0].score_for(1), Some(18.0));
+    }
+
+    #[test]
+    fn undo_never_loses_attempts_received_in_between() {
+        let before = rally_data();
+        let mut now = before.clone();
+        record_portal_attempt(&mut now, 7, attempt(2, 6, 100), "T1");
+        let mut restored = before.clone();
+        carry_portal_attempts(&now, &mut restored, "T1");
+        assert_eq!(restored.classes[0].quizzes[0].attempts.len(), 1);
+        assert_eq!(restored.classes[0].grades[0].score_for(2), Some(6.0));
+        // Un élève effacé puis restauré par l'annulation retrouve sa tentative.
+        let mut erased = now.clone();
+        remove_student_records(&mut erased.classes[0], 1, false);
+        let mut back = now.clone();
+        carry_portal_attempts(&erased, &mut back, "T1");
+        assert_eq!(back.classes[0].quizzes[0].attempts.len(), 1);
+    }
+
+    #[test]
+    fn ensure_portal_ids_fixes_missing_and_duplicate_ids_and_codes() {
+        let mut data = rally_data();
+        let copy = data.classes[0].quizzes[0].clone();
+        data.classes[0].quizzes.push(copy);
+        data.classes[0].quizzes.push(Quiz::default());
+        assert!(ensure_portal_ids(&mut data));
+        let ids: Vec<u64> = data.classes[0].quizzes.iter().map(|q| q.id).collect();
+        assert_eq!(ids[0], 7);
+        assert!(ids[1] != 7 && ids[2] != 7 && ids[1] != ids[2] && ids[1] > 0 && ids[2] > 0);
+        for s in &data.classes[0].students {
+            assert_eq!(s.access_code.len(), ACCESS_CODE_LEN);
+        }
+        assert!(!ensure_portal_ids(&mut data), "idempotent");
+    }
+
+    #[test]
+    fn access_codes_avoid_ambiguous_characters_and_inputs_are_normalized() {
+        for _ in 0..200 {
+            let code = generate_access_code();
+            assert!(code.chars().all(|c| !"01OIL".contains(c)), "{code}");
+        }
+        assert_eq!(normalize_access_code(" ab-c 23 "), "ABC23");
+    }
+
+    #[test]
+    fn shared_quiz_json_contains_no_student_data() {
+        let mut data = rally_data();
+        record_portal_attempt(&mut data, 7, attempt(1, 8, 100), "T1");
+        data.classes[0].quizzes[0].sessions.push(QuizSession {
+            results: vec![QuizResult {
+                student: "Ada Lovelace".into(),
+                ..QuizResult::default()
+            }],
+            ..QuizSession::default()
+        });
+        let json = serde_json::to_string(&data.classes[0].quizzes[0].shareable()).unwrap();
+        assert!(!json.contains("Ada"));
+        let shared: Quiz = serde_json::from_str(&json).unwrap();
+        assert!(shared.attempts.is_empty() && shared.sessions.is_empty());
+        assert_eq!((shared.id, shared.portal), (0, false));
     }
 
     #[test]
