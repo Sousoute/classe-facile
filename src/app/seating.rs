@@ -44,6 +44,7 @@ impl ClasseFacileApp {
             let index = class.current_plan;
             if let Some(plan) = class.plans.get_mut(index) {
                 change(plan, &mut class.next_desk_id);
+                plan.desk_positions_initialized = true;
             }
         }
         save(&self.data);
@@ -120,35 +121,107 @@ impl ClasseFacileApp {
                 self.seating_pick = None;
                 save(&self.data);
             }
-            ui.menu_button("Plans…", |ui| {
+            sticky_menu(ui, "Plans…", |ui| {
+                ui.label(
+                    RichText::new("Le plan affiché s’enregistre tout seul à chaque modification.")
+                        .size(12.0)
+                        .color(theme::muted(dark)),
+                );
+                ui.add_space(4.0);
+                // Renommer le plan affiché.
+                if self
+                    .seating_rename
+                    .as_ref()
+                    .is_none_or(|(i, _)| *i != active)
+                {
+                    let current = plans.get(active).cloned().unwrap_or_default();
+                    self.seating_rename = Some((active, current));
+                }
+                let mut renamed = None;
+                if let Some((_, name)) = &mut self.seating_rename {
+                    ui.label(RichText::new("Nom de ce plan").family(theme::bold()));
+                    ui.horizontal(|ui| {
+                        let field = ui.add(
+                            egui::TextEdit::singleline(name)
+                                .background_color(theme::track(dark))
+                                .desired_width(170.0)
+                                .hint_text("Ex. Plan d’octobre"),
+                        );
+                        let enter =
+                            field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        let clean = name.trim().to_owned();
+                        let changed = !clean.is_empty() && plans.get(active) != Some(&clean);
+                        if ui
+                            .add_enabled(changed, egui::Button::new("Renommer"))
+                            .clicked()
+                            || (enter && changed)
+                        {
+                            renamed = Some(clean);
+                        }
+                    });
+                }
+                if let Some(name) = renamed {
+                    self.push_undo_snapshot();
+                    if let Some(class) = self.current_mut()
+                        && let Some(plan) = class.plans.get_mut(active)
+                    {
+                        plan.name = name.clone();
+                    }
+                    save(&self.data);
+                    self.toast(format!("Plan renommé : « {name} »."));
+                }
+                ui.separator();
+                // Nouveau plan.
+                ui.label(RichText::new("Nouveau plan").family(theme::bold()));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.plan_name)
+                        .background_color(theme::track(dark))
                         .hint_text("Nom du nouveau plan")
-                        .desired_width(180.0),
+                        .desired_width(240.0),
                 );
                 let name = self.plan_name.trim().to_owned();
+                let mut created = None;
                 if ui
                     .add_enabled(
                         !name.is_empty(),
-                        egui::Button::new("Créer (même salle, élèves à placer)"),
+                        egui::Button::new("Enregistrer une copie de ce plan (avec les élèves)"),
                     )
                     .clicked()
                 {
+                    created = Some(true);
+                }
+                if ui
+                    .add_enabled(
+                        !name.is_empty(),
+                        egui::Button::new("Nouveau plan, même salle, élèves à placer"),
+                    )
+                    .clicked()
+                {
+                    created = Some(false);
+                }
+                if let Some(keep_students) = created {
                     self.push_undo_snapshot();
                     if let Some(class) = self.current_mut() {
                         let mut copy = plan.clone();
-                        copy.name = name;
+                        copy.name = name.clone();
+                        // Sinon, au prochain démarrage, la migration y remettrait
+                        // toute la classe en rangées.
+                        copy.desk_positions_initialized = true;
                         for desk in &mut copy.desk_positions {
                             desk.id = class.next_desk_id;
                             class.next_desk_id += 1;
-                            desk.student_id = 0;
+                            if !keep_students {
+                                desk.student_id = 0;
+                            }
                         }
                         class.plans.push(copy);
                         class.current_plan = class.plans.len() - 1;
                     }
                     self.plan_name.clear();
                     save(&self.data);
-                    self.toast("Nouveau plan créé : même disposition, élèves à placer.");
+                    self.toast(format!(
+                        "Plan « {name} » enregistré. Retrouvez les autres dans la liste à gauche."
+                    ));
                     ui.close();
                 }
                 ui.separator();
@@ -180,7 +253,7 @@ impl ClasseFacileApp {
                 }
             }
             ui.separator();
-            ui.menu_button("Disposition…", |ui| {
+            sticky_menu(ui, "Disposition…", |ui| {
                 ui.label(
                     RichText::new("Salle en colonnes de tables doubles")
                         .family(theme::bold())
@@ -188,9 +261,9 @@ impl ClasseFacileApp {
                 );
                 let (mut columns, mut ranks) = self.seating_grid;
                 ui.horizontal(|ui| {
-                    ui.add(egui::DragValue::new(&mut columns).range(1..=4));
+                    stepper(ui, &mut columns, 1..=4);
                     ui.label("colonnes ×");
-                    ui.add(egui::DragValue::new(&mut ranks).range(1..=7));
+                    stepper(ui, &mut ranks, 1..=7);
                     ui.label("rangs");
                 });
                 self.seating_grid = (columns, ranks);
@@ -826,6 +899,34 @@ impl ClasseFacileApp {
             galley,
             theme::text(dark),
         );
+    }
+}
+
+/// Menu qui ne se ferme pas quand on clique à l'intérieur (champs de texte,
+/// nombres) ; seulement en cliquant ailleurs, ou par un bouton qui le ferme.
+fn sticky_menu(ui: &mut egui::Ui, label: &str, content: impl FnOnce(&mut egui::Ui)) {
+    egui::containers::menu::MenuButton::new(label)
+        .config(
+            egui::containers::menu::MenuConfig::new()
+                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside),
+        )
+        .ui(ui, content);
+}
+
+/// Nombre réglable avec deux boutons « − » et « + ».
+fn stepper(ui: &mut egui::Ui, value: &mut u8, range: std::ops::RangeInclusive<u8>) {
+    if ui
+        .add_enabled(*value > *range.start(), egui::Button::new(" − "))
+        .clicked()
+    {
+        *value -= 1;
+    }
+    ui.label(RichText::new(value.to_string()).family(theme::bold()));
+    if ui
+        .add_enabled(*value < *range.end(), egui::Button::new(" + "))
+        .clicked()
+    {
+        *value += 1;
     }
 }
 
