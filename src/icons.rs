@@ -15,7 +15,6 @@ pub enum Icon {
     Undo,
     Redo,
     ChevronDown,
-    Logo,
 }
 
 pub fn paint(painter: &egui::Painter, rect: Rect, which: Icon, color: Color32) {
@@ -115,12 +114,6 @@ pub fn paint(painter: &egui::Painter, rect: Rect, which: Icon, color: Color32) {
             line(&[(flip(8.5), 2.5), (flip(5.0), 6.0), (flip(8.5), 9.5)]);
         }
         Icon::ChevronDown => line(&[(6.5, 9.5), (12.0, 15.0), (17.5, 9.5)]),
-        Icon::Logo => {
-            closed(&[(12.0, 7.0), (5.0, 5.5), (5.0, 17.5), (12.0, 19.0)]);
-            closed(&[(12.0, 7.0), (19.0, 5.5), (19.0, 17.5), (12.0, 19.0)]);
-            line(&[(14.5, 11.0), (16.5, 10.5)]);
-            line(&[(7.5, 10.5), (9.5, 11.0)]);
-        }
     }
 }
 

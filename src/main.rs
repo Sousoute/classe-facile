@@ -6,6 +6,7 @@
 )]
 
 mod app;
+mod desktop;
 mod export;
 mod icons;
 mod model;
@@ -30,11 +31,19 @@ fn main() -> eframe::Result<()> {
             return Ok(());
         }
     };
+    desktop::integrate();
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([1180.0, 760.0])
+        .with_min_inner_size([850.0, 600.0])
+        .with_title("Classe Facile")
+        // Doit correspondre au lanceur (classe-facile.desktop) pour que GNOME
+        // rattache la fenêtre à son icône et permette de l'épingler.
+        .with_app_id(desktop::APP_ID);
+    if let Some(icon) = desktop::window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([1180.0, 760.0])
-            .with_min_inner_size([850.0, 600.0])
-            .with_title("Classe Facile"),
+        viewport,
         ..Default::default()
     };
     eframe::run_native(

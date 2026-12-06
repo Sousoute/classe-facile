@@ -20,6 +20,21 @@ impl ClasseFacileApp {
         self.textures.push((path.to_owned(), texture.clone()));
         Some(texture)
     }
+    /// Logo de l'application, décodé une fois puis gardé en mémoire.
+    pub(crate) fn logo_texture(&mut self, ctx: &egui::Context) -> egui::TextureHandle {
+        const KEY: &str = "logo://classe-facile";
+        if let Some((_, texture)) = self.textures.iter().find(|(saved, _)| saved == KEY) {
+            return texture.clone();
+        }
+        let decoded = image::load_from_memory(crate::desktop::icon_png(128))
+            .map(|image| image.to_rgba8())
+            .unwrap_or_default();
+        let size = [decoded.width() as usize, decoded.height() as usize];
+        let pixels = egui::ColorImage::from_rgba_unmultiplied(size, decoded.as_raw());
+        let texture = ctx.load_texture(KEY, pixels, egui::TextureOptions::LINEAR);
+        self.textures.push((KEY.to_owned(), texture.clone()));
+        texture
+    }
     pub(crate) fn seating_page(&mut self, ui: &mut egui::Ui) {
         let (name, students, plans, active_plan) = self
             .current()

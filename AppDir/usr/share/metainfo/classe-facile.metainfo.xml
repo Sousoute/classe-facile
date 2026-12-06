@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.8.0" date="2026-12-06">
+      <description><p>Nouvelle icône ; l’application installe son lanceur au premier démarrage depuis l’AppImage et peut être épinglée dans le Dash.</p></description>
+    </release>
     <release version="1.7.0" date="2026-12-06">
       <description><p>Voix hors ligne : message d’accueil réglable à l’ouverture et prénom de l’élève tiré annoncé par la roulette ; prononciation corrigeable dans la fiche élève.</p></description>
     </release>

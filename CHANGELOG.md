@@ -7,6 +7,21 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.8.0] - 2026-12-06
+
+### Modifié
+
+- **Nouvelle icône** : livre ouvert et coche dorée sur fond sarcelle, nette
+  de 16 à 512 px ; elle apparaît aussi dans la barre latérale et sur la fenêtre.
+
+### Corrigé
+
+- **Épinglage dans le Dash (Zorin, GNOME)** : lancée depuis l'AppImage,
+  l'application installe son lanceur et son icône dans le dossier de
+  l'utilisateur, et sa fenêtre porte le même identifiant. Elle apparaît donc
+  dans le menu des applications et peut être épinglée. Si l'AppImage est
+  déplacée, le lanceur suit au lancement suivant.
+
 ## [1.7.0] - 2026-12-06
 
 ### Ajouté
@@ -152,6 +167,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.8.0]: https://github.com/Sousoute/classe-facile/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/Sousoute/classe-facile/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Sousoute/classe-facile/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Sousoute/classe-facile/compare/v1.4.0...v1.5.0

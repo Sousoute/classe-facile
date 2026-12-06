@@ -58,9 +58,8 @@ impl ClasseFacileApp {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.horizontal(|ui| {
                     ui.add_space(6.0);
-                    let (rect, _) = ui.allocate_exact_size(Vec2::splat(32.0), egui::Sense::hover());
-                    ui.painter().rect_filled(rect, 8.0, theme::accent(dark));
-                    icons::paint(ui.painter(), rect.shrink(6.0), Icon::Logo, Color32::WHITE);
+                    let logo = self.logo_texture(ui.ctx());
+                    ui.add(egui::Image::new(&logo).fit_to_exact_size(Vec2::splat(34.0)));
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new("Classe Facile")
