@@ -9,8 +9,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ### Ajouté
 
-- **Voix** : une voix féminine posée prononce un message d'accueil à
-  l'ouverture (texte réglable dans Paramètres → Voix, ex. « Bienvenue,
+- **Voix** : une voix féminine posée et chaleureuse prononce un message d'accueil à
+  l'ouverture, avec une courte pause après la salutation (texte réglable dans Paramètres → Voix, ex. « Bienvenue,
   Madame Dupont ») et annonce le prénom de l'élève tiré par la roulette.
   Synthèse entièrement hors ligne (Piper, voix française « siwis ») livrée
   dans l'AppImage : aucun nom ne quitte l'ordinateur.

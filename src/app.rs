@@ -310,7 +310,8 @@ impl Default for ClasseFacileApp {
             app.start_portal();
         }
         if app.data.voice_enabled {
-            app.voice.say(&app.data.welcome_text);
+            app.voice
+                .say(&voice::welcome_with_pause(&app.data.welcome_text));
         }
         app
     }

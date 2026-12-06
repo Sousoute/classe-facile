@@ -12,8 +12,14 @@ use std::process::{Command, Stdio};
 use std::sync::mpsc;
 
 const VOICE_FILE: &str = "fr_FR-siwis-medium.onnx";
-/// Un peu plus lent que la normale : un débit posé, plus serein.
-const LENGTH_SCALE: &str = "1.18";
+/// Réglages retenus à l'écoute (version « B ») : débit un peu plus lent que la
+/// normale, et un peu plus de variation de timbre et de rythme pour une voix moins
+/// mécanique.
+const LENGTH_SCALE: &str = "1.12";
+const NOISE_SCALE: &str = "0.75";
+const NOISE_W: &str = "0.9";
+/// Silence entre deux phrases : c'est la petite pause après « Bienvenue ».
+const SENTENCE_SILENCE: &str = "0.35";
 
 enum Job {
     /// Prépare le fichier son sans le jouer (ex. dès que la roue se met à tourner).
@@ -70,7 +76,15 @@ fn find_engine() -> Option<Engine> {
 /// Nom du fichier en cache pour une phrase (même phrase et même voix → même fichier).
 fn cache_name(text: &str) -> String {
     let mut hasher = DefaultHasher::new();
-    (VOICE_FILE, LENGTH_SCALE, text).hash(&mut hasher);
+    (
+        VOICE_FILE,
+        LENGTH_SCALE,
+        NOISE_SCALE,
+        NOISE_W,
+        SENTENCE_SILENCE,
+        text,
+    )
+        .hash(&mut hasher);
     format!("{:016x}.wav", hasher.finish())
 }
 
@@ -86,7 +100,16 @@ impl Engine {
             .arg(&self.model)
             .arg("--espeak_data")
             .arg(&self.espeak_data)
-            .args(["--length_scale", LENGTH_SCALE, "--sentence_silence", "0.25"])
+            .args([
+                "--length_scale",
+                LENGTH_SCALE,
+                "--noise_scale",
+                NOISE_SCALE,
+                "--noise_w",
+                NOISE_W,
+                "--sentence_silence",
+                SENTENCE_SILENCE,
+            ])
             .arg("--output_file")
             .arg(&partial)
             .env(
@@ -174,6 +197,18 @@ impl Voice {
     }
 }
 
+/// Message d'accueil avec une petite pause après la formule de salutation :
+/// « Bienvenue, Monsieur Martin. » est dit « Bienvenue. Monsieur Martin. »
+pub(crate) fn welcome_with_pause(text: &str) -> String {
+    let text = text.trim();
+    match text.split_once(',') {
+        Some((greeting, rest)) if !greeting.trim().is_empty() && !rest.trim().is_empty() => {
+            format!("{}. {}", greeting.trim(), rest.trim())
+        }
+        _ => text.to_owned(),
+    }
+}
+
 /// Ce que la voix prononce pour un élève : la prononciation saisie dans sa fiche
 /// si elle existe, sinon son prénom.
 pub(crate) fn spoken_name(first: &str, spoken: &str) -> String {
@@ -192,6 +227,16 @@ mod tests {
     fn pronunciation_overrides_first_name() {
         assert_eq!(spoken_name("Soukaina", ""), "Soukaina");
         assert_eq!(spoken_name("Soukaina", " Soukaïna "), "Soukaïna");
+    }
+
+    #[test]
+    fn welcome_pauses_after_the_greeting() {
+        assert_eq!(
+            welcome_with_pause("Bienvenue, Monsieur Martin."),
+            "Bienvenue. Monsieur Martin."
+        );
+        assert_eq!(welcome_with_pause("Bienvenue."), "Bienvenue.");
+        assert_eq!(welcome_with_pause("Bonjour,"), "Bonjour,");
     }
 
     #[test]

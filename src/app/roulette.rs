@@ -356,7 +356,8 @@ impl ClasseFacileApp {
                     )
                     .changed();
                 if ui.button("Écouter").clicked() {
-                    self.voice.say(&self.data.welcome_text);
+                    self.voice
+                        .say(&voice::welcome_with_pause(&self.data.welcome_text));
                 }
             });
             ui.label(
