@@ -414,6 +414,7 @@ mod tests {
             photo: None,
             access_code: "K7M2P".into(),
             spoken: String::new(),
+            ..Default::default()
         }];
         let html = access_cards_html(&class);
         assert!(html.contains("K7M2P"));

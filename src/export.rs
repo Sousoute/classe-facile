@@ -78,6 +78,7 @@ mod tests {
                 photo: None,
                 access_code: String::new(),
                 spoken: String::new(),
+                ..Default::default()
             },
             Student {
                 id: 2,
@@ -86,6 +87,7 @@ mod tests {
                 photo: None,
                 access_code: String::new(),
                 spoken: String::new(),
+                ..Default::default()
             },
         ];
         for (title, max, coefficient, scores) in [

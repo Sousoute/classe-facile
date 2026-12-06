@@ -815,6 +815,7 @@ mod tests {
                 photo: None,
                 access_code: "ABC23".into(),
                 spoken: String::new(),
+                ..Default::default()
             },
             Student {
                 id: 2,
@@ -823,6 +824,7 @@ mod tests {
                 photo: None,
                 access_code: "XYZ45".into(),
                 spoken: String::new(),
+                ..Default::default()
             },
         ];
         let question = |correct| Question {
@@ -857,6 +859,7 @@ mod tests {
             photo: None,
             access_code: "QQQ77".into(),
             spoken: String::new(),
+            ..Default::default()
         }];
         other.quizzes = vec![Quiz {
             id: 20,
