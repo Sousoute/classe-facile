@@ -103,7 +103,7 @@ jobs:
     # Après l'AppImage : la release existe déjà, on y ajoute la version Mac.
     needs: [version, appimage]
     if: needs.version.outputs.publish == 'true'
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
