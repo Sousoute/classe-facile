@@ -179,6 +179,8 @@ pub(crate) struct ClasseFacileApp {
     seating_mode: seating::SeatMode,
     /// Élève choisi d'un clic, à poser d'un second clic sur un bureau.
     seating_pick: Option<u64>,
+    /// Salle en colonnes : (colonnes de tables doubles, rangs).
+    seating_grid: (u8, u8),
     plan_name: String,
     settings_open: bool,
     student_erase_confirmed: bool,
@@ -287,6 +289,7 @@ impl Default for ClasseFacileApp {
             seating_drag: None,
             seating_mode: seating::SeatMode::Students,
             seating_pick: None,
+            seating_grid: (3, 5),
             plan_name: String::new(),
             settings_open: false,
             student_erase_confirmed: false,

@@ -69,6 +69,9 @@ pub(crate) fn snap(x: f32, y: f32, others: &[(f32, f32)], scale: f32) -> (f32, f
 pub(crate) enum Arrangement {
     /// Rangées de tables doubles face au tableau, avec deux allées.
     Rows,
+    /// Salle réelle : `columns` colonnes de tables doubles, `ranks` rangs de
+    /// l'avant au fond (ex. 3 colonnes × 5 rangs = 30 places).
+    Columns { columns: u8, ranks: u8 },
     /// Îlots de quatre, pour le travail de groupe.
     Islands,
     /// En U (plusieurs U emboîtés si la classe est nombreuse), pour le débat.
@@ -76,12 +79,21 @@ pub(crate) enum Arrangement {
 }
 
 impl Arrangement {
-    pub(crate) const ALL: [Arrangement; 3] =
-        [Arrangement::Rows, Arrangement::Islands, Arrangement::U];
+    /// Dispositions proposées pour toute la classe (un bureau par élève).
+    pub(crate) const FOR_CLASS: [Arrangement; 2] = [Arrangement::Islands, Arrangement::U];
+
+    /// Nombre de places imposé par la disposition (sinon : un bureau par élève).
+    pub(crate) fn capacity(self) -> Option<usize> {
+        match self {
+            Arrangement::Columns { columns, ranks } => Some(columns as usize * 2 * ranks as usize),
+            _ => None,
+        }
+    }
 
     pub(crate) fn label(self) -> &'static str {
         match self {
             Arrangement::Rows => "Rangées (tables doubles)",
+            Arrangement::Columns { .. } => "Colonnes de tables doubles",
             Arrangement::Islands => "Îlots de 4",
             Arrangement::U => "En U",
         }
@@ -91,6 +103,11 @@ impl Arrangement {
     pub(crate) fn positions(self, n: usize, scale: f32) -> Vec<(f32, f32)> {
         let positions = match self {
             Arrangement::Rows => rows(n, scale),
+            Arrangement::Columns { columns, ranks } => {
+                let mut out = grid(columns.max(1) as usize, ranks.max(1) as usize, scale);
+                out.truncate(n);
+                out
+            }
             Arrangement::Islands => islands(n, scale),
             Arrangement::U => u_shape(n, scale).unwrap_or_else(|| rows(n, scale)),
         };
@@ -120,22 +137,41 @@ fn spread(count: usize, item: f32, max_gap: f32) -> Vec<f32> {
 }
 
 fn rows(n: usize, scale: f32) -> Vec<(f32, f32)> {
+    let pairs = if n <= 8 { 2 } else { 3 };
+    let mut out = grid(pairs, n.div_ceil(pairs * 2).max(1), scale);
+    out.truncate(n);
+    out
+}
+
+/// `pairs` colonnes de tables doubles séparées par des allées, `ranks` rangs.
+/// Ordre : rang par rang depuis le tableau, de gauche à droite.
+fn grid(pairs: usize, ranks: usize, scale: f32) -> Vec<(f32, f32)> {
     let (w, h) = desk_size(scale);
-    let per_row = if n <= 8 { 4 } else { 6 };
-    let pairs = per_row / 2;
     let pair_w = 2.0 * w + 0.004;
-    let aisle = ((1.0 - 2.0 * SIDE - pairs as f32 * pair_w) / (pairs - 1) as f32).clamp(0.0, 0.09);
+    let aisle = if pairs > 1 {
+        ((1.0 - 2.0 * SIDE - pairs as f32 * pair_w) / (pairs - 1) as f32).clamp(0.0, 0.12)
+    } else {
+        0.0
+    };
     let total = pairs as f32 * pair_w + (pairs - 1) as f32 * aisle;
     let left = (1.0 - total) / 2.0;
-    let lines = spread(n.div_ceil(per_row), h, h * 1.1);
-    (0..n)
+    let lines = spread(ranks, h, h * 1.1);
+    let per_rank = pairs * 2;
+    (0..per_rank * ranks)
         .map(|i| {
-            let (line, seat) = (i / per_row, i % per_row);
+            let (line, seat) = (i / per_rank, i % per_rank);
             let (pair, side) = (seat / 2, seat % 2);
             let x = left + pair as f32 * (pair_w + aisle) + side as f32 * (w + 0.004);
             (x, lines[line])
         })
         .collect()
+}
+
+/// La grille tient-elle dans la salle sans chevauchement ?
+pub(crate) fn grid_fits(columns: u8, ranks: u8, scale: f32) -> bool {
+    let (w, h) = desk_size(scale);
+    let (c, r) = (columns.max(1) as f32, ranks.max(1) as f32);
+    c * (2.0 * w + 0.004) <= 1.0 - 2.0 * SIDE && r * h <= BOTTOM - TOP
 }
 
 fn islands(n: usize, scale: f32) -> Vec<(f32, f32)> {
@@ -242,7 +278,11 @@ pub(crate) fn arrange(
         .iter()
         .filter(|d| d.student_id != 0)
         .count();
-    let n = students.max(occupied).max(1);
+    let n = arrangement
+        .capacity()
+        .unwrap_or(students)
+        .max(occupied)
+        .max(1);
     let order = reading_order(plan);
     let mut empties_to_drop = plan.desk_positions.len().saturating_sub(n);
     let mut kept: Vec<DeskPosition> = Vec::with_capacity(n);
@@ -336,7 +376,7 @@ mod tests {
 
     #[test]
     fn every_arrangement_fits_a_class_of_up_to_32_without_overlap() {
-        for arrangement in Arrangement::ALL {
+        for arrangement in [Arrangement::Rows, Arrangement::Islands, Arrangement::U] {
             for n in 1..=32 {
                 let positions = arrangement.positions(n, 1.0);
                 assert_eq!(positions.len(), n, "{arrangement:?} {n}");
@@ -357,6 +397,41 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn three_columns_of_five_pairs_make_thirty_seats_without_overlap() {
+        for columns in 1..=4u8 {
+            for ranks in 1..=7u8 {
+                assert!(grid_fits(columns, ranks, 1.0), "{columns}×{ranks}");
+                let a = Arrangement::Columns { columns, ranks };
+                let positions = a.positions(a.capacity().unwrap(), 1.0);
+                assert_eq!(positions.len(), columns as usize * ranks as usize * 2);
+                for (i, &p) in positions.iter().enumerate() {
+                    for &q in &positions[i + 1..] {
+                        assert!(!overlap(p, q, 1.0), "{columns}×{ranks}");
+                    }
+                }
+            }
+        }
+        let mut plan = plan_with(&[(1, 10, 0.5, 0.5)]);
+        let mut next = 2;
+        let room = Arrangement::Columns {
+            columns: 3,
+            ranks: 5,
+        };
+        arrange(&mut plan, room, 28, &mut next);
+        assert_eq!(
+            plan.desk_positions.len(),
+            30,
+            "30 places même pour 28 élèves"
+        );
+        let xs: std::collections::BTreeSet<i32> = plan
+            .desk_positions
+            .iter()
+            .map(|d| (d.x * 1000.0) as i32)
+            .collect();
+        assert_eq!(xs.len(), 6, "3 colonnes de 2 bureaux");
     }
 
     #[test]

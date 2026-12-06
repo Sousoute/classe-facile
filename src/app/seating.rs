@@ -182,11 +182,67 @@ impl ClasseFacileApp {
             ui.separator();
             ui.menu_button("Disposition…", |ui| {
                 ui.label(
+                    RichText::new("Salle en colonnes de tables doubles")
+                        .family(theme::bold())
+                        .color(theme::text(dark)),
+                );
+                let (mut columns, mut ranks) = self.seating_grid;
+                ui.horizontal(|ui| {
+                    ui.add(egui::DragValue::new(&mut columns).range(1..=4));
+                    ui.label("colonnes ×");
+                    ui.add(egui::DragValue::new(&mut ranks).range(1..=7));
+                    ui.label("rangs");
+                });
+                self.seating_grid = (columns, ranks);
+                let room = plan::Arrangement::Columns { columns, ranks };
+                let places = room.capacity().unwrap_or_default();
+                let occupied = seated.len();
+                let fits = plan::grid_fits(columns, ranks, scale);
+                ui.label(
+                    RichText::new(format!(
+                        "{places} places pour {} élève{}",
+                        students.len(),
+                        plural(students.len())
+                    ))
+                    .size(12.0)
+                    .color(if places < students.len() {
+                        theme::warn_text(dark)
+                    } else {
+                        theme::muted(dark)
+                    }),
+                );
+                let button = ui.add_enabled(
+                    fits && places >= occupied,
+                    egui::Button::new(format!("Disposer en {columns} × {ranks}")),
+                );
+                let button = if !fits {
+                    button.on_disabled_hover_text(
+                        "Trop de bureaux pour la salle : réduisez la taille des bureaux.",
+                    )
+                } else {
+                    button.on_disabled_hover_text(format!(
+                        "{occupied} élèves sont assis : retirez-en d’abord, ou ajoutez des rangs."
+                    ))
+                };
+                if button.clicked() {
+                    self.edit_plan(|plan, next| plan::arrange(plan, room, 0, next));
+                    self.toast(if places < students.len() {
+                        format!(
+                            "Salle disposée : {places} places, {} élèves resteront sans bureau.",
+                            students.len() - places
+                        )
+                    } else {
+                        "Salle disposée : chaque élève déjà assis garde son bureau.".to_owned()
+                    });
+                    ui.close();
+                }
+                ui.separator();
+                ui.label(
                     RichText::new(format!("Un bureau par élève ({})", students.len().max(1)))
                         .size(12.0)
                         .color(theme::muted(dark)),
                 );
-                for arrangement in plan::Arrangement::ALL {
+                for arrangement in plan::Arrangement::FOR_CLASS {
                     if ui.button(arrangement.label()).clicked() {
                         let n = students.len();
                         self.edit_plan(|plan, next| plan::arrange(plan, arrangement, n, next));
