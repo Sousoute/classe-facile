@@ -11,6 +11,7 @@ pub enum Icon {
     Seating,
     Wheel,
     Book,
+    Library,
     Settings,
     Undo,
     Redo,
@@ -89,6 +90,19 @@ pub fn paint(painter: &egui::Painter, rect: Rect, which: Icon, color: Color32) {
         Icon::Book => {
             closed(&[(12.0, 6.5), (3.0, 4.5), (3.0, 18.0), (12.0, 20.0)]);
             closed(&[(12.0, 6.5), (21.0, 4.5), (21.0, 18.0), (12.0, 20.0)]);
+        }
+        Icon::Library => {
+            // Trois livres debout et un quatrième penché, sur une étagère.
+            rounded(3.5, 5.0, 7.5, 19.0, 1.0);
+            rounded(8.5, 3.5, 12.5, 19.0, 1.0);
+            line(&[
+                (13.5, 6.5),
+                (17.2, 5.6),
+                (20.6, 18.4),
+                (16.9, 19.3),
+                (13.5, 6.5),
+            ]);
+            line(&[(2.5, 21.0), (21.5, 21.0)]);
         }
         Icon::Settings => {
             circle(12.0, 12.0, 3.0);

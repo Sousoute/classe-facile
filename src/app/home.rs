@@ -60,6 +60,21 @@ impl ClasseFacileApp {
         };
         let (name, students, grades) =
             (class.name.clone(), class.students.len(), class.grades.len());
+        let ids: Vec<u64> = class.students.iter().map(|s| s.id).collect();
+        let today = crate::library::today();
+        let lent: Vec<&crate::library::Loan> = self
+            .data
+            .library
+            .loans
+            .iter()
+            .filter(|l| l.is_open() && ids.contains(&l.student_id))
+            .collect();
+        let late = lent.iter().filter(|l| l.days_late(&today) > 0).count();
+        let late_text = match late {
+            0 => "aucun retard".to_owned(),
+            1 => "dont 1 en retard".to_owned(),
+            n => format!("dont {n} en retard"),
+        };
         Self::heading(
             ui,
             &format!("Bonjour, voici votre classe {name} 👋"),
@@ -83,11 +98,11 @@ impl ClasseFacileApp {
                     "dans le carnet",
                 ),
                 (
-                    "Places",
-                    "24".to_owned(),
-                    Icon::Seating,
+                    "Livres prêtés",
+                    lent.len().to_string(),
+                    Icon::Library,
                     Color32::from_rgb(237, 151, 62),
-                    "sur le plan de classe",
+                    late_text.as_str(),
                 ),
             ]
             .iter()

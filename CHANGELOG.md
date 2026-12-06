@@ -7,6 +7,23 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- **Bibliothèque** (menu « Bibliothèque ») pour gérer les livres prêtés,
+  ceux du rallye lecture compris : fiche par livre (couverture, titre,
+  auteur, ISBN, nombre d'exemplaires, note), recherche par livre ou par
+  élève, import en un clic des livres et couvertures du rallye.
+- **Prêts nominatifs** : on choisit la classe puis l'élève ; la date de
+  retour est calculée (durée réglable de 1 à 8 semaines). L'onglet « Prêts
+  en cours » liste qui a quoi, retards en rouge ; « Rendu » enregistre le
+  retour. L'historique garde la trace de chaque lecture (« Déjà lu par… »).
+- La liste des élèves indique le nombre de livres empruntés par chacun.
+
+### Corrigé
+
+- L'accueil affichait une statistique figée « 24 places » : elle est
+  remplacée par le nombre de livres prêtés à la classe et les retards.
+
 ## [1.11.0] - 2026-12-06
 
 ### Ajouté

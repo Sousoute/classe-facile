@@ -15,6 +15,7 @@ use std::{
 mod grades;
 mod home;
 mod layout;
+mod library;
 mod portal_ui;
 mod quiz;
 mod quiz_media;
@@ -88,6 +89,7 @@ pub(crate) enum Page {
     Plan,
     Qcm,
     Roulette,
+    Bibliotheque,
 }
 #[derive(Default)]
 pub(crate) struct StudentDraft {
@@ -183,6 +185,13 @@ pub(crate) struct ClasseFacileApp {
     seating_mode: seating::SeatMode,
     /// Élève choisi d'un clic, à poser d'un second clic sur un bureau.
     seating_pick: Option<u64>,
+    library_tab: library::LibraryTab,
+    library_search: String,
+    /// Livre dont la fiche est ouverte.
+    library_book: Option<u64>,
+    book_draft: Option<library::BookDraft>,
+    lend_class: usize,
+    lend_student: Option<u64>,
     /// Salle en colonnes : (colonnes de tables doubles, rangs).
     seating_grid: (u8, u8),
     /// Champ « Nom de ce plan » : (plan concerné, texte en cours de saisie).
@@ -296,6 +305,12 @@ impl Default for ClasseFacileApp {
             seating_drag: None,
             seating_mode: seating::SeatMode::Students,
             seating_pick: None,
+            library_tab: Default::default(),
+            library_search: String::new(),
+            library_book: None,
+            book_draft: None,
+            lend_class: usize::MAX,
+            lend_student: None,
             seating_grid: (3, 5),
             seating_rename: None,
             plan_name: String::new(),

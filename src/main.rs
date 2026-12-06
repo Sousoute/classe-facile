@@ -9,6 +9,7 @@ mod app;
 mod desktop;
 mod export;
 mod icons;
+mod library;
 mod media;
 mod model;
 mod plan;
