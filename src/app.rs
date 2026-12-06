@@ -194,6 +194,7 @@ pub(crate) struct ClasseFacileApp {
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
     wheel_winner_id: Option<u64>,
+    wheel_angle: f32,
     wheel_elapsed_ids: Vec<u64>,
 }
 impl Default for ClasseFacileApp {
@@ -299,6 +300,7 @@ impl Default for ClasseFacileApp {
             textures: vec![],
             wheel_spin: None,
             wheel_winner_id: None,
+            wheel_angle: 0.0,
             wheel_elapsed_ids: vec![],
         };
         if app.data.portal_enabled {

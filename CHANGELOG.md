@@ -9,6 +9,12 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ### Modifié
 
+- **Roulette redessinée** : quartiers de couleurs vives, nom écrit le long du
+  rayon, médaillon rond avec la photo (ou les initiales), étoile au centre.
+  Elle s'agrandit avec la fenêtre et garde tous les noms lisibles même à 30
+  élèves. On lance d'un clic sur la roue, avec le bouton ou la touche Espace ;
+  l'élève tiré s'affiche en grand, reste en surbrillance sur la roue jusqu'au
+  tirage suivant, et peut être remis dans la roue individuellement.
 - Publication automatique : une fusion dans `main` qui change le numéro de
   version crée l'étiquette, construit l'AppImage et publie la release.
 
