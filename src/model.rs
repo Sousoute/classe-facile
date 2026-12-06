@@ -392,6 +392,9 @@ pub(crate) struct Quiz {
     /// Une tentative au plus par élève sur le portail.
     #[serde(default)]
     pub(crate) attempts: Vec<PortalAttempt>,
+    /// Couverture du livre (image locale), affichée aux élèves sur le portail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cover: Option<String>,
 }
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
 pub(crate) struct PortalAttempt {
@@ -439,6 +442,15 @@ pub(crate) struct Question {
     pub(crate) correct: usize,
     #[serde(default)]
     pub(crate) correct_answers: Vec<usize>,
+    /// Enregistrement de la question lue par l'enseignant (fichier local).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) audio: Option<String>,
+    /// Durée de l'enregistrement, ajoutée au temps accordé pour la question.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub(crate) audio_seconds: u32,
+}
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 /// Lit un fichier d’import : un QCM seul ou une liste de QCM. Chaque QCM est
 /// vérifié (titre, au moins une question, deux choix, bonnes réponses valides) et
@@ -475,6 +487,22 @@ pub(crate) fn parse_quiz_file(text: &str) -> Result<Vec<Quiz>, String> {
                     return Err(format!("« {} », question {} invalide", quiz.title, n + 1));
                 }
                 question.correct = question.correct_answers[0];
+                // Fichier venu d'un autre ordinateur : l'enregistrement n'est pas là.
+                if question
+                    .audio
+                    .as_deref()
+                    .is_some_and(|path| !std::path::Path::new(path).is_file())
+                {
+                    question.audio = None;
+                    question.audio_seconds = 0;
+                }
+            }
+            if quiz
+                .cover
+                .as_deref()
+                .is_some_and(|path| !std::path::Path::new(path).is_file())
+            {
+                quiz.cover = None;
             }
             quiz.responses = vec![];
             Ok(quiz)

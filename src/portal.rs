@@ -104,6 +104,10 @@ pub(crate) struct QuizView {
     questions: usize,
     timer_seconds: u32,
     question_seconds: u32,
+    /// Une couverture est disponible sur /api/cover.
+    cover: bool,
+    /// Au moins une question est lue par l'enseignant (écouteurs conseillés).
+    audio: bool,
     done: bool,
     score: Option<usize>,
     total: Option<usize>,
@@ -122,6 +126,8 @@ pub(crate) struct QuestionView {
     prompt: String,
     choices: Vec<String>,
     is_multi: bool,
+    /// La question est lue par l'enseignant : enregistrement sur /api/audio.
+    audio: bool,
     /// Secondes restantes pour cette question (absent = sans limite).
     pub(crate) question_left: Option<u64>,
     /// Secondes restantes pour tout le QCM (absent = sans limite).
@@ -160,9 +166,18 @@ struct OpenAttempt {
     answers: Vec<Vec<usize>>,
 }
 impl OpenAttempt {
+    /// Question d'origine de la question affichée.
+    fn current_question<'q>(&self, quiz: &'q Quiz) -> Option<&'q crate::model::Question> {
+        let shown = self.plan.questions.get(self.index)?;
+        quiz.questions.get(shown.original_index)
+    }
+    /// Le temps d'écoute de l'enregistrement s'ajoute au temps de la question.
     fn question_deadline(&self, quiz: &Quiz) -> Option<Instant> {
-        (quiz.question_seconds > 0)
-            .then(|| self.question_started + Duration::from_secs(quiz.question_seconds.into()))
+        let listening = self.current_question(quiz).map_or(0, |q| q.audio_seconds);
+        (quiz.question_seconds > 0).then(|| {
+            self.question_started
+                + Duration::from_secs(u64::from(quiz.question_seconds + listening))
+        })
     }
     fn total_deadline(&self, quiz: &Quiz) -> Option<Instant> {
         (quiz.timer_seconds > 0)
@@ -202,6 +217,10 @@ impl OpenAttempt {
             prompt: question.prompt.clone(),
             choices: question.choices.clone(),
             is_multi: question.is_multi,
+            audio: self
+                .current_question(quiz)
+                .and_then(|q| q.audio.as_deref())
+                .is_some_and(|path| std::path::Path::new(path).is_file()),
             question_left: left(self.question_deadline(quiz)),
             total_left: left(self.total_deadline(quiz)),
         })
@@ -368,6 +387,11 @@ impl PortalState {
                     questions: quiz.questions.len(),
                     timer_seconds: quiz.timer_seconds,
                     question_seconds: quiz.question_seconds,
+                    cover: quiz
+                        .cover
+                        .as_deref()
+                        .is_some_and(|path| std::path::Path::new(path).is_file()),
+                    audio: quiz.questions.iter().any(|q| q.audio.is_some()),
                     done: self.is_done(student_id, quiz),
                     score: attempt.map(|a| a.score),
                     total: attempt.map(|a| a.total),
@@ -390,6 +414,27 @@ impl PortalState {
                 || fail(404, "Ce QCM n’est pas disponible pour ta classe."),
                 Ok,
             )
+    }
+
+    /// Couverture d'un QCM ouvert sur le portail (pas une donnée personnelle).
+    pub(crate) fn cover_path(&self, quiz_id: u64) -> Option<String> {
+        self.snapshot
+            .classes
+            .iter()
+            .flat_map(|c| &c.quizzes)
+            .find(|q| q.id == quiz_id)
+            .and_then(|q| q.cover.clone())
+    }
+
+    /// Enregistrement de la question affichée, et d'elle seule : on ne peut pas
+    /// écouter les questions suivantes à l'avance.
+    pub(crate) fn audio_path(&self, attempt: &str, index: usize) -> Option<String> {
+        let open = self.open_attempts.get(attempt)?;
+        if open.index != index {
+            return None;
+        }
+        let quiz = self.find_quiz(open.student, open.quiz).ok()?;
+        open.current_question(quiz)?.audio.clone()
     }
 
     pub(crate) fn start(&mut self, token: &str, quiz_id: u64) -> StepResult {
@@ -634,6 +679,25 @@ fn query(url: &str) -> Vec<(String, String)> {
         .unwrap_or_default()
 }
 
+/// Sert un fichier de couverture ou d'enregistrement.
+fn media_response(path: Option<String>) -> HttpResponse {
+    let Some((path, bytes)) = path.and_then(|p| crate::media::read_for_portal(&p).map(|b| (p, b)))
+    else {
+        return error(404, "Média introuvable.");
+    };
+    let mut response = Response::from_data(bytes);
+    let content_type = crate::media::content_type(std::path::Path::new(&path));
+    for (name, value) in [
+        ("Content-Type", content_type),
+        ("Cache-Control", "private, max-age=600"),
+    ] {
+        if let Ok(header) = Header::from_bytes(name.as_bytes(), value.as_bytes()) {
+            response.add_header(header);
+        }
+    }
+    response
+}
+
 /// Transmet la note à l’application quand la tentative vient de se terminer.
 fn deliver(
     (view, submission): (StepView, Option<PortalSubmission>),
@@ -720,6 +784,16 @@ fn respond(
                 _ => fail(400, "Réponse illisible."),
             })
         }
+        (Method::Get, "/api/cover") | (Method::Get, "/api/audio") => {
+            let path = if path == "/api/cover" {
+                number("quiz").and_then(|quiz| state.cover_path(quiz))
+            } else {
+                number("index").and_then(|index| state.audio_path(&text("attempt"), index as usize))
+            };
+            drop(state);
+            let _ = request.respond(media_response(path));
+            return;
+        }
         _ => error(404, "Page introuvable."),
     };
     drop(state);
@@ -756,6 +830,8 @@ mod tests {
             choices: vec!["a".into(), "b".into(), "c".into()],
             correct,
             correct_answers: vec![correct],
+            audio: None,
+            audio_seconds: 0,
         };
         class.quizzes = vec![
             Quiz {
@@ -909,6 +985,41 @@ mod tests {
             .answer_at(&first.attempt, 1, &[2], t0 + Duration::from_secs(41))
             .unwrap();
         assert_eq!(done.result, Some(SubmitView { score: 1, total: 2 }));
+    }
+
+    #[test]
+    fn listening_time_is_added_and_only_the_current_recording_is_served() {
+        let file = std::env::temp_dir().join(format!("cf-audio-{}.mp3", std::process::id()));
+        std::fs::write(&file, b"son").unwrap();
+        let path = file.to_string_lossy().into_owned();
+        let mut data = data();
+        data.classes[0].quizzes[0].question_seconds = 30;
+        data.classes[0].quizzes[0].cover = Some(path.clone());
+        for question in &mut data.classes[0].quizzes[0].questions {
+            question.audio = Some(path.clone());
+            question.audio_seconds = 12;
+        }
+        let mut state = PortalState::new(PortalSnapshot::from_data(&data));
+        let token = state.login("10.0.0.2", 1, "ABC23").unwrap().token;
+        assert!(state.dashboard(&token).unwrap().quizzes[0].cover);
+        assert_eq!(state.cover_path(10), Some(path.clone()));
+        let t0 = Instant::now();
+        let (first, _) = state.start_at(&token, 10, t0).unwrap();
+        let question = first.question.unwrap();
+        assert!(question.audio);
+        assert_eq!(question.question_left, Some(42), "30 s + 12 s d'écoute");
+        assert_eq!(state.audio_path(&first.attempt, 0), Some(path.clone()));
+        assert_eq!(
+            state.audio_path(&first.attempt, 1),
+            None,
+            "pas d'écoute à l'avance"
+        );
+        // 40 s : hors des 30 s, mais dans les 42 s.
+        let (step, _) = state
+            .answer_at(&first.attempt, 0, &[0], t0 + Duration::from_secs(40))
+            .unwrap();
+        assert!(!step.late);
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]
