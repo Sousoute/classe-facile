@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.7.0" date="2026-12-06">
+      <description><p>Voix hors ligne : message d’accueil réglable à l’ouverture et prénom de l’élève tiré annoncé par la roulette ; prononciation corrigeable dans la fiche élève.</p></description>
+    </release>
     <release version="1.6.0" date="2026-12-06">
       <description><p>Roulette des élèves redessinée : quartiers colorés, noms le long du rayon, photos en médaillon, élève tiré affiché en grand, lancement au clic ou à la touche Espace. Publication automatique des versions.</p></description>
     </release>

@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.7.0] - 2026-12-06
+
 ### Ajouté
 
 - **Voix** : une voix féminine posée et chaleureuse prononce un message d'accueil à
@@ -150,6 +152,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.7.0]: https://github.com/Sousoute/classe-facile/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Sousoute/classe-facile/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Sousoute/classe-facile/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Sousoute/classe-facile/compare/v1.3.0...v1.4.0
