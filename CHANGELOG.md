@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.6.0] - 2026-12-06
+
 ### Modifié
 
 - **Roulette redessinée** : quartiers de couleurs vives, nom écrit le long du
@@ -138,6 +140,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.6.0]: https://github.com/Sousoute/classe-facile/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/Sousoute/classe-facile/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Sousoute/classe-facile/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Sousoute/classe-facile/compare/v1.2.1...v1.3.0

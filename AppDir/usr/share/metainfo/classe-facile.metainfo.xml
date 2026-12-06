@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.6.0" date="2026-12-06">
+      <description><p>Roulette des élèves redessinée : quartiers colorés, noms le long du rayon, photos en médaillon, élève tiré affiché en grand, lancement au clic ou à la touche Espace. Publication automatique des versions.</p></description>
+    </release>
     <release version="1.5.0" date="2026-12-06">
       <description><p>Limites de temps du rallye lecture (temps total et temps par question) appliquées par le portail, reprise de la tentative après rechargement, import de plusieurs QCM JSON à la fois.</p></description>
     </release>
