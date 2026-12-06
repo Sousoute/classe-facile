@@ -38,6 +38,11 @@ button.tile:hover{border-color:var(--chalk2);box-shadow:0 4px 14px #15302a1f}
 div.tile{background:var(--chalk);color:#EEF4F1}div.tile small{color:var(--soft)}
 .tile .sc{margin-top:auto;font-family:var(--title);font-size:24px;font-weight:700;color:var(--gold)}
 .empty{color:var(--muted);padding:12px 2px}
+.tile .cover{display:block;width:100%;height:150px;object-fit:cover;background:var(--slot)}
+.sh-head{display:flex;gap:14px;align-items:flex-start}.sh-head img{width:72px;height:104px;object-fit:cover;border-radius:6px;flex:none;box-shadow:0 2px 8px #0003}
+.listen{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 18px;border-radius:999px;border:0;background:var(--gold);color:var(--chalk);font-weight:700;margin-top:4px}
+.listen svg{width:22px;height:22px}.listen.playing{background:#EEF4F1}
+@media(prefers-reduced-motion:no-preference){.listen.playing svg{animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}
 label{display:block;font-weight:600;margin:16px 0 6px}
 .field{width:100%;min-height:50px;padding:0 14px;border:1px solid #C9D2CC;border-radius:12px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
@@ -133,7 +138,7 @@ function dashboard(){
   if(input){input.oninput=()=>{const pos=input.selectionStart;S.filter=input.value;dashboard();const again=document.querySelector('#filter');again.focus();again.setSelectionRange(pos,pos)}}
 }
 function tile(q){
-  const band=`<span class="band" style="background:${BANDS[q.id%BANDS.length]}"></span>`,lim=limits(q),meta=plural(q.questions,'question')+(lim?` · ${lim}`:'');
+  const band=q.cover?`<img class="cover" src="/api/cover?quiz=${q.id}" alt="Couverture de ${esc(q.title)}" loading="lazy">`:`<span class="band" style="background:${BANDS[q.id%BANDS.length]}"></span>`,lim=limits(q),meta=plural(q.questions,'question')+(lim?` · ${lim}`:'');
   if(q.done)return `<div class="tile">${band}<span class="in"><strong>${esc(q.title)}</strong><small>Lu</small><span class="sc">${q.score!=null?`${q.score}/${q.total}`:'Envoyé'}</span></span></div>`;
   return `<button class="tile" onclick="askStart(${q.id})">${band}<span class="in"><strong>${esc(q.title)}</strong><small>${meta}</small><span class="go">Commencer →</span></span></button>`}
 
@@ -142,10 +147,10 @@ function limits(q){const out=[];if(q.timer_seconds)out.push(`${Math.ceil(q.timer
 function askStart(id){
   const q=S.me.quizzes.find(q=>q.id===id),lim=limits(q);
   sheet.innerHTML=`<div class="sheet" onclick="if(event.target===this)sheet.innerHTML=''"><div class="card" role="dialog" aria-modal="true" aria-labelledby="sh-t">
-    <h2 id="sh-t">${esc(q.title)}</h2><p class="hint">Avant de commencer :</p>
-    <ul><li>${plural(q.questions,'question')}, une par une. Impossible de revenir en arrière.</li><li>Tu n’as <strong>qu’un essai</strong> : ta note part chez ton professeur.</li>${lim?`<li><strong>Temps limité</strong> : ${lim}. Quand le temps est écoulé, ta réponse cochée est envoyée toute seule.</li>`:''}</ul>
+    <div class="sh-head">${q.cover?`<img src="/api/cover?quiz=${q.id}" alt="">`:''}<div><h2 id="sh-t">${esc(q.title)}</h2><p class="hint">Avant de commencer :</p></div></div>
+    <ul>${q.audio?'<li><strong>Mets tes écouteurs</strong> : ton professeur lit les questions.</li>':''}<li>${plural(q.questions,'question')}, une par une. Impossible de revenir en arrière.</li><li>Tu n’as <strong>qu’un essai</strong> : ta note part chez ton professeur.</li>${lim?`<li><strong>Temps limité</strong> : ${lim}${q.audio&&q.question_seconds?', plus le temps d’écoute':''}. Quand le temps est écoulé, ta réponse cochée est envoyée toute seule.</li>`:''}</ul>
     <div class="row"><button class="btn ghost" onclick="sheet.innerHTML=''">Plus tard</button><button class="btn" id="sh-go">C’est parti</button></div></div></div>`;
-  const go=document.querySelector('#sh-go');go.focus();go.onclick=()=>startQuiz(id);
+  const go=document.querySelector('#sh-go');go.focus();go.onclick=()=>{unlockAudio();startQuiz(id)};
 }
 async function startQuiz(id){
   sheet.innerHTML='';
@@ -167,6 +172,7 @@ function show(step){
     ${R.qEnd?`<div class="qtime"><div class="qbar"><i id="qbar"></i></div><span class="timer" id="qt">…</span></div>`:''}
     <h1>${esc(q.prompt)}</h1><p class="sub">${esc(step.title)}</p>`,false);
   app.innerHTML=`${step.late?'<div class="alert" style="margin:0 0 14px">Temps écoulé : ta réponse précédente n’a pas été comptée.</div>':''}
+  ${q.audio?`<p style="margin:0 0 14px"><button class="listen" id="listen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Écouter la question</span></button></p>`:''}
   <p class="hint">${multi?'Plusieurs réponses possibles : coche toutes les bonnes.':'Une seule réponse.'}</p>
   <div role="${multi?'group':'radiogroup'}" aria-label="Réponses">${q.choices.map((text,i)=>`<label class="choice${multi?' multi':''}"><input type="${multi?'checkbox':'radio'}" name="a" value="${i}"><span class="mark">${String.fromCharCode(65+i)}</span><span>${esc(text)}</span></label>`).join('')}</div>
   <button class="btn wide" id="next" disabled>${q.index+1===n?'Terminer et envoyer':'Valider et continuer →'}</button><div id="msg"></div>`;
@@ -174,6 +180,7 @@ function show(step){
   const next=document.querySelector('#next');
   document.querySelectorAll('input[name=a]').forEach(i=>i.onchange=()=>{next.disabled=!picked().length});
   next.onclick=()=>{if(picked().length)send()};
+  if(q.audio)loadAudio(R.attempt,q.index);
   if(R.qEnd||R.tEnd){const tick=()=>{const now=Date.now(),ends=[R.qEnd,R.tEnd].filter(Boolean);
       if(R.qEnd){const left=Math.max(0,Math.ceil((R.qEnd-now)/1000)),t=document.querySelector('#qt'),bar=document.querySelector('#qbar');
         if(t){t.textContent=`${left} s`;t.classList.toggle('low',left<=5)}
@@ -182,9 +189,28 @@ function show(step){
       if(Math.min(...ends)<=now){clearInterval(S.timer);send()}};
     tick();S.timer=setInterval(tick,200)}
 }
+// Un seul lecteur, débloqué par le geste « C’est parti » : les navigateurs des
+// téléphones refusent sinon de lire le son des questions suivantes tout seuls.
+const player=new Audio();let audioUrl='';
+const SILENCE='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=';
+function unlockAudio(){try{player.src=SILENCE;const p=player.play();if(p)p.catch(()=>{})}catch(_){}}
+function stopAudio(){player.pause();player.onended=null;if(audioUrl){URL.revokeObjectURL(audioUrl);audioUrl=''}}
+async function loadAudio(attempt,index){
+  const btn=document.querySelector('#listen');if(!btn)return;const label=btn.querySelector('span');
+  const playing=on=>{btn.classList.toggle('playing',on);label.textContent=on?'Lecture…':'Réécouter la question'};
+  try{
+    // Téléchargé en entier : Safari (iPhone) ne lit pas un son servi sans « Range ».
+    const r=await fetch(`/api/audio?attempt=${encodeURIComponent(attempt)}&index=${index}`);
+    if(!r.ok)throw 0;const blob=await r.blob();
+    if(!S.run||S.run.index!==index)return;
+    stopAudio();audioUrl=URL.createObjectURL(blob);
+    const play=()=>{player.src=audioUrl;player.currentTime=0;playing(true);const p=player.play();if(p)p.catch(()=>playing(false))};
+    player.onended=()=>playing(false);btn.onclick=play;play();
+  }catch(_){label.textContent='Son indisponible';btn.disabled=true}
+}
 function picked(){return [...document.querySelectorAll('input[name=a]:checked')].map(i=>Number(i.value))}
 async function send(){
-  const R=S.run;if(!R||R.sending)return;R.sending=true;clearInterval(S.timer);
+  const R=S.run;if(!R||R.sending)return;R.sending=true;clearInterval(S.timer);stopAudio();
   const next=document.querySelector('#next'),msg=document.querySelector('#msg'),answer=picked();
   if(next){next.disabled=true;next.textContent='Envoi…'}
   try{show(await api('/api/answer',{attempt:R.attempt,index:R.index,answer:JSON.stringify(answer)}))}
@@ -193,7 +219,7 @@ async function send(){
     if(next){next.disabled=false;next.textContent='Réessayer l’envoi'}}
 }
 function done(step){
-  clearInterval(S.timer);S.run=null;const r=step.result;
+  clearInterval(S.timer);stopAudio();S.run=null;const r=step.result;
   header(`<div class="result"><p class="sub">${esc(step.title)}</p><div class="big">${r.score}/${r.total}</div><h1>Livre validé !</h1></div>`,false);
   app.innerHTML=`${step.late?'<div class="alert" style="margin:0 0 14px">Le temps était écoulé : les questions sans réponse comptent faux.</div>':''}<div class="card"><p class="hint" style="margin:0">Ta note a été envoyée à ton professeur. Pour retenir ce que tu as lu, raconte l’histoire à quelqu’un ce soir en trois phrases.</p></div><button class="btn wide" onclick="refresh()">Retour à mes livres</button>`;
 }

@@ -172,6 +172,8 @@ impl ClasseFacileApp {
                                 choices,
                                 correct,
                                 correct_answers,
+                                audio: None,
+                                audio_seconds: 0,
                             });
                             self.quiz_question.clear();
                             self.quiz_choices = Default::default();
@@ -229,6 +231,7 @@ impl ClasseFacileApp {
                                     id: 0,
                                     portal: false,
                                     attempts: vec![],
+                                    cover: None,
                                 });
                             }
                             save(&self.data);
@@ -1078,7 +1081,7 @@ impl ClasseFacileApp {
                                 .button(if expanded {
                                     "Masquer les détails"
                                 } else {
-                                    "Réponses et réglages"
+                                    "Réglages, couverture et audio"
                                 })
                                 .clicked()
                             {
@@ -1151,6 +1154,8 @@ impl ClasseFacileApp {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 self.quiz_timers(ui, i, quiz);
+                ui.add_space(8.0);
+                self.quiz_media(ui, i, quiz);
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     if ui
@@ -1351,11 +1356,17 @@ impl ClasseFacileApp {
                 .changed();
         });
         let questions = quiz.questions.len() as u32;
+        let listening: u32 = quiz.questions.iter().map(|q| q.audio_seconds).sum();
         let hint = match (minutes, per_question) {
             (0, 0) => "Aucune limite : l’élève prend le temps qu’il veut.".to_owned(),
             (0, s) => format!(
-                "Chaque question se ferme après {s} s (au plus {} min au total). Une question non validée à temps compte faux.",
-                (s * questions).div_ceil(60)
+                "Chaque question se ferme après {s} s (au plus {} min au total{}). Une question non validée à temps compte faux.",
+                (s * questions + listening).div_ceil(60),
+                if listening > 0 {
+                    ", écoute comprise"
+                } else {
+                    ""
+                }
             ),
             (m, 0) => {
                 format!("Le QCM se ferme après {m} min ; les questions sans réponse comptent faux.")

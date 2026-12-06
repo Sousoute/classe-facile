@@ -7,6 +7,18 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- **Couverture du livre** pour chaque QCM du rallye : affichée aux élèves sur
+  leurs vignettes et avant de commencer (image réduite et recopiée par
+  l'application).
+- **Questions lues par l'enseignant** : pour chaque question, enregistrement au
+  micro directement dans l'application, ou import d'un fichier (MP3, M4A, WAV,
+  OGG) enregistré sur téléphone. Sur le portail, l'enregistrement démarre avec
+  la question, se réécoute à volonté, et sa durée s'ajoute au temps accordé à la
+  question. Seul l'enregistrement de la question affichée est servi : pas
+  d'écoute à l'avance.
+
 ## [1.8.0] - 2026-12-06
 
 ### Modifié

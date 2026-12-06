@@ -29,7 +29,7 @@ pub struct PublicQuestion {
     pub(crate) prompt: String,
     pub choices: Vec<String>,
     pub(crate) is_multi: bool,
-    original_index: usize,
+    pub(crate) original_index: usize,
     pub choice_map: Vec<usize>,
 }
 #[derive(Serialize)]
@@ -476,6 +476,7 @@ mod tests {
     #[test]
     fn public_quiz_and_grade_submission_score_shuffled_questions_and_choices() {
         let quiz = Quiz {
+            cover: None,
             title: "Maths".into(),
             shuffle_questions: true,
             shuffle_answers: true,
@@ -485,18 +486,24 @@ mod tests {
                     choices: vec!["1".into(), "4".into(), "5".into(), "9".into()],
                     correct: 1,
                     correct_answers: vec![1],
+                    audio: None,
+                    audio_seconds: 0,
                 },
                 Question {
                     prompt: "Nombres pairs".into(),
                     choices: vec!["2".into(), "3".into(), "4".into(), "5".into()],
                     correct: 0,
                     correct_answers: vec![0, 2],
+                    audio: None,
+                    audio_seconds: 0,
                 },
                 Question {
                     prompt: "3 x 3 ?".into(),
                     choices: vec!["6".into(), "9".into(), "12".into(), "15".into()],
                     correct: 1,
                     correct_answers: vec![1],
+                    audio: None,
+                    audio_seconds: 0,
                 },
             ],
             ..Quiz::default()
@@ -544,6 +551,8 @@ mod tests {
                 choices: vec!["A".into(), "B".into(), "C".into(), "D".into()],
                 correct: 0,
                 correct_answers: vec![0, 2],
+                audio: None,
+                audio_seconds: 0,
             }],
             ..Quiz::default()
         };

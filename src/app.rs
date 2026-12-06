@@ -17,6 +17,7 @@ mod home;
 mod layout;
 mod portal_ui;
 mod quiz;
+mod quiz_media;
 mod roulette;
 mod seating;
 mod students;
@@ -198,6 +199,7 @@ pub(crate) struct ClasseFacileApp {
     wheel_angle: f32,
     wheel_elapsed_ids: Vec<u64>,
     voice: voice::Voice,
+    recording: Option<quiz_media::ActiveRecording>,
 }
 impl Default for ClasseFacileApp {
     fn default() -> Self {
@@ -305,6 +307,7 @@ impl Default for ClasseFacileApp {
             wheel_angle: 0.0,
             wheel_elapsed_ids: vec![],
             voice: voice::Voice::start(),
+            recording: None,
         };
         if app.data.portal_enabled {
             app.start_portal();
