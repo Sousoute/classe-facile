@@ -3,7 +3,7 @@
   "folder": "6e",
   "shuffle_questions": true,
   "shuffle_answers": true,
-  "timer_seconds": 900,
+  "timer_seconds": 1080,
   "question_seconds": 0,
   "questions": [
     {
@@ -225,6 +225,45 @@
       "correct": 0,
       "correct_answers": [
         0
+      ]
+    },
+    {
+      "prompt": "Les six statues de Jizô : pourquoi le vieil homme rentre-t-il chez lui sans rien pour le repas du nouvel an ?",
+      "choices": [
+        "Personne en ville n'a voulu acheter l'étoffe tissée par sa femme",
+        "Il a dépensé l'argent de l'étoffe pour couvrir les statues",
+        "Des voleurs l'ont dépouillé au col pendant son retour de la ville",
+        "Il a donné tout son argent à un mendiant transi rencontré en chemin"
+      ],
+      "correct": 1,
+      "correct_answers": [
+        1
+      ]
+    },
+    {
+      "prompt": "Les vieillards abandonnés dans la montagne : comment la vieille mère fabrique-t-elle une « corde de cendres » ?",
+      "choices": [
+        "Elle mélange la cendre avec du riz collant, puis la roule entre ses mains",
+        "Elle tresse de la paille qu'elle trempe ensuite dans la cendre du foyer",
+        "Elle fait brûler lentement une corde pour qu'elle garde sa forme",
+        "Elle demande aux fourmis de la montagne d'assembler la cendre"
+      ],
+      "correct": 2,
+      "correct_answers": [
+        2
+      ]
+    },
+    {
+      "prompt": "Le voyageur changé en cheval : comment le garçon pauvre rend-il à son ami sa forme humaine ?",
+      "choices": [
+        "Il oblige l'aubergiste à manger à son tour ses propres mochi",
+        "Il plante du riz dans le foyer, comme l'a fait l'aubergiste",
+        "Il lui fait boire l'eau d'une source découverte par un vieillard",
+        "Il lui fait manger sept aubergines tournées vers l'Est"
+      ],
+      "correct": 3,
+      "correct_answers": [
+        3
       ]
     }
   ]
