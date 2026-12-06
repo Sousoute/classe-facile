@@ -7,6 +7,24 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.11.0] - 2026-12-06
+
+### Ajouté
+
+- **Commentaire par élève** dans sa fiche (points d'appui, besoins,
+  échanges avec la famille…). La première ligne apparaît dans la liste des
+  élèves ; le texte entier au survol. Jamais montré sur le portail.
+- **LSU en PDF** joint à la fiche, un par période (Trimestre 1, 2, 3…) :
+  le PDF est recopié dans le dossier de l'application, et s'ouvre d'un clic
+  depuis la liste (« LSU T1 ») ou la fiche. Remplacer ou retirer à tout moment.
+
+### Corrigé
+
+- Élève sans photo : l'icône n'était pas centrée et débordait de la carte.
+  Elle est remplacée par une silhouette dessinée, à la taille d'une photo.
+- Les photos en portrait ou en paysage sont recadrées au carré au lieu de
+  décaler la carte.
+
 ## [1.10.2] - 2026-12-06
 
 ### Corrigé
@@ -232,6 +250,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.11.0]: https://github.com/Sousoute/classe-facile/compare/v1.10.2...v1.11.0
 [1.10.2]: https://github.com/Sousoute/classe-facile/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/Sousoute/classe-facile/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/Sousoute/classe-facile/compare/v1.9.0...v1.10.0

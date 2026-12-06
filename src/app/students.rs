@@ -1,4 +1,5 @@
 use super::*;
+use std::path::Path;
 
 impl ClasseFacileApp {
     pub(crate) fn students_page(&mut self, ui: &mut egui::Ui) {
@@ -123,6 +124,8 @@ impl ClasseFacileApp {
                     });
                 });
                 ui.add_space(14.0);
+                self.student_comment_and_lsu(ui);
+                ui.add_space(14.0);
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .add(
@@ -142,6 +145,8 @@ impl ClasseFacileApp {
                             self.push_undo_snapshot();
                             let photo = self.draft.photo.clone();
                             let spoken = self.draft.spoken.trim().to_owned();
+                            let comment = self.draft.comment.trim().to_owned();
+                            let lsu = self.draft.lsu.clone();
                             let edit_index = self.edit_student;
                             let new_id = self.data.next_student_id;
                             self.data.next_student_id = self.data.next_student_id.saturating_add(1);
@@ -152,6 +157,8 @@ impl ClasseFacileApp {
                                     student.last = last;
                                     student.photo = photo;
                                     student.spoken = spoken;
+                                    student.comment = comment;
+                                    student.lsu = lsu;
                                 } else {
                                     c.students.push(Student {
                                         id: new_id,
@@ -160,6 +167,8 @@ impl ClasseFacileApp {
                                         photo,
                                         access_code: generate_access_code(),
                                         spoken,
+                                        comment,
+                                        lsu,
                                     });
                                 }
                             }
@@ -199,15 +208,7 @@ impl ClasseFacileApp {
                             .to_lowercase()
                             .contains(&q)
                     })
-                    .map(|(i, s)| {
-                        (
-                            i,
-                            s.first.clone(),
-                            s.last.clone(),
-                            s.photo.clone(),
-                            s.spoken.clone(),
-                        )
-                    })
+                    .map(|(i, s)| (i, s.clone()))
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
@@ -232,19 +233,48 @@ impl ClasseFacileApp {
             });
         }
         egui::ScrollArea::vertical().show(ui, |ui| {
-            for (id, first, last, photo, spoken) in students {
+            for (id, student) in students {
+                let Student {
+                    first,
+                    last,
+                    photo,
+                    spoken,
+                    comment,
+                    lsu,
+                    ..
+                } = student;
                 Self::card(ui, |ui| {
                     ui.horizontal(|ui| {
                         self.show_photo(ui, photo.as_deref(), 58.0);
                         ui.add_space(10.0);
+                        // Place gardée à droite pour les boutons (Modifier, Supprimer, LSU).
+                        let buttons = 230.0 + 78.0 * lsu.len() as f32;
+                        let text_width = (ui.available_width() - buttons).max(120.0);
                         ui.vertical(|ui| {
+                            ui.set_max_width(text_width);
                             ui.label(
                                 RichText::new(format!("{first} {last}"))
                                     .size(16.0)
                                     .family(theme::bold())
                                     .color(INK),
                             );
-                            ui.label(RichText::new("Élève").size(12.0).color(MUTED));
+                            let note = comment.lines().find(|l| !l.trim().is_empty());
+                            match note {
+                                Some(line) => {
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(line.trim()).size(12.5).color(MUTED),
+                                        )
+                                        .truncate(),
+                                    )
+                                    .on_hover_text(&comment);
+                                }
+                                None => {
+                                    ui.label(
+                                        RichText::new("Pas de commentaire").size(12.0).color(MUTED),
+                                    );
+                                }
+                            }
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if ui.button("✏ Modifier").clicked() {
@@ -253,6 +283,8 @@ impl ClasseFacileApp {
                                     last: last.clone(),
                                     photo: photo.clone(),
                                     spoken: spoken.clone(),
+                                    comment: comment.clone(),
+                                    lsu: lsu.clone(),
                                 };
                                 self.edit_student = Some(id);
                                 self.student_form_edit = true;
@@ -266,6 +298,29 @@ impl ClasseFacileApp {
                             {
                                 self.student_delete_pending = Some(id);
                                 self.delete_student_confirmed = false;
+                            }
+                            for file in lsu.iter().rev() {
+                                let exists = Path::new(&file.path).is_file();
+                                let button = ui.add_enabled(
+                                    exists,
+                                    egui::Button::new(
+                                        RichText::new(format!("LSU {}", file.short_period()))
+                                            .color(theme::accent_text(ui.visuals().dark_mode)),
+                                    )
+                                    .fill(theme::selected_fill(ui.visuals().dark_mode)),
+                                );
+                                if button
+                                    .on_hover_text(format!(
+                                        "Ouvrir « {} » ({})",
+                                        file.name, file.period
+                                    ))
+                                    .on_disabled_hover_text(
+                                        "Fichier introuvable sur cet ordinateur.",
+                                    )
+                                    .clicked()
+                                {
+                                    crate::desktop::open_with_system(&file.path);
+                                }
                             }
                         });
                     });
@@ -293,5 +348,128 @@ impl ClasseFacileApp {
                 self.toast("Fiche élève supprimée, notes conservées pour les autres élèves.");
             }
         }
+    }
+}
+
+impl ClasseFacileApp {
+    /// Fiche élève : commentaire libre et LSU joints (un PDF par période).
+    fn student_comment_and_lsu(&mut self, ui: &mut egui::Ui) {
+        let dark = ui.visuals().dark_mode;
+        ui.label(
+            RichText::new("Commentaire")
+                .family(theme::bold())
+                .color(INK),
+        );
+        ui.add(
+            egui::TextEdit::multiline(&mut self.draft.comment)
+                .hint_text("Points d’appui, besoins, aménagements, échanges avec la famille…")
+                .desired_rows(4)
+                .desired_width(f32::INFINITY),
+        );
+        ui.label(
+            RichText::new("Visible seulement ici, jamais sur le portail des élèves.")
+                .size(12.0)
+                .color(MUTED),
+        );
+        ui.add_space(14.0);
+        ui.label(
+            RichText::new("Livret scolaire (LSU)")
+                .family(theme::bold())
+                .color(INK),
+        );
+        let periods = self
+            .current()
+            .map(|c| c.periods.clone())
+            .filter(|p| !p.is_empty())
+            .unwrap_or_else(|| {
+                vec![
+                    "Trimestre 1".into(),
+                    "Trimestre 2".into(),
+                    "Trimestre 3".into(),
+                ]
+            });
+        if !periods.contains(&self.lsu_period) {
+            // Par défaut, la première période qui n'a pas encore de LSU.
+            self.lsu_period = periods
+                .iter()
+                .find(|p| !self.draft.lsu.iter().any(|f| &f.period == *p))
+                .unwrap_or(&periods[0])
+                .clone();
+        }
+        let mut remove = None;
+        for (index, file) in self.draft.lsu.iter().enumerate() {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(&file.period)
+                        .family(theme::bold())
+                        .color(theme::accent_text(dark)),
+                );
+                ui.label(RichText::new(&file.name).color(theme::text(dark)));
+                let exists = Path::new(&file.path).is_file();
+                if ui
+                    .add_enabled(exists, egui::Button::new("Ouvrir"))
+                    .on_disabled_hover_text("Fichier introuvable sur cet ordinateur.")
+                    .clicked()
+                {
+                    crate::desktop::open_with_system(&file.path);
+                }
+                if ui.button("Retirer").clicked() {
+                    remove = Some(index);
+                }
+            });
+        }
+        if let Some(index) = remove {
+            self.draft.lsu.remove(index);
+        }
+        ui.horizontal(|ui| {
+            egui::ComboBox::from_id_salt("lsu_period")
+                .selected_text(&self.lsu_period)
+                .show_ui(ui, |ui| {
+                    for period in &periods {
+                        ui.selectable_value(&mut self.lsu_period, period.clone(), period);
+                    }
+                });
+            let replacing = self.draft.lsu.iter().any(|f| f.period == self.lsu_period);
+            let label = if replacing {
+                "Remplacer le PDF…"
+            } else {
+                "Joindre le PDF…"
+            };
+            if ui.button(label).clicked()
+                && let Some(path) = rfd::FileDialog::new()
+                    .add_filter("PDF", &["pdf", "PDF"])
+                    .pick_file()
+            {
+                let student_id = self
+                    .edit_student
+                    .and_then(|i| self.current().and_then(|c| c.students.get(i)))
+                    .map_or(self.data.next_student_id, |s| s.id);
+                match crate::media::store_lsu(&path, student_id) {
+                    Ok(stored) => {
+                        let name = path
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_else(|| "LSU.pdf".into());
+                        attach_lsu(
+                            &mut self.draft.lsu,
+                            LsuFile {
+                                period: self.lsu_period.clone(),
+                                path: stored,
+                                name,
+                            },
+                        );
+                        self.toast("LSU joint : il sera gardé à l’enregistrement de la fiche.");
+                    }
+                    Err(error) => self.toast(format!("PDF refusé : {error}.")),
+                }
+            }
+        });
+        ui.label(
+            RichText::new(
+                "Le PDF est recopié dans le dossier de Classe Facile : vous pouvez supprimer ou déplacer l’original.",
+            )
+            .size(12.0)
+            .color(MUTED),
+        );
     }
 }

@@ -72,6 +72,39 @@ pub(crate) fn store_audio(source: &Path) -> Result<(String, Option<f32>), String
     Ok((target.to_string_lossy().into_owned(), seconds))
 }
 
+/// Taille maximale d'un LSU joint.
+const MAX_PDF_BYTES: u64 = 20 * 1024 * 1024;
+
+/// Recopie le LSU (PDF) d'un élève dans le dossier de l'application, sous
+/// `lsu/`, et renvoie le chemin de la copie.
+pub(crate) fn store_lsu(source: &Path, student_id: u64) -> Result<String, String> {
+    store_lsu_in(source, student_id, &lsu_dir())
+}
+
+pub(crate) fn lsu_dir() -> PathBuf {
+    directories::BaseDirs::new()
+        .map(|dirs| dirs.data_dir().join("classe-facile/lsu"))
+        .unwrap_or_else(|| PathBuf::from("classe-facile/lsu"))
+}
+
+fn store_lsu_in(source: &Path, student_id: u64, folder: &Path) -> Result<String, String> {
+    let size = fs::metadata(source).map_err(|e| e.to_string())?.len();
+    if size > MAX_PDF_BYTES {
+        return Err("fichier trop lourd (20 Mo au maximum)".into());
+    }
+    let mut head = [0u8; 5];
+    let read = fs::File::open(source)
+        .and_then(|mut file| std::io::Read::read(&mut file, &mut head))
+        .map_err(|e| e.to_string())?;
+    if read < 5 || &head != b"%PDF-" {
+        return Err("ce n’est pas un fichier PDF".into());
+    }
+    fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let target = folder.join(unique_name(&format!("lsu-{student_id}"), "pdf"));
+    fs::copy(source, &target).map_err(|e| e.to_string())?;
+    Ok(target.to_string_lossy().into_owned())
+}
+
 pub(crate) fn content_type(path: &Path) -> &'static str {
     match extension(path).as_str() {
         "mp3" => "audio/mpeg",
@@ -331,6 +364,27 @@ pub(crate) fn read_for_portal(path: &str) -> Option<Vec<u8>> {
         .read_to_end(&mut bytes)
         .ok()?;
     (bytes.len() as u64 <= MAX_AUDIO_BYTES).then_some(bytes)
+}
+
+#[cfg(test)]
+mod lsu_tests {
+    use super::*;
+
+    #[test]
+    fn only_real_pdfs_are_stored_as_lsu() {
+        let dir = std::env::temp_dir().join(format!("cf-lsu-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let pdf = dir.join("bilan.pdf");
+        fs::write(&pdf, b"%PDF-1.7\n...").unwrap();
+        let fake = dir.join("faux.pdf");
+        fs::write(&fake, b"<html>").unwrap();
+        let store = dir.join("lsu");
+        let kept = store_lsu_in(&pdf, 7, &store).unwrap();
+        assert!(kept.contains("lsu-7-") && kept.ends_with(".pdf"));
+        assert_eq!(fs::read(&kept).unwrap(), b"%PDF-1.7\n...");
+        assert!(store_lsu_in(&fake, 7, &store).is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }
 
 #[cfg(test)]

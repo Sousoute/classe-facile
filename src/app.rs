@@ -95,6 +95,8 @@ pub(crate) struct StudentDraft {
     last: String,
     photo: Option<String>,
     spoken: String,
+    comment: String,
+    lsu: Vec<LsuFile>,
 }
 pub(crate) struct ClasseFacileApp {
     data: Data,
@@ -106,6 +108,8 @@ pub(crate) struct ClasseFacileApp {
     lan_ip: String,
     edit_student: Option<usize>,
     student_form_edit: bool,
+    /// Période choisie pour le prochain LSU joint.
+    lsu_period: String,
     student_delete_pending: Option<usize>,
     delete_student_confirmed: bool,
     delete_quiz: Option<usize>,
@@ -219,6 +223,7 @@ impl Default for ClasseFacileApp {
             lan_ip: discover_lan_ip(),
             edit_student: None,
             student_form_edit: false,
+            lsu_period: String::new(),
             student_delete_pending: None,
             delete_student_confirmed: false,
             delete_quiz: None,
@@ -689,53 +694,64 @@ impl ClasseFacileApp {
         }
         fs::read(path).ok()
     }
+    /// Élève sans photo : silhouette dessinée dans un carré arrondi de la même
+    /// taille qu'une photo, bien centrée et sans déborder.
+    pub(crate) fn photo_placeholder(ui: &mut egui::Ui, size: f32) {
+        let dark = ui.visuals().dark_mode;
+        let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
+        let painter = ui.painter_at(rect);
+        let wash = if dark {
+            Color32::from_rgb(30, 59, 55)
+        } else {
+            ACCENT_WASH
+        };
+        let ink = theme::accent(dark).gamma_multiply(0.75);
+        painter.rect_filled(rect, CornerRadius::same(12), wash);
+        let c = rect.center();
+        painter.circle_filled(Pos2::new(c.x, c.y - size * 0.10), size * 0.17, ink);
+        // Épaules : un disque dont seul le haut dépasse du bas du carré.
+        painter.circle_filled(Pos2::new(c.x, c.y + size * 0.50), size * 0.33, ink);
+    }
+
     pub(crate) fn show_photo(&mut self, ui: &mut egui::Ui, path: Option<&str>, size: f32) {
         let Some(path) = path else {
-            ui.allocate_ui_with_layout(
-                Vec2::splat(size),
-                egui::Layout::top_down(egui::Align::Center),
-                |ui| {
-                    ui.painter()
-                        .circle_filled(ui.min_rect().center(), size / 2.0, ACCENT_WASH);
-                    ui.painter().text(
-                        ui.min_rect().center(),
-                        egui::Align2::CENTER_CENTER,
-                        "👤",
-                        FontId::proportional(size * 0.44),
-                        ACCENT,
-                    );
-                },
-            );
+            Self::photo_placeholder(ui, size);
             return;
         };
-        if let Some((_, texture)) = self.textures.iter().find(|(p, _)| p == path) {
-            ui.add(
-                egui::Image::new(texture)
-                    .fit_to_exact_size(Vec2::splat(size))
-                    .corner_radius(CornerRadius::same(12)),
-            );
+        let texture = match self.textures.iter().find(|(p, _)| p == path) {
+            Some((_, texture)) => Some(texture.clone()),
+            None => self
+                .photo_bytes(path)
+                .and_then(|bytes| image::load_from_memory(&bytes).ok())
+                .map(|image| {
+                    let image = image.thumbnail(500, 500).to_rgba8();
+                    let size_px = [image.width() as usize, image.height() as usize];
+                    let color = egui::ColorImage::from_rgba_unmultiplied(size_px, image.as_raw());
+                    let texture = ui
+                        .ctx()
+                        .load_texture(path.to_owned(), color, Default::default());
+                    self.textures.push((path.to_owned(), texture.clone()));
+                    texture
+                }),
+        };
+        let Some(texture) = texture else {
+            Self::photo_placeholder(ui, size);
             return;
-        }
-        if let Some(bytes) = self.photo_bytes(path) {
-            if let Ok(image) = image::load_from_memory(&bytes) {
-                let image = image.thumbnail(500, 500).to_rgba8();
-                let size_px = [image.width() as usize, image.height() as usize];
-                let color = egui::ColorImage::from_rgba_unmultiplied(size_px, image.as_raw());
-                let texture = ui
-                    .ctx()
-                    .load_texture(path.to_owned(), color, Default::default());
-                ui.add(
-                    egui::Image::new(&texture)
-                        .fit_to_exact_size(Vec2::splat(size))
-                        .corner_radius(CornerRadius::same(12)),
-                );
-                self.textures.push((path.to_owned(), texture));
-                return;
-            }
-        }
-        ui.add_sized(
-            [size, size],
-            egui::Label::new(RichText::new("📷").size(size * 0.45)),
-        );
+        };
+        // Recadrage carré au centre : une photo en portrait ou en paysage occupe
+        // exactement la même place qu'une autre.
+        let [w, h] = texture.size().map(|v| v.max(1) as f32);
+        let uv = if w > h {
+            let margin = (1.0 - h / w) / 2.0;
+            egui::Rect::from_min_max(Pos2::new(margin, 0.0), Pos2::new(1.0 - margin, 1.0))
+        } else {
+            let margin = (1.0 - w / h) / 2.0;
+            egui::Rect::from_min_max(Pos2::new(0.0, margin), Pos2::new(1.0, 1.0 - margin))
+        };
+        let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), egui::Sense::hover());
+        egui::Image::new(&texture)
+            .uv(uv)
+            .corner_radius(CornerRadius::same(12))
+            .paint_at(ui, rect);
     }
 }

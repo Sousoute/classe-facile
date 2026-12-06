@@ -62,6 +62,38 @@ pub(crate) struct Student {
     /// Prénom tel qu'il doit être prononcé par la voix (vide : le prénom écrit).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) spoken: String,
+    /// Commentaire libre de l'enseignant (jamais montré aux élèves).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) comment: String,
+    /// Livrets scolaires (LSU) joints en PDF, au plus un par période.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) lsu: Vec<LsuFile>,
+}
+#[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
+pub(crate) struct LsuFile {
+    /// Période du bilan (« Trimestre 1 »…).
+    pub(crate) period: String,
+    /// Copie du PDF gardée par l'application.
+    pub(crate) path: String,
+    /// Nom du fichier d'origine, pour l'afficher.
+    pub(crate) name: String,
+}
+impl LsuFile {
+    /// « Trimestre 2 » → « T2 », « Semestre 1 » → « S1 » ; sinon la période entière.
+    pub(crate) fn short_period(&self) -> String {
+        let mut words = self.period.split_whitespace();
+        match (words.next(), words.next(), words.next()) {
+            (Some(kind), Some(n), None) if n.chars().all(|c| c.is_ascii_digit()) => {
+                format!("{}{n}", kind.chars().next().unwrap_or('P').to_uppercase())
+            }
+            _ => self.period.clone(),
+        }
+    }
+}
+/// Joint (ou remplace) le LSU d'une période.
+pub(crate) fn attach_lsu(files: &mut Vec<LsuFile>, file: LsuFile) {
+    files.retain(|existing| existing.period != file.period);
+    files.push(file);
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Grade {
@@ -781,7 +813,36 @@ mod tests {
             photo: None,
             access_code: String::new(),
             spoken: String::new(),
+            ..Default::default()
         }
+    }
+
+    #[test]
+    fn lsu_one_pdf_per_period_and_old_files_still_load() {
+        let file = |period: &str, path: &str| LsuFile {
+            period: period.into(),
+            path: path.into(),
+            name: "bilan.pdf".into(),
+        };
+        let mut files = vec![];
+        attach_lsu(&mut files, file("Trimestre 1", "/a.pdf"));
+        attach_lsu(&mut files, file("Trimestre 2", "/b.pdf"));
+        attach_lsu(&mut files, file("Trimestre 1", "/c.pdf"));
+        assert_eq!(files.len(), 2);
+        assert!(files.iter().any(|f| f.path == "/c.pdf"));
+        assert_eq!(file("Trimestre 2", "").short_period(), "T2");
+        assert_eq!(file("Semestre 1", "").short_period(), "S1");
+        assert_eq!(
+            file("Bilan de fin d’année", "").short_period(),
+            "Bilan de fin d’année"
+        );
+        // Fichier des versions précédentes : ni commentaire ni LSU.
+        let old: Student =
+            serde_json::from_str(r#"{"id":3,"first":"Léa","last":"Martin"}"#).unwrap();
+        assert!(old.comment.is_empty() && old.lsu.is_empty());
+        // Rien n'est écrit pour un élève sans commentaire ni LSU.
+        let json = serde_json::to_string(&old).unwrap();
+        assert!(!json.contains("comment") && !json.contains("lsu"));
     }
 
     #[test]
