@@ -88,6 +88,11 @@ Installer Classe Facile
 4. Au premier lancement du portail élèves, autorisez les connexions entrantes
    et l’accès au réseau local : sans cela, les téléphones ne le trouvent pas.
 
+Pour une voix plus belle (accent de France) : Réglages Système → Accessibilité
+→ Contenu énoncé → Voix du système → Gérer les voix… → Français → téléchargez
+« Audrey » (version Premium si proposée), puis relancez Classe Facile.
+Sans cela, l’application utilise Amélie (accent québécois).
+
 Vos données sont dans le fichier caché ~/.classe-facile.json.
 TXT
 

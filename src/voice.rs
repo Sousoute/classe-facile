@@ -55,18 +55,21 @@ fn cache_dir() -> Option<PathBuf> {
     Some(cache)
 }
 
-/// Voix macOS préférées : féminines, françaises, de la meilleure à la plus courante.
-const MAC_VOICES: [&str; 9] = [
-    "Audrey (Premium)",
-    "Audrey (Enhanced)",
-    "Aurélie (Premium)",
-    "Aurélie (Enhanced)",
-    "Audrey",
-    "Aurélie",
-    "Amélie (Premium)",
-    "Amélie (Enhanced)",
-    "Amélie",
-];
+/// Voix macOS préférées, féminines et naturelles. Audrey et Aurélie (France) se
+/// téléchargent dans Réglages Système ; Amélie (Québec) est installée d'office.
+/// Les voix « Flo », « Sandy »… (France) sont présentes mais très robotiques.
+const MAC_VOICES: [&str; 3] = ["Audrey", "Aurélie", "Amélie"];
+
+/// Qualité d'une variante : « Premium » > « Enhanced » (améliorée) > compacte.
+fn mac_quality(name: &str) -> u8 {
+    if name.contains("Premium") {
+        2
+    } else if name.contains("Enhanced") || name.contains("améliorée") {
+        1
+    } else {
+        0
+    }
+}
 
 /// Choisit une voix dans la liste de `say -v '?'` (« Nom   fr_FR   # exemple »).
 fn pick_mac_voice(listing: &str) -> Option<String> {
@@ -78,9 +81,15 @@ fn pick_mac_voice(listing: &str) -> Option<String> {
             Some((line[..at].trim().to_owned(), locale))
         })
         .collect();
+    let base = |name: &str| name.split(" (").next().unwrap_or(name).trim().to_owned();
     MAC_VOICES
         .iter()
-        .find_map(|wanted| voices.iter().find(|(name, _)| name == wanted))
+        .find_map(|wanted| {
+            voices
+                .iter()
+                .filter(|(name, _)| base(name) == *wanted)
+                .max_by_key(|(name, _)| mac_quality(name))
+        })
         .or_else(|| voices.iter().find(|(_, locale)| locale == "fr_FR"))
         .or_else(|| voices.first())
         .map(|(name, _)| name.clone())
@@ -354,10 +363,36 @@ mod tests {
             pick_mac_voice(listing).as_deref(),
             Some("Audrey (Enhanced)")
         );
-        let basic =
-            "Thomas              fr_FR    # Bonjour\nAmélie              fr_CA    # Bonjour\n";
+        // Liste réelle d'un Mac neuf (macOS 14) : Amélie, pas les voix robotiques.
+        let basic = "Amélie              fr_CA    # Bonjour! Je m’appelle Amélie.\n\
+                     Eddy (French (France)) fr_FR    # Bonjour, je m’appelle Eddy.\n\
+                     Flo (French (France)) fr_FR    # Bonjour, je m’appelle Flo.\n\
+                     Thomas              fr_FR    # Bonjour, je m’appelle Thomas.\n";
         assert_eq!(pick_mac_voice(basic).as_deref(), Some("Amélie"));
+        let premium = "Audrey              fr_FR    # Bonjour\n\
+                       Audrey (Premium)    fr_FR    # Bonjour\n\
+                       Amélie              fr_CA    # Bonjour\n";
+        assert_eq!(pick_mac_voice(premium).as_deref(), Some("Audrey (Premium)"));
         assert_eq!(pick_mac_voice("Samantha en_US # Hello\n"), None);
+    }
+
+    /// Sur Mac (CI) : la voix du système produit vraiment un fichier son.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn mac_voice_synthesizes_a_file() {
+        let Some(Engine::Say { voice, .. }) = find_engine() else {
+            panic!("say introuvable");
+        };
+        let dir = std::env::temp_dir().join(format!("cf-say-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = synthesize_say(voice.as_deref(), &dir, "Bienvenue. Monsieur Berbra.")
+            .expect("synthèse");
+        assert!(std::fs::metadata(&file).unwrap().len() > 10_000);
+        if let Ok(out) = std::env::var("CLASSE_FACILE_VOICE_SAMPLE") {
+            std::fs::copy(&file, out).unwrap();
+        }
+        eprintln!("voix Mac choisie : {voice:?}");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

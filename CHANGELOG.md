@@ -11,8 +11,9 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 - **Version Mac** (`Classe-Facile-macOS.dmg`), pour les Mac Apple Silicon et
   Intel (macOS 11 ou plus récent), publiée avec chaque version à côté de
-  l'AppImage. Sur Mac, la voix est celle du système (la meilleure voix
-  féminine française installée : Audrey, Aurélie ou Amélie) et le mot de passe
+  l'AppImage. Sur Mac, la voix est celle du système (Audrey ou Aurélie si
+  elles ont été téléchargées dans Réglages Système, sinon Amélie, voix
+  québécoise installée d'office) et le mot de passe
   du stockage chiffré est demandé dans une fenêtre macOS. L'enregistrement au
   micro intégré n'existe pas sur Mac : enregistrez avec Dictaphone ou
   QuickTime, puis importez le fichier.
