@@ -1,214 +1,242 @@
 use super::*;
 
 impl ClasseFacileApp {
-    pub(crate) fn top_bar(&mut self, root_ui: &mut egui::Ui) {
-        egui::Panel::top("top_v2")
-            .frame(
-                egui::Frame::new()
-                    .fill(theme::card_fill(self.dark_theme))
-                    .inner_margin(egui::Margin::symmetric(26, 15))
-                    .stroke(Stroke::new(1.0, theme::border(self.dark_theme))),
-            )
-            .show(root_ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new("✦ Classe Facile")
-                            .size(19.0)
-                            .strong()
-                            .color(theme::accent(self.dark_theme)),
-                    );
-                    if let Some(class) = self.current() {
-                        ui.separator();
-                        ui.label(
-                            RichText::new(format!("{}  {}", class.icon, class.name))
-                                .size(13.0)
-                                .strong()
-                                .color(theme::text(self.dark_theme)),
-                        );
-                    }
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        egui::Frame::new()
-                            .fill(theme::selected_fill(self.dark_theme))
-                            .corner_radius(CornerRadius::same(20))
-                            .inner_margin(egui::Margin::symmetric(10, 5))
-                            .show(ui, |ui| {
-                                ui.label(
-                                    RichText::new("●  Données locales")
-                                        .size(11.0)
-                                        .strong()
-                                        .color(if self.dark_theme {
-                                            theme::accent(true)
-                                        } else {
-                                            GREEN
-                                        }),
-                                );
-                            });
-                    });
-                });
-                if !self.data.classes.is_empty() {
-                    ui.horizontal_wrapped(|ui| {
-                        let mut active = self.data.active_class;
-                        egui::ComboBox::from_id_salt("select_class")
-                            .selected_text(self.data.classes.get(active)
-                                .map(|class| format!("{}  {}", class.icon, class.name))
-                                .unwrap_or_else(|| "Choisir une classe".into()))
-                            .show_ui(ui, |ui| {
-                                for (index, class) in self.data.classes.iter().enumerate() {
-                                    ui.selectable_value(&mut active, index, format!("{}  {}", class.icon, class.name));
-                                }
-                            });
-                        if active != self.data.active_class {
-                            if self.server.is_some() {
-                                self.toast("Fermez d’abord la session QCM réseau avant de changer de classe.");
-                            } else {
-                                self.push_undo_snapshot();
-                                self.data.active_class = active;
-                                self.selected_student = None;
-                                self.page = Page::Accueil;
-                                save(&self.data);
-                            }
-                        }
-                        let mut icon = self.current().map(|class| class.icon.clone()).unwrap_or_else(|| "📘".into());
-                        egui::ComboBox::from_id_salt("class_icon")
-                            .selected_text(format!("Icône {icon}"))
-                            .show_ui(ui, |ui| {
-                                for option in ["📘", "🧪", "🎨", "🌍", "📐", "🧬", "🎵", "⭐", "⚽", "💻"] {
-                                    ui.selectable_value(&mut icon, option.into(), option);
-                                }
-                            });
-                        if self.current().is_some_and(|class| class.icon != icon) {
-                            if let Some(class) = self.current_mut() { class.icon = icon; }
-                            save(&self.data);
-                        }
-                        if ui.button("⚙ Gérer les classes").clicked() {
-                            self.class_manager_open = true;
-                            self.class_edit_index = None;
-                            self.class_delete_pending = None;
-                        }
-                    });
-                }
-            });
+    /// Entrée de navigation : icône dessinée + libellé, fond lavé quand active.
+    fn nav_item(ui: &mut egui::Ui, icon: Icon, label: &str, selected: bool) -> egui::Response {
+        let dark = ui.visuals().dark_mode;
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), 42.0), egui::Sense::click());
+        let fill = if selected {
+            theme::selected_fill(dark)
+        } else if response.hovered() {
+            theme::hover_fill(dark)
+        } else {
+            Color32::TRANSPARENT
+        };
+        ui.painter().rect_filled(rect, 8.0, fill);
+        let color = if selected {
+            theme::accent_text(dark)
+        } else {
+            theme::nav_text(dark)
+        };
+        let icon_rect = egui::Rect::from_center_size(
+            Pos2::new(rect.left() + 22.0, rect.center().y),
+            Vec2::splat(19.0),
+        );
+        icons::paint(ui.painter(), icon_rect, icon, color);
+        ui.painter().text(
+            Pos2::new(rect.left() + 42.0, rect.center().y),
+            egui::Align2::LEFT_CENTER,
+            label,
+            if selected {
+                theme::bold_font(14.0)
+            } else {
+                FontId::proportional(14.0)
+            },
+            color,
+        );
+        if response.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        response
     }
+
     pub(crate) fn sidebar(&mut self, root_ui: &mut egui::Ui) {
+        let dark = self.dark_theme;
         // New panel ID resets any stale persisted width/position from earlier layouts.
-        egui::Panel::left("sidebar_v4")
+        egui::Panel::left("sidebar_cahier")
             .resizable(false)
-            .exact_size(236.0)
+            .exact_size(240.0)
             .frame(
                 egui::Frame::new()
-                    .fill(if self.dark_theme {
-                        Color32::from_rgb(26, 35, 49)
-                    } else {
-                        theme::SIDEBAR
-                    })
-                    .inner_margin(egui::Margin::symmetric(16, 22))
-                    .stroke(Stroke::new(1.0, theme::border(self.dark_theme))),
+                    .fill(theme::card_fill(dark))
+                    .inner_margin(egui::Margin::symmetric(14, 22))
+                    .stroke(Stroke::new(1.0, theme::border(dark))),
             )
             .show(root_ui, |ui| {
                 ui.set_clip_rect(ui.max_rect());
-                ui.label(
-                    RichText::new("ESPACE ENSEIGNANT")
-                        .size(10.0)
-                        .strong()
-                        .color(MUTED),
-                );
-                ui.add_space(14.0);
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.horizontal(|ui| {
+                    ui.add_space(6.0);
+                    let (rect, _) = ui.allocate_exact_size(Vec2::splat(32.0), egui::Sense::hover());
+                    ui.painter().rect_filled(rect, 8.0, theme::accent(dark));
+                    icons::paint(ui.painter(), rect.shrink(6.0), Icon::Logo, Color32::WHITE);
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new("Classe Facile")
+                            .size(17.0)
+                            .family(theme::bold())
+                            .color(theme::text(dark)),
+                    );
+                });
+                ui.add_space(20.0);
+                self.class_switcher(ui);
+                ui.add_space(18.0);
                 for (page, icon, label) in [
-                    (Page::Accueil, "⌂", "Vue d’ensemble"),
-                    (Page::Eleves, "♙", "Élèves"),
-                    (Page::Notes, "▤", "Carnet de notes"),
-                    (Page::Plan, "▦", "Plan de classe"),
-                    (Page::Roulette, "◉", "Roulette élèves"),
-                    (Page::Qcm, "☷", "QCM en ligne"),
+                    (Page::Accueil, Icon::Home, "Vue d’ensemble"),
+                    (Page::Eleves, Icon::Users, "Élèves"),
+                    (Page::Notes, Icon::Grades, "Carnet de notes"),
+                    (Page::Plan, Icon::Seating, "Plan de classe"),
+                    (Page::Roulette, Icon::Wheel, "Roulette"),
+                    (Page::Qcm, Icon::Book, "QCM & rallye"),
                 ] {
-                    let selected = self.page == page;
-                    let button = egui::Button::new(
-                        RichText::new(format!("{icon}     {label}"))
-                            .size(14.0)
-                            .color(if selected {
-                                theme::accent(self.dark_theme)
-                            } else {
-                                theme::text(self.dark_theme)
-                            }),
-                    )
-                    .fill(if selected {
-                        theme::selected_fill(self.dark_theme)
-                    } else {
-                        Color32::TRANSPARENT
-                    })
-                    .corner_radius(11)
-                    .stroke(if selected {
-                        Stroke::new(1.0, theme::border(self.dark_theme))
-                    } else {
-                        Stroke::NONE
-                    });
-                    if ui.add_sized([ui.available_width(), 44.0], button).clicked() {
+                    if Self::nav_item(ui, icon, label, self.page == page).clicked() {
                         self.page = page;
                     }
-                    ui.add_space(4.0);
-                }
-                ui.add_space(12.0);
-                if ui.button("⚙ Paramètres").clicked() {
-                    self.settings_open = !self.settings_open;
-                }
-                ui.vertical(|ui| {
-                    if ui
-                        .add_sized(
-                            [ui.available_width(), 32.0],
-                            egui::Button::new("↶ Annuler  ·  Ctrl+Z"),
-                        )
-                        .clicked()
-                    {
-                        self.undo();
-                    }
-                    if ui
-                        .add_sized(
-                            [ui.available_width(), 32.0],
-                            egui::Button::new("↷ Rétablir  ·  Ctrl+Y"),
-                        )
-                        .clicked()
-                    {
-                        self.redo();
-                    }
-                });
-                ui.add_space(4.0);
-                ui.separator();
-                ui.add_space(6.0);
-                if !self.data.classes.is_empty()
-                    && ui.button("⚙ Gérer les classes existantes").clicked()
-                {
-                    self.class_manager_open = true;
-                }
-                ui.add_space(8.0);
-                if ui
-                    .add_sized(
-                        [ui.available_width(), 43.0],
-                        egui::Button::new(
-                            RichText::new("＋ Nouvelle classe")
-                                .strong()
-                                .color(Color32::WHITE),
-                        )
-                        .fill(BLUE)
-                        .corner_radius(11),
-                    )
-                    .clicked()
-                {
-                    self.new_class_name.clear();
-                    self.class_icon = "📘".into();
-                    self.new_class_dialog = true;
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     ui.label(
-                        RichText::new(concat!(
-                            "Version ",
-                            env!("CARGO_PKG_VERSION"),
-                            " • conçue pour les enseignants"
-                        ))
-                        .size(10.0)
-                        .color(MUTED),
+                        RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION")))
+                            .size(11.0)
+                            .color(theme::muted(dark)),
                     );
+                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 6.0;
+                        let half = (ui.available_width() - 6.0) / 2.0;
+                        for (icon, label, tip, redo) in [
+                            (Icon::Undo, "Annuler", "Annuler · Ctrl+Z", false),
+                            (Icon::Redo, "Rétablir", "Rétablir · Ctrl+Y", true),
+                        ] {
+                            let (rect, response) =
+                                ui.allocate_exact_size(Vec2::new(half, 34.0), egui::Sense::click());
+                            let fill = if response.hovered() {
+                                theme::hover_fill(dark)
+                            } else {
+                                Color32::TRANSPARENT
+                            };
+                            ui.painter().rect(
+                                rect,
+                                8.0,
+                                fill,
+                                Stroke::new(1.0, theme::border(dark)),
+                                egui::StrokeKind::Inside,
+                            );
+                            let color = theme::nav_text(dark);
+                            icons::paint(
+                                ui.painter(),
+                                egui::Rect::from_center_size(
+                                    Pos2::new(rect.left() + 18.0, rect.center().y),
+                                    Vec2::splat(15.0),
+                                ),
+                                icon,
+                                color,
+                            );
+                            ui.painter().text(
+                                Pos2::new(rect.left() + 31.0, rect.center().y),
+                                egui::Align2::LEFT_CENTER,
+                                label,
+                                FontId::proportional(13.0),
+                                color,
+                            );
+                            if response.on_hover_text(tip).clicked() {
+                                if redo {
+                                    self.redo();
+                                } else {
+                                    self.undo();
+                                }
+                            }
+                        }
+                    });
+                    ui.add_space(6.0);
+                    if Self::nav_item(ui, Icon::Settings, "Paramètres", self.settings_open)
+                        .clicked()
+                    {
+                        self.settings_open = !self.settings_open;
+                    }
+                    ui.add_space(6.0);
+                    ui.separator();
                 });
             });
+    }
+
+    /// Sélecteur de classe façon « carte » : nom, effectif, et menu des actions de classe.
+    fn class_switcher(&mut self, ui: &mut egui::Ui) {
+        let dark = self.dark_theme;
+        if self.data.classes.is_empty() {
+            if Self::primary(ui, "Créer une classe") {
+                self.new_class_name.clear();
+                self.class_icon = "📘".into();
+                self.new_class_dialog = true;
+            }
+            return;
+        }
+        let (name, count) = self
+            .current()
+            .map(|c| (format!("{}  {}", c.icon, c.name), c.students.len()))
+            .unwrap_or_default();
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), 52.0), egui::Sense::click());
+        ui.painter().rect(
+            rect,
+            10.0,
+            if response.hovered() {
+                theme::hover_fill(dark)
+            } else {
+                theme::subtle_fill(dark)
+            },
+            Stroke::new(1.0, theme::border(dark)),
+            egui::StrokeKind::Inside,
+        );
+        ui.painter().text(
+            Pos2::new(rect.left() + 12.0, rect.top() + 17.0),
+            egui::Align2::LEFT_CENTER,
+            name,
+            theme::bold_font(14.0),
+            theme::text(dark),
+        );
+        ui.painter().text(
+            Pos2::new(rect.left() + 12.0, rect.top() + 36.0),
+            egui::Align2::LEFT_CENTER,
+            format!("{count} élève{}", if count > 1 { "s" } else { "" }),
+            FontId::proportional(12.0),
+            theme::muted(dark),
+        );
+        icons::paint(
+            ui.painter(),
+            egui::Rect::from_center_size(
+                Pos2::new(rect.right() - 18.0, rect.center().y),
+                Vec2::splat(16.0),
+            ),
+            Icon::ChevronDown,
+            theme::muted(dark),
+        );
+        let mut chosen = None;
+        egui::Popup::menu(&response).width(rect.width()).show(|ui| {
+            for (index, class) in self.data.classes.iter().enumerate() {
+                if ui
+                    .selectable_label(
+                        index == self.data.active_class,
+                        format!("{}  {}", class.icon, class.name),
+                    )
+                    .clicked()
+                {
+                    chosen = Some(index);
+                }
+            }
+            ui.separator();
+            if ui.button("Nouvelle classe…").clicked() {
+                self.new_class_name.clear();
+                self.class_icon = "📘".into();
+                self.new_class_dialog = true;
+            }
+            if ui.button("Gérer les classes…").clicked() {
+                self.class_manager_open = true;
+                self.class_edit_index = None;
+                self.class_delete_pending = None;
+            }
+        });
+        if let Some(active) = chosen.filter(|index| *index != self.data.active_class) {
+            if self.server.is_some() {
+                self.toast("Fermez d’abord la session QCM réseau avant de changer de classe.");
+            } else {
+                self.push_undo_snapshot();
+                self.data.active_class = active;
+                self.selected_student = None;
+                self.page = Page::Accueil;
+                save(&self.data);
+            }
+        }
     }
     pub(crate) fn draw(&mut self, root_ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = root_ui.ctx().clone();
@@ -229,7 +257,7 @@ impl ClasseFacileApp {
         // Paint the whole client area first so stale panel geometry cannot leave a black strip.
         let client_rect = ctx.content_rect();
         let background = if self.dark_theme {
-            Color32::from_rgb(23, 31, 44)
+            theme::canvas(true)
         } else {
             BACKGROUND
         };
@@ -238,11 +266,10 @@ impl ClasseFacileApp {
             CornerRadius::ZERO,
             background,
         );
-        self.top_bar(root_ui);
         self.sidebar(root_ui);
         if self.settings_open {
-            egui::Window::new("Paramètres et protection des données").collapsible(false).resizable(true).show(&ctx,|ui|{ui.checkbox(&mut self.dark_theme,"Thème sombre");ui.separator();ui.label(RichText::new("Chiffrement optionnel du fichier de données").strong());if secure_store_exists(){ui.label("La sauvegarde chiffrée est active; un mot de passe sera demandé au prochain démarrage.");ui.label("⚠ Perdre ce mot de passe rendra les données irrécupérables.");ui.add(egui::TextEdit::singleline(&mut self.password_disable_confirm).password(true).hint_text("Mot de passe actuel pour désactiver"));if ui.button("Désactiver le chiffrement (créer une copie JSON)").clicked(){let encrypted=fs::read(secure_store_path()).ok();let has_password=store_password().lock().ok().is_some_and(|p|p.is_some());if let Some(bytes)=encrypted.filter(|_|has_password){if let Some(plain)=decrypt_store(&bytes,self.password_disable_confirm.as_bytes()){let temp=data_path().with_extension("json.tmp");if fs::write(&temp,plain).is_ok()&&fs::rename(temp,data_path()).is_ok(){let _=fs::remove_file(secure_store_path());if let Ok(mut saved)=store_password().lock(){*saved=None;}self.password_disable_confirm.clear();self.encryption_enabled=false;self.secure_message="Une copie JSON non chiffrée est maintenant active.".into();}else{self.secure_message="Impossible d’écrire le fichier JSON en clair.".into();}}else{self.secure_message="Mot de passe incorrect.".into();}}else{self.secure_message="Mot de passe incorrect ou fichier indisponible.".into();}}}else{ui.label("Le mot de passe ne peut pas être récupéré. Conservez-le avant activation.");ui.add(egui::TextEdit::singleline(&mut self.password_first).password(true).hint_text("Mot de passe (10 caractères minimum)"));ui.add(egui::TextEdit::singleline(&mut self.password_confirm).password(true).hint_text("Confirmer le mot de passe"));if ui.button("Activer le chiffrement").clicked(){self.save_encrypted();}}
-            ui.separator();ui.label(RichText::new("Effacer les données personnelles d’un élève").strong());let names=self.current().map(|c|c.students.iter().map(|s|format!("{} {}",s.first,s.last)).collect::<Vec<_>>()).unwrap_or_default();if let Some(index)=self.erase_student_pending{ui.label(format!("Confirmez l’effacement complet de {} ?",names.get(index).map(String::as_str).unwrap_or("cet élève")));ui.horizontal(|ui|{if ui.button("Annuler").clicked(){self.erase_student_pending=None;}if ui.button("Effacer définitivement").clicked(){self.student_erase_confirmed=true;}});if self.student_erase_confirmed{self.erase_student_personal_data(index);}}else{egui::ComboBox::from_id_salt("erase_student").selected_text("Choisir un élève à effacer…").show_ui(ui,|ui|{for (i,name) in names.iter().enumerate(){if ui.selectable_label(false,name).clicked(){self.erase_student_pending=Some(i);}}});}
+            egui::Window::new("Paramètres et protection des données").collapsible(false).resizable(true).show(&ctx,|ui|{ui.checkbox(&mut self.dark_theme,"Thème sombre");ui.separator();ui.label(RichText::new("Chiffrement optionnel du fichier de données").family(theme::bold()));if secure_store_exists(){ui.label("La sauvegarde chiffrée est active; un mot de passe sera demandé au prochain démarrage.");ui.label("⚠ Perdre ce mot de passe rendra les données irrécupérables.");ui.add(egui::TextEdit::singleline(&mut self.password_disable_confirm).password(true).hint_text("Mot de passe actuel pour désactiver"));if ui.button("Désactiver le chiffrement (créer une copie JSON)").clicked(){let encrypted=fs::read(secure_store_path()).ok();let has_password=store_password().lock().ok().is_some_and(|p|p.is_some());if let Some(bytes)=encrypted.filter(|_|has_password){if let Some(plain)=decrypt_store(&bytes,self.password_disable_confirm.as_bytes()){let temp=data_path().with_extension("json.tmp");if fs::write(&temp,plain).is_ok()&&fs::rename(temp,data_path()).is_ok(){let _=fs::remove_file(secure_store_path());if let Ok(mut saved)=store_password().lock(){*saved=None;}self.password_disable_confirm.clear();self.encryption_enabled=false;self.secure_message="Une copie JSON non chiffrée est maintenant active.".into();}else{self.secure_message="Impossible d’écrire le fichier JSON en clair.".into();}}else{self.secure_message="Mot de passe incorrect.".into();}}else{self.secure_message="Mot de passe incorrect ou fichier indisponible.".into();}}}else{ui.label("Le mot de passe ne peut pas être récupéré. Conservez-le avant activation.");ui.add(egui::TextEdit::singleline(&mut self.password_first).password(true).hint_text("Mot de passe (10 caractères minimum)"));ui.add(egui::TextEdit::singleline(&mut self.password_confirm).password(true).hint_text("Confirmer le mot de passe"));if ui.button("Activer le chiffrement").clicked(){self.save_encrypted();}}
+            ui.separator();ui.label(RichText::new("Effacer les données personnelles d’un élève").family(theme::bold()));let names=self.current().map(|c|c.students.iter().map(|s|format!("{} {}",s.first,s.last)).collect::<Vec<_>>()).unwrap_or_default();if let Some(index)=self.erase_student_pending{ui.label(format!("Confirmez l’effacement complet de {} ?",names.get(index).map(String::as_str).unwrap_or("cet élève")));ui.horizontal(|ui|{if ui.button("Annuler").clicked(){self.erase_student_pending=None;}if ui.button("Effacer définitivement").clicked(){self.student_erase_confirmed=true;}});if self.student_erase_confirmed{self.erase_student_personal_data(index);}}else{egui::ComboBox::from_id_salt("erase_student").selected_text("Choisir un élève à effacer…").show_ui(ui,|ui|{for (i,name) in names.iter().enumerate(){if ui.selectable_label(false,name).clicked(){self.erase_student_pending=Some(i);}}});}
             if !self.secure_message.is_empty(){ui.colored_label(GREEN,&self.secure_message);}
         });
         }
@@ -256,7 +283,20 @@ impl ClasseFacileApp {
                     let classes = self.data.classes.iter().enumerate().map(|(index, class)| (index, class.name.clone(), class.icon.clone())).collect::<Vec<_>>();
                     for (index, name, icon) in classes {
                         ui.horizontal(|ui| {
-                            ui.label(format!("{icon}  {name}"));
+                            let mut chosen_icon = icon.clone();
+                            egui::ComboBox::from_id_salt(("class_icon", index))
+                                .width(44.0)
+                                .selected_text(&chosen_icon)
+                                .show_ui(ui, |ui| {
+                                    for option in ["📘", "📚", "🎨", "🌍", "📐", "🔬", "🎵", "⭐", "⚽", "💻"] {
+                                        ui.selectable_value(&mut chosen_icon, option.into(), option);
+                                    }
+                                });
+                            if chosen_icon != icon {
+                                if let Some(class) = self.data.classes.get_mut(index) { class.icon = chosen_icon; }
+                                save(&self.data);
+                            }
+                            ui.label(&name);
                             if self.class_edit_index == Some(index) {
                                 ui.add(egui::TextEdit::singleline(&mut self.class_edit_name).desired_width(180.0));
                                 if ui.button("Enregistrer").clicked() {
@@ -270,7 +310,7 @@ impl ClasseFacileApp {
                                 }
                                 if ui.button("Annuler").clicked() { self.class_edit_index = None; }
                             } else {
-                                if ui.button("✎ Renommer").clicked() {
+                                if ui.button("✏ Renommer").clicked() {
                                     self.class_edit_name = name.clone();
                                     self.class_edit_index = Some(index);
                                 }
@@ -325,7 +365,7 @@ impl ClasseFacileApp {
                             .selected_text(&self.class_icon)
                             .show_ui(ui, |ui| {
                                 for icon in
-                                    ["📘", "🧪", "🎨", "🌍", "📐", "🧬", "🎵", "⭐", "⚽", "💻"]
+                                    ["📘", "📚", "🎨", "🌍", "📐", "🔬", "🎵", "⭐", "⚽", "💻"]
                                 {
                                     ui.selectable_value(&mut self.class_icon, icon.into(), icon);
                                 }
@@ -337,10 +377,10 @@ impl ClasseFacileApp {
                             .add(
                                 egui::Button::new(
                                     RichText::new("Créer la classe")
-                                        .strong()
+                                        .family(theme::bold())
                                         .color(Color32::WHITE),
                                 )
-                                .fill(BLUE)
+                                .fill(ACCENT)
                                 .corner_radius(10),
                             )
                             .clicked()

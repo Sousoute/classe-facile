@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.4.0" date="2026-12-06">
+      <description><p>Nouvelle interface : tableau de bord du rallye lecture pour l’enseignant, page élève repensée pour le téléphone, police et icônes embarquées, thème sombre accordé.</p></description>
+    </release>
     <release version="1.3.0" date="2026-12-05">
       <description><p>Portail QCM permanent pour le rallye lecture : QCM ouverts à toutes les classes, codes élèves personnels, un essai par élève et note envoyée automatiquement au carnet.</p></description>
     </release>

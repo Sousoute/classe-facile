@@ -152,90 +152,97 @@ impl ClasseFacileApp {
         }
     }
 
-    /// Bandeau du portail en tête de la page QCM.
+    /// Bandeau du portail : état, adresse à projeter, QR et codes élèves.
     pub(crate) fn portal_card(&mut self, ui: &mut egui::Ui) {
+        let dark = self.dark_theme;
         let address = self.portal_address();
-        let (open_quizzes, class_quizzes) = self
-            .current()
-            .map(|c| {
-                (
-                    c.quizzes.iter().filter(|q| q.portal).count(),
-                    c.quizzes.len(),
-                )
-            })
-            .unwrap_or_default();
         Self::card(ui, |ui| {
-            let text_width = (ui.available_width() - 150.0).max(260.0);
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
-                    ui.set_max_width(text_width);
-                    ui.label(
-                        RichText::new("📚 Portail QCM permanent (rallye lecture)")
-                            .size(17.0)
-                            .strong()
-                            .color(INK),
-                    );
-                    ui.label(
-                        RichText::new(
-                            "Les QCM cochés « Disponible en permanence » restent ouverts à toutes vos classes. \
-                             Chaque élève s’identifie avec son code personnel, répond une fois, et sa note \
-                             arrive dans le carnet (une colonne par QCM).",
-                        )
-                        .size(12.0)
-                        .color(MUTED),
-                    );
-                    ui.label(
-                        RichText::new(format!(
-                            "{open_quizzes} QCM sur {class_quizzes} ouverts dans cette classe."
-                        ))
-                        .size(12.0)
-                        .color(BLUE),
-                    );
-                    ui.add_space(6.0);
-                    ui.horizontal_wrapped(|ui| {
-                        if address.is_some() {
-                            if ui.button("⏹ Fermer le portail").clicked() {
-                                self.stop_portal();
-                            }
-                        } else if Self::primary(ui, "▶ Ouvrir le portail") {
-                            self.start_portal();
-                        }
-                        if ui.button("🪪 Imprimer les codes élèves").clicked() {
-                            self.export_access_cards();
-                        }
-                        ui.toggle_value(&mut self.portal_codes_open, "👁 Voir les codes");
-                    });
+                    ui.set_max_width((ui.available_width() - 420.0).max(260.0));
                     if let Some(address) = &address {
-                        ui.add_space(4.0);
                         ui.label(
-                            RichText::new(format!("Adresse pour les élèves : {address}"))
-                                .strong()
-                                .color(GREEN),
+                            RichText::new("Portail ouvert — les élèves peuvent répondre")
+                                .size(15.0)
+                                .family(theme::bold())
+                                .color(theme::accent_text(dark)),
+                        );
+                        ui.label(
+                            RichText::new(address.trim_start_matches("http://"))
+                                .size(22.0)
+                                .family(theme::bold())
+                                .color(theme::text(dark)),
                         );
                         ui.label(
                             RichText::new(
-                                "Le portail reste ouvert tant que l’application tourne, et se rouvre \
-                                 tout seul au prochain démarrage. Les élèves doivent être sur le même réseau.",
+                                "À taper dans le navigateur, sur le réseau du collège. Le portail se \
+                                 rouvre seul au prochain démarrage.",
                             )
-                            .size(11.0)
-                            .color(MUTED),
+                            .size(12.0)
+                            .color(theme::muted(dark)),
+                        );
+                    } else {
+                        ui.label(
+                            RichText::new("Portail fermé")
+                                .size(15.0)
+                                .family(theme::bold())
+                                .color(theme::text(dark)),
+                        );
+                        ui.label(
+                            RichText::new(
+                                "Ouvrez-le pour que les élèves répondent aux livres ouverts, quand ils \
+                                 veulent, avec leur code personnel. Chaque note arrive dans le carnet.",
+                            )
+                            .size(12.0)
+                            .color(theme::muted(dark)),
                         );
                     }
                     if let Some(error) = &self.portal_error {
                         ui.colored_label(Color32::from_rgb(190, 67, 67), error);
                     }
                 });
-                if let Some(address) = &address {
-                    if self.portal_qr.is_none() {
-                        self.portal_qr = draw_qr(ui.ctx(), address);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if address.is_some() {
+                        if ui.button("Fermer le portail").clicked() {
+                            self.stop_portal();
+                        }
+                        if ui
+                            .add(egui::Button::new("QR code au tableau").selected(self.portal_qr_open))
+                            .clicked()
+                        {
+                            self.portal_qr_open = !self.portal_qr_open;
+                        }
+                    } else if Self::accent_button(ui, "Ouvrir le portail") {
+                        self.start_portal();
                     }
-                    if let Some(qr) = &self.portal_qr {
-                        ui.add(egui::Image::new(qr).fit_to_exact_size(Vec2::splat(120.0)));
+                    if ui
+                        .button("Imprimer les cartes")
+                        .on_hover_text("Une carte par élève avec son code personnel")
+                        .clicked()
+                    {
+                        self.export_access_cards();
                     }
-                }
+                });
             });
+            if let (Some(address), true) = (&address, self.portal_qr_open) {
+                if self.portal_qr.is_none() {
+                    self.portal_qr = draw_qr(ui.ctx(), address);
+                }
+                if let Some(qr) = &self.portal_qr {
+                    ui.add_space(8.0);
+                    ui.vertical_centered(|ui| {
+                        ui.add(egui::Image::new(qr).fit_to_exact_size(Vec2::splat(240.0)));
+                    });
+                }
+            }
             if self.portal_codes_open {
+                ui.add_space(6.0);
                 ui.separator();
+                ui.label(
+                    RichText::new("Codes personnels")
+                        .family(theme::bold())
+                        .color(theme::text(dark)),
+                );
                 let students = self
                     .current()
                     .map(|c| {
@@ -252,20 +259,24 @@ impl ClasseFacileApp {
                     })
                     .unwrap_or_default();
                 let mut regenerate = None;
+                let columns = ((ui.available_width() / 350.0).floor() as usize).max(1);
                 egui::Grid::new("portal_codes")
                     .striped(true)
+                    .spacing([18.0, 6.0])
                     .show(ui, |ui| {
-                        for (id, name, code) in &students {
+                        for (n, (id, name, code)) in students.iter().enumerate() {
                             ui.label(name);
-                            ui.label(RichText::new(code).monospace().strong());
+                            ui.label(RichText::new(code).monospace().size(15.0));
                             if ui
-                                .small_button("↻ Nouveau code")
+                                .small_button("Nouveau code")
                                 .on_hover_text("En cas de code perdu ou divulgué")
                                 .clicked()
                             {
                                 regenerate = Some(*id);
                             }
-                            ui.end_row();
+                            if (n + 1) % columns == 0 {
+                                ui.end_row();
+                            }
                         }
                     });
                 if let Some(id) = regenerate {
@@ -281,11 +292,11 @@ impl ClasseFacileApp {
                 }
             }
         });
-        ui.add_space(10.0);
+        ui.add_space(14.0);
     }
 
-    /// Réglages et résultats du portail dans la carte d'un QCM.
-    pub(crate) fn portal_quiz_controls(&mut self, ui: &mut egui::Ui, index: usize, quiz: &Quiz) {
+    /// Réponses élève par élève pour un livre, avec la remise à zéro d’une tentative.
+    pub(crate) fn portal_results(&mut self, ui: &mut egui::Ui, index: usize, quiz: &Quiz) {
         let students = self
             .current()
             .map(|c| {
@@ -295,58 +306,25 @@ impl ClasseFacileApp {
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
-        ui.horizontal_wrapped(|ui| {
-            let mut open = quiz.portal;
-            ui.checkbox(&mut open, "📚 Disponible en permanence (rallye)");
-            if open != quiz.portal {
-                self.push_undo_snapshot();
-                if let Some(target) = self.current_mut().and_then(|c| c.quizzes.get_mut(index)) {
-                    target.portal = open;
-                }
-                save(&self.data);
-                self.sync_portal(true);
-                if open && self.portal.is_none() {
-                    self.toast("QCM ouvert. Pensez à ouvrir le portail en haut de la page.");
-                }
-            }
-            let answered = quiz
-                .attempts
-                .iter()
-                .filter(|a| students.iter().any(|s| s.0 == a.student_id))
-                .count();
-            if quiz.portal || answered > 0 {
-                let expanded = self.portal_detail == Some(quiz.id);
-                if ui
-                    .selectable_label(
-                        expanded,
-                        format!("👥 {answered} / {} ont répondu", students.len()),
-                    )
-                    .clicked()
-                {
-                    self.portal_detail = if expanded { None } else { Some(quiz.id) };
-                }
-            }
-        });
-        if self.portal_detail != Some(quiz.id) {
-            return;
-        }
         let mut reset = None;
+        let columns = ((ui.available_width() / 400.0).floor() as usize).max(1);
         egui::Grid::new(format!("portal_results_{}", quiz.id))
             .striped(true)
+            .spacing([16.0, 6.0])
             .show(ui, |ui| {
-                for (id, name) in &students {
+                for (n, (id, name)) in students.iter().enumerate() {
                     ui.label(name);
                     match quiz.attempt_of(*id) {
                         Some(attempt) => {
                             ui.label(
                                 RichText::new(format!("{} / {}", attempt.score, attempt.total))
-                                    .strong()
+                                    .family(theme::bold())
                                     .color(score_color_text(attempt.score, attempt.total)),
                             );
                             if ui
-                                .small_button("↺ Autoriser un nouvel essai")
+                                .small_button("Nouvel essai")
                                 .on_hover_text(
-                                    "Efface cette réponse et sa note. Action définitive.",
+                                    "Efface cette réponse et sa note pour que l’élève recommence. Action définitive.",
                                 )
                                 .clicked()
                             {
@@ -358,7 +336,9 @@ impl ClasseFacileApp {
                             ui.label("");
                         }
                     }
-                    ui.end_row();
+                    if (n + 1) % columns == 0 {
+                        ui.end_row();
+                    }
                 }
             });
         if let Some(student) = reset {
@@ -367,7 +347,7 @@ impl ClasseFacileApp {
     }
 }
 
-fn score_color_text(score: usize, total: usize) -> Color32 {
+pub(crate) fn score_color_text(score: usize, total: usize) -> Color32 {
     let percent = if total > 0 {
         score as f32 / total as f32 * 100.0
     } else {
@@ -376,7 +356,7 @@ fn score_color_text(score: usize, total: usize) -> Color32 {
     if percent >= 75.0 {
         GREEN
     } else if percent >= 50.0 {
-        Color32::from_rgb(176, 120, 20)
+        theme::AMBER
     } else {
         Color32::from_rgb(190, 67, 67)
     }

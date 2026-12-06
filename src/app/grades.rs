@@ -97,12 +97,16 @@ impl ClasseFacileApp {
             self.appreciation_period = periods[0].clone();
         }
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Affichage").strong().color(MUTED));
-            ui.selectable_value(&mut self.gradebook_compact, false, "▥ Tableau visuel");
-            ui.selectable_value(&mut self.gradebook_compact, true, "☷ Vue par évaluation");
+            ui.label(
+                RichText::new("Affichage")
+                    .family(theme::bold())
+                    .color(MUTED),
+            );
+            ui.selectable_value(&mut self.gradebook_compact, false, "Tableau visuel");
+            ui.selectable_value(&mut self.gradebook_compact, true, "Vue par évaluation");
         });
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Période").strong().color(MUTED));
+            ui.label(RichText::new("Période").family(theme::bold()).color(MUTED));
             egui::ComboBox::from_id_salt("grade_period_filter")
                 .selected_text(&self.selected_period)
                 .show_ui(ui, |ui| {
@@ -151,7 +155,7 @@ impl ClasseFacileApp {
             ui.label(RichText::new(&self.csv_export_message).color(GREEN));
         }
         ui.add_space(8.0);
-        if Self::primary(ui, "＋  Nouvelle évaluation") {
+        if Self::primary(ui, "+  Nouvelle évaluation") {
             self.new_grade = !self.new_grade;
             self.grade_title.clear();
             self.grade_date.clear();
@@ -165,12 +169,12 @@ impl ClasseFacileApp {
                 ui.label(
                     RichText::new(format!("Période : {}", self.grade_period))
                         .size(12.0)
-                        .color(BLUE),
+                        .color(ACCENT),
                 );
                 ui.label(
                     RichText::new("Créer une évaluation")
                         .size(17.0)
-                        .strong()
+                        .family(theme::bold())
                         .color(INK),
                 );
                 ui.add_space(10.0);
@@ -233,10 +237,10 @@ impl ClasseFacileApp {
                     .add(
                         egui::Button::new(
                             RichText::new("Enregistrer les notes")
-                                .strong()
+                                .family(theme::bold())
                                 .color(Color32::WHITE),
                         )
-                        .fill(BLUE)
+                        .fill(ACCENT)
                         .corner_radius(10),
                     )
                     .clicked()
@@ -324,7 +328,7 @@ impl ClasseFacileApp {
                 Self::card(ui, |ui| {
                     ui.label(
                         RichText::new("Statistiques de la période — notes ramenées sur 20")
-                            .strong()
+                            .family(theme::bold())
                             .color(INK),
                     );
                     ui.horizontal_wrapped(|ui| {
@@ -335,7 +339,7 @@ impl ClasseFacileApp {
                             format!("Min {min:.2}"),
                             format!("Max {max:.2}"),
                         ] {
-                            ui.label(RichText::new(label).color(BLUE));
+                            ui.label(RichText::new(label).color(ACCENT));
                         }
                     });
                     ui.add_space(6.0);
@@ -378,7 +382,11 @@ impl ClasseFacileApp {
                 })
                 .collect::<Vec<_>>();
             Self::card(ui, |ui| {
-                ui.label(RichText::new("Moyenne pondérée sur 20").strong().color(INK));
+                ui.label(
+                    RichText::new("Moyenne pondérée sur 20")
+                        .family(theme::bold())
+                        .color(INK),
+                );
                 ui.label(
                     RichText::new("Les coefficients sont pris en compte dans le calcul.")
                         .size(12.0)
@@ -395,8 +403,8 @@ impl ClasseFacileApp {
                                     mean.map(|n| format!("{n:.2} / 20"))
                                         .unwrap_or_else(|| "Pas encore noté".into()),
                                 )
-                                .strong()
-                                .color(BLUE),
+                                .family(theme::bold())
+                                .color(ACCENT),
                             );
                             ui.end_row();
                         }
@@ -422,7 +430,7 @@ impl ClasseFacileApp {
                     ui.label(
                         RichText::new("Modifier l’évaluation")
                             .size(16.0)
-                            .strong()
+                            .family(theme::bold())
                             .color(INK),
                     );
                     ui.add_space(6.0);
@@ -487,7 +495,7 @@ impl ClasseFacileApp {
                             .add(
                                 egui::Button::new(
                                     RichText::new("Enregistrer les modifications")
-                                        .strong()
+                                        .family(theme::bold())
                                         .color(Color32::WHITE),
                                 )
                                 .fill(GREEN)
@@ -551,10 +559,10 @@ impl ClasseFacileApp {
                                 "{title} ({period} · {} · /{max} · coef {coefficient})",
                                 if date.is_empty() { "Sans date" } else { date }
                             ))
-                            .strong()
+                            .family(theme::bold())
                             .color(INK),
                         );
-                        if ui.small_button("✎ Modifier").clicked() {
+                        if ui.small_button("✏ Modifier").clicked() {
                             requested_edit = Some(*real_grade_index);
                         }
                         if ui.small_button("🗑 Supprimer").clicked() {
@@ -566,7 +574,7 @@ impl ClasseFacileApp {
             ui.add_space(10.0);
         }
         if !self.gradebook_compact && !filtered_grades.is_empty() && !students.is_empty() {
-            ui.label(RichText::new("Chaque colonne représente une évaluation. Cliquez sur ✎ pour modifier ou 🗑 pour supprimer.").size(12.0).color(MUTED));
+            ui.label(RichText::new("Chaque colonne représente une évaluation. Cliquez sur ✏ pour modifier ou 🗑 pour supprimer.").size(12.0).color(MUTED));
             ui.add_space(8.0);
             Self::card(ui, |ui| {
                 egui::ScrollArea::both()
@@ -576,13 +584,20 @@ impl ClasseFacileApp {
                             .striped(true)
                             .min_col_width(116.0)
                             .show(ui, |ui| {
-                                ui.label(RichText::new("ÉLÈVES").size(11.0).strong().color(MUTED));
+                                ui.label(
+                                    RichText::new("ÉLÈVES")
+                                        .size(11.0)
+                                        .family(theme::bold())
+                                        .color(MUTED),
+                                );
                                 for (title, date, max, _, coefficient, _period, real_grade_index) in
                                     &filtered_grades
                                 {
                                     ui.vertical_centered(|ui| {
-                                        ui.label(RichText::new(title).strong().color(INK));
-                                        ui.label(RichText::new(_period).size(10.0).color(BLUE));
+                                        ui.label(
+                                            RichText::new(title).family(theme::bold()).color(INK),
+                                        );
+                                        ui.label(RichText::new(_period).size(10.0).color(ACCENT));
                                         ui.label(
                                             RichText::new(format!(
                                                 "{} · /{} · coef {}",
@@ -595,7 +610,7 @@ impl ClasseFacileApp {
                                         );
                                         ui.horizontal(|ui| {
                                             if ui
-                                                .small_button("✎")
+                                                .small_button("✏")
                                                 .on_hover_text("Modifier cette évaluation")
                                                 .clicked()
                                             {
@@ -611,7 +626,9 @@ impl ClasseFacileApp {
                                         });
                                     });
                                 }
-                                ui.label(RichText::new("MOYENNE").strong().color(BLUE));
+                                ui.label(
+                                    RichText::new("MOYENNE").family(theme::bold()).color(ACCENT),
+                                );
                                 ui.end_row();
                                 for (student_index, (_student_id, first, last, photo)) in
                                     students.iter().enumerate()
@@ -619,7 +636,11 @@ impl ClasseFacileApp {
                                     ui.horizontal(|ui| {
                                         self.show_photo(ui, photo.as_deref(), 38.0);
                                         ui.vertical(|ui| {
-                                            ui.label(RichText::new(first).strong().color(INK));
+                                            ui.label(
+                                                RichText::new(first)
+                                                    .family(theme::bold())
+                                                    .color(INK),
+                                            );
                                             ui.label(RichText::new(last).size(11.0).color(MUTED));
                                         });
                                     });
@@ -674,7 +695,7 @@ impl ClasseFacileApp {
                                                                     .map(|n| format!("{n}"))
                                                                     .unwrap_or_else(|| "—".into()),
                                                             )
-                                                            .strong()
+                                                            .family(theme::bold())
                                                             .color(if value.is_some() {
                                                                 INK
                                                             } else {
@@ -703,12 +724,16 @@ impl ClasseFacileApp {
                                                 .map(|n| format!("{n:.1}"))
                                                 .unwrap_or_else(|| "—".into()),
                                         )
-                                        .strong()
-                                        .color(BLUE),
+                                        .family(theme::bold())
+                                        .color(ACCENT),
                                     );
                                     ui.end_row();
                                 }
-                                ui.label(RichText::new("MOYENNE CLASSE").strong().color(INK));
+                                ui.label(
+                                    RichText::new("MOYENNE CLASSE")
+                                        .family(theme::bold())
+                                        .color(INK),
+                                );
                                 for (_, _, max, scores, _, _, _) in &filtered_grades {
                                     let values = scores
                                         .iter()
@@ -725,7 +750,7 @@ impl ClasseFacileApp {
                                                 values.iter().sum::<f32>() / values.len() as f32
                                             )
                                         })
-                                        .strong()
+                                        .family(theme::bold())
                                         .color(GREEN),
                                     );
                                 }
@@ -739,7 +764,7 @@ impl ClasseFacileApp {
         Self::card(ui, |ui| {
             ui.label(
                 RichText::new("Appréciations de période")
-                    .strong()
+                    .family(theme::bold())
                     .color(INK),
             );
             let previous_appreciation_period = self.appreciation_period.clone();
@@ -756,7 +781,7 @@ impl ClasseFacileApp {
                         egui::TextEdit::singleline(&mut self.appreciation_new_period)
                             .hint_text("Nouvelle période"),
                     );
-                    if ui.button("＋ Ajouter").clicked()
+                    if ui.button("+ Ajouter").clicked()
                         && !self.appreciation_new_period.trim().is_empty()
                     {
                         let value = self.appreciation_new_period.trim().to_owned();
@@ -852,7 +877,12 @@ impl ClasseFacileApp {
                     Self::card(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
-                                ui.label(RichText::new(title).size(17.0).strong().color(INK));
+                                ui.label(
+                                    RichText::new(title)
+                                        .size(17.0)
+                                        .family(theme::bold())
+                                        .color(INK),
+                                );
                                 ui.label(
                                     RichText::new(format!(
                                         "{}  •  {}  •  Sur {max}  •  Coef. {coefficient}",
@@ -874,7 +904,7 @@ impl ClasseFacileApp {
                                         requested_delete_grade = Some(*grade_index);
                                     }
                                     if ui
-                                        .small_button("✎ Modifier")
+                                        .small_button("✏ Modifier")
                                         .on_hover_text("Modifier cette évaluation et ses notes")
                                         .clicked()
                                     {
@@ -883,7 +913,7 @@ impl ClasseFacileApp {
                                     let graded = scores.iter().filter(|s| s.is_some()).count();
                                     ui.label(
                                         RichText::new(format!("{graded}/{} notés", students.len()))
-                                            .color(BLUE),
+                                            .color(ACCENT),
                                     );
                                 },
                             );
@@ -900,7 +930,7 @@ impl ClasseFacileApp {
                                         .flatten()
                                         .map(|n| format!("{n} / {max}"))
                                         .unwrap_or_else(|| "—".into());
-                                    ui.label(RichText::new(score).strong().color(INK));
+                                    ui.label(RichText::new(score).family(theme::bold()).color(INK));
                                     ui.end_row();
                                 }
                             });

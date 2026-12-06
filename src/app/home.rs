@@ -14,7 +14,7 @@ impl ClasseFacileApp {
                     ui.label(
                         RichText::new("Commençons par créer votre classe")
                             .size(20.0)
-                            .strong()
+                            .family(theme::bold())
                             .color(INK),
                     );
                     ui.add_space(8.0);
@@ -36,10 +36,10 @@ impl ClasseFacileApp {
                             .add(
                                 egui::Button::new(
                                     RichText::new("Créer ma classe  →")
-                                        .strong()
+                                        .family(theme::bold())
                                         .color(Color32::WHITE),
                                 )
-                                .fill(BLUE)
+                                .fill(ACCENT)
                                 .corner_radius(10),
                             )
                             .clicked()
@@ -68,18 +68,24 @@ impl ClasseFacileApp {
         ui.add_space(22.0);
         ui.columns(3, |cols| {
             for (i, (title, value, icon, color, desc)) in [
-                ("Élèves", students.to_string(), "♙", BLUE, "dans la classe"),
+                (
+                    "Élèves",
+                    students.to_string(),
+                    Icon::Users,
+                    ACCENT,
+                    "dans la classe",
+                ),
                 (
                     "Évaluations",
                     grades.to_string(),
-                    "▤",
+                    Icon::Grades,
                     GREEN,
                     "dans le carnet",
                 ),
                 (
                     "Places",
                     "24".to_owned(),
-                    "▦",
+                    Icon::Seating,
                     Color32::from_rgb(237, 151, 62),
                     "sur le plan de classe",
                 ),
@@ -89,30 +95,42 @@ impl ClasseFacileApp {
             {
                 Self::card(&mut cols[i], |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(*icon).size(23.0).color(*color));
+                        let (rect, _) =
+                            ui.allocate_exact_size(Vec2::splat(22.0), egui::Sense::hover());
+                        icons::paint(ui.painter(), rect, *icon, *color);
                         ui.label(RichText::new(*title).size(14.0).color(MUTED));
                     });
                     ui.add_space(8.0);
-                    ui.label(RichText::new(value).size(32.0).strong().color(INK));
+                    ui.label(
+                        RichText::new(value)
+                            .size(32.0)
+                            .family(theme::bold())
+                            .color(INK),
+                    );
                     ui.label(RichText::new(*desc).size(12.0).color(MUTED));
                 });
             }
         });
         ui.add_space(20.0);
         Self::card(ui, |ui| {
-            ui.label(RichText::new("Accès rapide").size(17.0).strong().color(INK));
+            ui.label(
+                RichText::new("Accès rapide")
+                    .size(17.0)
+                    .family(theme::bold())
+                    .color(INK),
+            );
             ui.add_space(12.0);
             ui.horizontal_wrapped(|ui| {
                 for (page, text) in [
-                    (Page::Eleves, "＋  Ajouter ou consulter les élèves"),
-                    (Page::Notes, "▤  Saisir une évaluation"),
-                    (Page::Plan, "▦  Organiser le plan de classe"),
-                    (Page::Qcm, "☷  Créer un QCM"),
+                    (Page::Eleves, "Ajouter ou consulter les élèves"),
+                    (Page::Notes, "Saisir une évaluation"),
+                    (Page::Plan, "Organiser le plan de classe"),
+                    (Page::Qcm, "Créer un QCM"),
                 ] {
                     if ui
                         .add(
                             egui::Button::new(text)
-                                .fill(PALE_BLUE)
+                                .fill(ACCENT_WASH)
                                 .corner_radius(10)
                                 .min_size(Vec2::new(210.0, 46.0)),
                         )
@@ -127,7 +145,7 @@ impl ClasseFacileApp {
         Self::card(ui, |ui| {
             ui.label(
                 RichText::new("Vos données restent chez vous")
-                    .strong()
+                    .family(theme::bold())
                     .color(INK),
             );
             ui.label(RichText::new("Le carnet est enregistré sur cet ordinateur. Pensez à conserver une copie de sauvegarde.").size(13.0).color(MUTED));

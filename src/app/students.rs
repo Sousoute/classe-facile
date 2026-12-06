@@ -16,16 +16,16 @@ impl ClasseFacileApp {
             ui.add_sized(
                 [ui.available_width().min(320.0), 38.0],
                 egui::TextEdit::singleline(&mut self.student_search)
-                    .hint_text("⌕  Rechercher un élève…"),
+                    .hint_text("Rechercher un élève…"),
             );
             if ui
                 .add(
                     egui::Button::new(
-                        RichText::new("＋  Ajouter un élève")
-                            .strong()
+                        RichText::new("+  Ajouter un élève")
+                            .family(theme::bold())
                             .color(Color32::WHITE),
                     )
-                    .fill(BLUE)
+                    .fill(ACCENT)
                     .corner_radius(10)
                     .min_size(Vec2::new(150.0, 38.0)),
                 )
@@ -48,7 +48,7 @@ impl ClasseFacileApp {
                         "Nouvelle fiche élève"
                     })
                     .size(18.0)
-                    .strong()
+                    .family(theme::bold())
                     .color(INK),
                 );
                 ui.add_space(12.0);
@@ -72,7 +72,11 @@ impl ClasseFacileApp {
                     let draft_photo = self.draft.photo.clone();
                     self.show_photo(ui, draft_photo.as_deref(), 64.0);
                     ui.vertical(|ui| {
-                        ui.label(RichText::new("Photo de l’élève").strong().color(INK));
+                        ui.label(
+                            RichText::new("Photo de l’élève")
+                                .family(theme::bold())
+                                .color(INK),
+                        );
                         ui.label(
                             RichText::new("Stockée sur cet ordinateur.")
                                 .size(12.0)
@@ -96,10 +100,10 @@ impl ClasseFacileApp {
                         .add(
                             egui::Button::new(
                                 RichText::new("Enregistrer l’élève")
-                                    .strong()
+                                    .family(theme::bold())
                                     .color(Color32::WHITE),
                             )
-                            .fill(BLUE)
+                            .fill(ACCENT)
                             .corner_radius(10),
                         )
                         .clicked()
@@ -178,7 +182,7 @@ impl ClasseFacileApp {
                             "Aucun résultat"
                         })
                         .size(18.0)
-                        .strong()
+                        .family(theme::bold())
                         .color(INK),
                     );
                     ui.add_space(5.0);
@@ -198,13 +202,13 @@ impl ClasseFacileApp {
                             ui.label(
                                 RichText::new(format!("{first} {last}"))
                                     .size(16.0)
-                                    .strong()
+                                    .family(theme::bold())
                                     .color(INK),
                             );
                             ui.label(RichText::new("Élève").size(12.0).color(MUTED));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("✎ Modifier").clicked() {
+                            if ui.button("✏ Modifier").clicked() {
                                 self.draft = StudentDraft {
                                     first: first.clone(),
                                     last: last.clone(),
@@ -216,7 +220,7 @@ impl ClasseFacileApp {
                                 self.selected_student = Some(usize::MAX);
                             }
                             if ui
-                                .button("✕  Supprimer")
+                                .button("×  Supprimer")
                                 .on_hover_text("Supprimer la fiche élève")
                                 .clicked()
                             {
