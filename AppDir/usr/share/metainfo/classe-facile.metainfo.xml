@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.5.0" date="2026-12-06">
+      <description><p>Limites de temps du rallye lecture (temps total et temps par question) appliquées par le portail, reprise de la tentative après rechargement, import de plusieurs QCM JSON à la fois.</p></description>
+    </release>
     <release version="1.4.0" date="2026-12-06">
       <description><p>Nouvelle interface : tableau de bord du rallye lecture pour l’enseignant, page élève repensée pour le téléphone, police et icônes embarquées, thème sombre accordé.</p></description>
     </release>

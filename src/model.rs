@@ -687,6 +687,21 @@ fn migrate_records(data: &mut Data) {
 mod tests {
     use super::*;
 
+    /// Les QCM fournis dans `qcm/` doivent rester importables tels quels.
+    #[test]
+    fn bundled_quiz_files_are_importable() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qcm");
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "json") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                let quizzes =
+                    parse_quiz_file(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                assert!(quizzes.iter().all(|q| q.questions.len() == 20));
+            }
+        }
+    }
+
     fn student(id: u64, first: &str, last: &str) -> Student {
         Student {
             id,
