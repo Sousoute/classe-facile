@@ -7,6 +7,11 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Publication automatique : une fusion dans `main` qui change le numéro de
+  version crée l'étiquette, construit l'AppImage et publie la release.
+
 ## [1.5.0] - 2026-12-06
 
 ### Ajouté

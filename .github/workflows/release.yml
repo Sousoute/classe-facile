@@ -1,7 +1,13 @@
 name: Release AppImage
 
+# Une version est publiée dans trois cas :
+# - automatiquement, quand `main` reçoit un numéro de version (Cargo.toml) qui n'a
+#   pas encore d'étiquette : le workflow crée alors l'étiquette vX.Y.Z et la release ;
+# - quand une étiquette v* est poussée à la main ;
+# - à la demande (workflow_dispatch), pour reconstruire une étiquette existante.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -13,28 +19,82 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.pick.outputs.tag }}
+      ref: ${{ steps.pick.outputs.ref }}
+      publish: ${{ steps.pick.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+            echo "ref=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.ref_type }}" = tag ]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+            echo "ref=${{ github.ref }}" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
+            tag="v$version"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "ref=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+              echo "$tag existe déjà : rien à publier."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "Nouvelle version $tag : publication."
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+
   appimage:
+    needs: version
+    if: needs.version.outputs.publish == 'true'
     # Build against an older glibc so the AppImage also runs on Zorin/Ubuntu LTS.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: ${{ needs.version.outputs.ref }}
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Build AppImage
+      - name: Tests
         run: |
           sudo apt-get update
           sudo apt-get install -y squashfs-tools libfuse2 libwayland-dev libxkbcommon-dev libx11-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
-          ./scripts/build-appimage.sh
+          cargo test --locked
+      - name: Build AppImage
+        run: ./scripts/build-appimage.sh
       - name: Checksums
         run: |
           sha256sum Classe-Facile-*.AppImage > Classe-Facile-x86_64.AppImage.sha256
           cat Classe-Facile-x86_64.AppImage.sha256
+      - name: Release notes
+        run: |
+          version="${{ needs.version.outputs.tag }}"
+          version="${version#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "Voir CHANGELOG.md." > notes.md
+          cat notes.md
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ needs.version.outputs.tag }}
+          body_path: notes.md
           files: |
             Classe-Facile-*.AppImage
             Classe-Facile-*.AppImage.sha256
