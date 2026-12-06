@@ -1,0 +1,231 @@
+{
+  "title": "Contes du Japon",
+  "folder": "6e",
+  "shuffle_questions": true,
+  "shuffle_answers": true,
+  "timer_seconds": 900,
+  "question_seconds": 0,
+  "questions": [
+    {
+      "prompt": "Le capuchon rouge : comment le jeune paysan découvre-t-il pourquoi le seigneur et sa fille sont malades ?",
+      "choices": [
+        "Grâce au capuchon du renard, il comprend les corbeaux puis les arbres",
+        "Un devin du village de l'Ouest lui révèle le secret contre de l'argent",
+        "Le petit renard qu'il a sauvé le guide jusqu'aux deux maisons malades",
+        "Il trouve la réponse dans un vieux livre caché dans le pavillon de thé"
+      ],
+      "correct": 0,
+      "correct_answers": [
+        0
+      ]
+    },
+    {
+      "prompt": "Les poires de la montagne : pourquoi Tarô et Jirô sont-ils avalés par le monstre de la mare ?",
+      "choices": [
+        "Ils ont pris le sabre de la vieille femme sans lui demander la permission",
+        "Ils n'ont écouté ni les bambous, ni le corbeau, ni les calebasses",
+        "Ils sont montés dans le poirier par le côté de l'Est, comme le dit la chanson",
+        "Ils se sont disputés au bord de l'eau pour cueillir les poires en premier"
+      ],
+      "correct": 1,
+      "correct_answers": [
+        1
+      ]
+    },
+    {
+      "prompt": "Le vieil homme à la bosse : pourquoi le voisin finit-il avec une bosse sur chaque joue ?",
+      "choices": [
+        "Il a refusé de danser, et les ogres l'ont puni en lui ajoutant une bosse",
+        "Il a voulu voler la bosse que les ogres gardaient pour la revendre",
+        "Il a si mal dansé qu'on lui a rendu la bosse gardée en gage",
+        "Il a menti au chef des ogres en disant qu'il était le danseur de l'autre soir"
+      ],
+      "correct": 2,
+      "correct_answers": [
+        2
+      ]
+    },
+    {
+      "prompt": "Comment la mer devint salée : pourquoi la meule ne s'arrête-t-elle jamais de produire du sel ?",
+      "choices": [
+        "Le frère aîné ignorait qu'il fallait la tourner à gauche",
+        "Les petits lutins l'ont ensorcelée pour punir le voleur de leur meule",
+        "Le frère cadet a demandé du sel sans fin pour se venger de son aîné",
+        "Le vieillard à la barbe blanche l'a jetée au fond de la mer pour la cacher"
+      ],
+      "correct": 0,
+      "correct_answers": [
+        0
+      ]
+    },
+    {
+      "prompt": "Le foie du singe : comment le singe échappe-t-il au roi de la mer ?",
+      "choices": [
+        "Il s'enfuit à la nage pendant que la tortue annonce son arrivée au roi",
+        "La brème et la méduse l'aident en secret à sortir du palais",
+        "La princesse guérit avant qu'on ait eu besoin de lui prendre son foie",
+        "Il prétend que son foie sèche sur un arbre, et la tortue le ramène"
+      ],
+      "correct": 3,
+      "correct_answers": [
+        3
+      ]
+    },
+    {
+      "prompt": "Le chat et le zodiaque : pourquoi le chat ne fait-il pas partie des douze animaux du zodiaque ?",
+      "choices": [
+        "Le bœuf a refusé de le porter sur son dos pendant toute la nuit",
+        "Le rat lui a dit de venir le deuxième jour et il est arrivé trop tard",
+        "Il s'est endormi devant le palais en faisant sa toilette",
+        "Le dieu le trouvait trop paresseux pour lui confier une année"
+      ],
+      "correct": 1,
+      "correct_answers": [
+        1
+      ]
+    },
+    {
+      "prompt": "Le mariage de la souris : pourquoi les parents de Chû choisissent-ils finalement un mari souris ?",
+      "choices": [
+        "Le soleil leur explique que Chû serait malheureuse loin de son trou",
+        "Le vent leur conseille de marier leur fille dans leur propre famille",
+        "Le mur leur montre que les souris sont plus fortes que lui",
+        "Chû refuse tous les prétendants car elle aime déjà une jeune souris"
+      ],
+      "correct": 2,
+      "correct_answers": [
+        2
+      ]
+    },
+    {
+      "prompt": "La bouilloire en or : que comprend-on quand le novice nettoie puis fait chauffer la bouilloire ?",
+      "choices": [
+        "C'est le blaireau transformé, qui finit par s'enfuir",
+        "Elle est en cuivre peint, et le vieil homme a trompé les moines",
+        "Elle a été volée dans un autre temple de la montagne",
+        "Elle est hantée par l'esprit d'un ancien moine du temple voisin"
+      ],
+      "correct": 0,
+      "correct_answers": [
+        0
+      ]
+    },
+    {
+      "prompt": "Les six statues de Jizô : pourquoi Rokurobé et sa femme trouvent-ils un coffre plein de trésors devant leur porte ?",
+      "choices": [
+        "Le seigneur récompense la belle étoffe tissée pendant trois ans",
+        "L'acheteur de la ville regrette de l'avoir payée si peu cher",
+        "Les voisins du village veulent les aider à fêter dignement le nouvel an",
+        "Les statues de Jizô le remercient de les avoir protégées du froid"
+      ],
+      "correct": 3,
+      "correct_answers": [
+        3
+      ]
+    },
+    {
+      "prompt": "Les vieillards abandonnés dans la montagne : pourquoi le seigneur décide-t-il de ne plus abandonner les vieillards ?",
+      "choices": [
+        "La famine est finie et il y a de nouveau assez de riz pour tous",
+        "Les énigmes résolues par la vieille mère prouvent la sagesse des anciens",
+        "Le seigneur voisin l'exige en échange de la paix entre les deux pays",
+        "Sa propre mère vient d'avoir soixante ans et il refuse de l'abandonner"
+      ],
+      "correct": 1,
+      "correct_answers": [
+        1
+      ]
+    },
+    {
+      "prompt": "La prière de la souris : pourquoi le voleur s'enfuit-il de la maison de la vieille femme ?",
+      "choices": [
+        "Le jeune moine revient au milieu de la nuit et le surprend",
+        "Une souris lui saute au visage alors qu'il se cache dans le noir",
+        "La « prière » semble décrire exactement ce qu'il fait",
+        "La vieille femme l'a vu par le trou du mur et appelle à l'aide"
+      ],
+      "correct": 2,
+      "correct_answers": [
+        2
+      ]
+    },
+    {
+      "prompt": "Le voyageur changé en cheval : pourquoi le garçon pauvre refuse-t-il de manger les mochi de l'auberge ?",
+      "choices": [
+        "La nuit, il a vu l'aubergiste faire pousser le riz dans le foyer",
+        "Un vieil homme aux cheveux blancs l'avait prévenu avant d'arriver",
+        "Il n'a pas assez d'argent pour payer un repas aussi cher à l'auberge",
+        "Il est malade depuis le voyage et ne peut rien avaler"
+      ],
+      "correct": 0,
+      "correct_answers": [
+        0
+      ]
+    },
+    {
+      "prompt": "La femme des neiges : pourquoi la femme des neiges laisse-t-elle la vie sauve à son mari ?",
+      "choices": [
+        "Il n'a jamais raconté à personne ce qu'il avait vu dans le refuge",
+        "La chaleur du foyer l'empêche de souffler son haleine glacée",
+        "Il la supplie à genoux et lui promet de quitter le village",
+        "Leur enfant se met à pleurer, et elle n'a pas le cœur de le tuer"
+      ],
+      "correct": 3,
+      "correct_answers": [
+        3
+      ]
+    },
+    {
+      "prompt": "Les enfants et les dieux du vent : comment les enfants rentrent-ils au village ?",
+      "choices": [
+        "Le vent du Sud revient les chercher le lendemain matin, comme promis",
+        "La mère des vents demande au vent du Nord de les ramener",
+        "Ils suivent la rivière jusqu'au temple de leur village",
+        "Les villageois montent dans la montagne et les retrouvent"
+      ],
+      "correct": 1,
+      "correct_answers": [
+        1
+      ]
+    },
+    {
+      "prompt": "Le vieil homme qui faisait pousser des fleurs : pourquoi le seigneur fait-il arrêter le méchant voisin ?",
+      "choices": [
+        "Le seigneur a appris qu'il avait tué à coups de houe le chien de son voisin",
+        "Il a refusé de rendre le mortier qu'on lui avait prêté",
+        "Ses cendres volent dans les yeux du seigneur au lieu de faire des fleurs",
+        "Il a essayé de voler les richesses offertes au bon vieillard"
+      ],
+      "correct": 2,
+      "correct_answers": [
+        2
+      ]
+    },
+    {
+      "prompt": "Le pont « Misokai » : comment Chôkichi apprend-il où se trouve le trésor ?",
+      "choices": [
+        "Le vieil homme du rêve lui apparaît sur le pont le cinquième jour",
+        "Un client lui achète son charbon et lui parle d'un vase enterré",
+        "Il trouve un message gravé sous le pont après cinq jours d'attente",
+        "Le marchand de tôfu, en se moquant des rêves, raconte le sien"
+      ],
+      "correct": 3,
+      "correct_answers": [
+        3
+      ]
+    },
+    {
+      "prompt": "La nymphe céleste : comment la nymphe retrouve-t-elle sa robe de plumes ?",
+      "choices": [
+        "Elle entend son fils aîné chanter la berceuse du père",
+        "Son mari la lui rend pour qu'elle puisse aller voir ses parents",
+        "Elle la découvre sous les buissons en allant puiser de l'eau",
+        "Un oiseau descendu du ciel la lui rapporte jusque dans le grenier"
+      ],
+      "correct": 0,
+      "correct_answers": [
+        0
+      ]
+    }
+  ]
+}
