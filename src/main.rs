@@ -11,6 +11,7 @@ mod export;
 mod icons;
 mod media;
 mod model;
+mod plan;
 mod portal;
 mod server;
 mod stats;

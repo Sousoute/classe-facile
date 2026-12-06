@@ -97,6 +97,9 @@ pub(crate) struct SeatingPlan {
     pub(crate) desk_positions: Vec<DeskPosition>,
     #[serde(default)]
     pub(crate) desk_positions_initialized: bool,
+    /// Taille des bureaux (1 = normale).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) desk_scale: Option<f32>,
 }
 #[derive(Serialize, Deserialize, Clone, Copy, Default)]
 pub(crate) struct DeskPosition {
@@ -572,6 +575,7 @@ impl Classroom {
             student_ids: vec![None; 24],
             desk_positions: vec![],
             desk_positions_initialized: true,
+            desk_scale: None,
         };
         Self {
             name,
@@ -629,18 +633,39 @@ fn migrate_records(data: &mut Data) {
                 class.next_desk_id = class.next_desk_id.max(desk.id.saturating_add(1));
             }
             if !plan.desk_positions_initialized {
+                let positions = crate::plan::Arrangement::Rows.positions(class.students.len(), 1.0);
                 plan.desk_positions = class
                     .students
                     .iter()
-                    .enumerate()
-                    .map(|(index, student)| DeskPosition {
-                        id: index as u64 + 1,
-                        student_id: student.id,
-                        x: 0.08 + (index % 4) as f32 * 0.21,
-                        y: 0.15 + (index / 4) as f32 * 0.20,
+                    .zip(positions)
+                    .map(|(student, (x, y))| {
+                        let id = class.next_desk_id;
+                        class.next_desk_id = class.next_desk_id.saturating_add(1);
+                        DeskPosition {
+                            id,
+                            student_id: student.id,
+                            x,
+                            y,
+                        }
                     })
                     .collect();
                 plan.desk_positions_initialized = true;
+            }
+            // Plans des versions ≤ 1.10 : au-delà de 20 élèves, des bureaux étaient
+            // posés hors de la salle. On les remet en rangées, chacun à sa place.
+            let scale = crate::plan::scale(plan);
+            if plan
+                .desk_positions
+                .iter()
+                .any(|desk| !crate::plan::inside(desk, scale))
+            {
+                let students = plan.desk_positions.len();
+                crate::plan::arrange(
+                    plan,
+                    crate::plan::Arrangement::Rows,
+                    students,
+                    &mut class.next_desk_id,
+                );
             }
             if plan.student_ids.is_empty() {
                 plan.student_ids = plan
@@ -715,6 +740,7 @@ fn migrate_records(data: &mut Data) {
                 legacy_seats: vec![],
                 desk_positions: vec![],
                 desk_positions_initialized: false,
+                desk_scale: None,
             });
             class.current_plan = 0;
         }
@@ -755,6 +781,42 @@ mod tests {
             photo: None,
             access_code: String::new(),
             spoken: String::new(),
+        }
+    }
+
+    #[test]
+    fn desks_left_outside_the_room_by_old_versions_are_put_back_in_rows() {
+        let mut class = Classroom::new("5e B".into());
+        class.students = (1..=28)
+            .map(|id| Student {
+                id,
+                first: format!("Élève {id}"),
+                ..Default::default()
+            })
+            .collect();
+        // Disposition des versions ≤ 1.10 : 4 par ligne, la 6e ligne hors de la salle.
+        class.plans[0].desk_positions = (0..28u64)
+            .map(|i| DeskPosition {
+                id: i + 1,
+                student_id: i + 1,
+                x: 0.08 + (i % 4) as f32 * 0.21,
+                y: 0.15 + (i / 4) as f32 * 0.20,
+            })
+            .collect();
+        let mut data = Data {
+            classes: vec![class],
+            ..Default::default()
+        };
+        migrate_data(&mut data);
+        let plan = &data.classes[0].plans[0];
+        assert_eq!(plan.desk_positions.len(), 28);
+        assert!(
+            plan.desk_positions
+                .iter()
+                .all(|d| crate::plan::inside(d, 1.0))
+        );
+        for id in 1..=28 {
+            assert!(plan.desk_positions.iter().any(|d| d.student_id == id));
         }
     }
 
