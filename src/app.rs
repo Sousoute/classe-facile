@@ -181,6 +181,8 @@ pub(crate) struct ClasseFacileApp {
     seating_pick: Option<u64>,
     /// Salle en colonnes : (colonnes de tables doubles, rangs).
     seating_grid: (u8, u8),
+    /// Champ « Nom de ce plan » : (plan concerné, texte en cours de saisie).
+    seating_rename: Option<(usize, String)>,
     plan_name: String,
     settings_open: bool,
     student_erase_confirmed: bool,
@@ -290,6 +292,7 @@ impl Default for ClasseFacileApp {
             seating_mode: seating::SeatMode::Students,
             seating_pick: None,
             seating_grid: (3, 5),
+            seating_rename: None,
             plan_name: String::new(),
             settings_open: false,
             student_erase_confirmed: false,

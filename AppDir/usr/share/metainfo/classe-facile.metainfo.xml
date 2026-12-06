@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.10.2" date="2026-12-06">
+      <description><p>Plans de classe : renommer, enregistrer une copie ; menus qui ne se ferment plus quand on clique dedans.</p></description>
+    </release>
     <release version="1.10.1" date="2026-12-06">
       <description><p>Plan de classe réparé et refait : glisser-déposer des bureaux et des élèves, salle en colonnes de tables doubles, îlots, U.</p></description>
     </release>

@@ -7,6 +7,23 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.10.2] - 2026-12-06
+
+### Corrigé
+
+- **Plans de classe** : le menu « Plans… » se fermait dès qu'on cliquait dans
+  le champ de nom, ce qui empêchait d'enregistrer ou de renommer un plan. Même
+  défaut sur les réglages « colonnes × rangs » de « Disposition… ».
+- Une copie de plan pouvait se remplir toute seule au démarrage suivant.
+
+### Modifié
+
+- Menu « Plans… » : renommer le plan affiché, enregistrer une copie avec les
+  élèves (pour garder un placement avant de le changer), ou créer un plan dans
+  la même salle avec les élèves à placer. Le plan affiché s'enregistre tout
+  seul à chaque modification.
+- Colonnes et rangs se règlent avec des boutons − et +.
+
 ## [1.10.1] - 2026-12-06
 
 ### Corrigé
@@ -215,6 +232,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.10.2]: https://github.com/Sousoute/classe-facile/compare/v1.10.1...v1.10.2
 [1.10.1]: https://github.com/Sousoute/classe-facile/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/Sousoute/classe-facile/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/Sousoute/classe-facile/compare/v1.8.0...v1.9.0
