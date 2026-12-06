@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.12.0" date="2026-12-06">
+      <description><p>Bibliothèque : livres et couvertures, prêts nominatifs par classe, retards et historique.</p></description>
+    </release>
     <release version="1.11.0" date="2026-12-06">
       <description><p>Fiches élèves : commentaire par élève, LSU en PDF par période, icône sans photo corrigée.</p></description>
     </release>
