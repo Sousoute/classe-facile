@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.9.0] - 2026-12-06
+
 ### Ajouté
 
 - **Couverture du livre** pour chaque QCM du rallye : affichée aux élèves sur
@@ -179,6 +181,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.9.0]: https://github.com/Sousoute/classe-facile/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/Sousoute/classe-facile/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/Sousoute/classe-facile/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/Sousoute/classe-facile/compare/v1.5.0...v1.6.0

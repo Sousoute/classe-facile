@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.9.0" date="2026-12-06">
+      <description><p>Rallye lecture : couverture du livre et questions lues par l’enseignant (enregistrement au micro ou fichier), avec temps d’écoute ajouté au temps de la question.</p></description>
+    </release>
     <release version="1.8.0" date="2026-12-06">
       <description><p>Nouvelle icône ; l’application installe son lanceur au premier démarrage depuis l’AppImage et peut être épinglée dans le Dash.</p></description>
     </release>
