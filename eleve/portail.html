@@ -49,6 +49,7 @@ label{display:block;font-weight:600;margin:16px 0 6px}
 .alert{margin-top:14px;padding:12px 14px;border-radius:12px;background:#FBEDEB;color:var(--red);font-weight:500}
 .q-meta{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft)}
 .timer{font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}.timer.low{color:#FF9A8F}
+.qtime{display:flex;align-items:center;gap:10px}.qbar{flex:1;height:6px;border-radius:3px;background:var(--slot);overflow:hidden}.qbar i{display:block;height:100%;width:100%;background:var(--gold);transition:width .2s linear}
 .hint{color:var(--muted);margin:0 0 6px}
 .choice{display:flex;gap:14px;align-items:center;min-height:58px;padding:12px 16px;border:2px solid var(--line);border-radius:14px;margin:10px 0;background:#fff;cursor:pointer;font-size:17px}
 .choice input{position:absolute;opacity:0;pointer-events:none}
@@ -132,48 +133,69 @@ function dashboard(){
   if(input){input.oninput=()=>{const pos=input.selectionStart;S.filter=input.value;dashboard();const again=document.querySelector('#filter');again.focus();again.setSelectionRange(pos,pos)}}
 }
 function tile(q){
-  const band=`<span class="band" style="background:${BANDS[q.id%BANDS.length]}"></span>`,meta=plural(q.questions,'question')+(q.timer_seconds?` · ${Math.ceil(q.timer_seconds/60)} min`:'');
+  const band=`<span class="band" style="background:${BANDS[q.id%BANDS.length]}"></span>`,lim=limits(q),meta=plural(q.questions,'question')+(lim?` · ${lim}`:'');
   if(q.done)return `<div class="tile">${band}<span class="in"><strong>${esc(q.title)}</strong><small>Lu</small><span class="sc">${q.score!=null?`${q.score}/${q.total}`:'Envoyé'}</span></span></div>`;
   return `<button class="tile" onclick="askStart(${q.id})">${band}<span class="in"><strong>${esc(q.title)}</strong><small>${meta}</small><span class="go">Commencer →</span></span></button>`}
 
+const clock=sec=>`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
+function limits(q){const out=[];if(q.timer_seconds)out.push(`${Math.ceil(q.timer_seconds/60)} min en tout`);if(q.question_seconds)out.push(`${q.question_seconds} s par question`);return out.join(' · ')}
 function askStart(id){
-  const q=S.me.quizzes.find(q=>q.id===id);
+  const q=S.me.quizzes.find(q=>q.id===id),lim=limits(q);
   sheet.innerHTML=`<div class="sheet" onclick="if(event.target===this)sheet.innerHTML=''"><div class="card" role="dialog" aria-modal="true" aria-labelledby="sh-t">
     <h2 id="sh-t">${esc(q.title)}</h2><p class="hint">Avant de commencer :</p>
-    <ul><li>${plural(q.questions,'question')}, envoyées à la fin.</li><li>Tu n’as <strong>qu’un essai</strong> : ta note part chez ton professeur.</li>${q.timer_seconds?`<li>Temps limité : ${Math.ceil(q.timer_seconds/60)} min.</li>`:''}</ul>
+    <ul><li>${plural(q.questions,'question')}, une par une. Impossible de revenir en arrière.</li><li>Tu n’as <strong>qu’un essai</strong> : ta note part chez ton professeur.</li>${lim?`<li><strong>Temps limité</strong> : ${lim}. Quand le temps est écoulé, ta réponse cochée est envoyée toute seule.</li>`:''}</ul>
     <div class="row"><button class="btn ghost" onclick="sheet.innerHTML=''">Plus tard</button><button class="btn" id="sh-go">C’est parti</button></div></div></div>`;
   const go=document.querySelector('#sh-go');go.focus();go.onclick=()=>startQuiz(id);
 }
 async function startQuiz(id){
   sheet.innerHTML='';
-  try{const d=await api('/api/start',{token:S.token,quiz:id});S.run={attempt:d.attempt,quiz:d.quiz,index:0,answers:[],deadline:d.quiz.time_limit_seconds?Date.now()+d.quiz.time_limit_seconds*1000:0};question()}
+  const meta=S.me.quizzes.find(q=>q.id===id);
+  try{const step=await api('/api/start',{token:S.token,quiz:id});S.run={meta,sending:false};show(step)}
   catch(e){if(e.status===401)return login(e.message);alert(e.message);refresh()}
 }
-
-function question(){
-  const R=S.run,q=R.quiz.questions[R.index],n=R.quiz.questions.length,multi=q.is_multi;
-  header(`<div class="q-meta"><span>Question ${R.index+1} sur ${n}</span>${R.deadline?'<span class="timer" id="timer">…</span>':''}</div>
-    <div class="segs" aria-hidden="true">${R.quiz.questions.map((_,i)=>`<span class="${i<R.index?'on':''}"${i===R.index?' style="background:#EEF4F1"':''}></span>`).join('')}</div>
-    <h1>${esc(q.prompt)}</h1><p class="sub">${esc(R.quiz.title)}</p>`,false);
-  app.innerHTML=`<p class="hint">${multi?'Plusieurs réponses possibles : coche toutes les bonnes.':'Une seule réponse.'}</p>
-  <div role="${multi?'group':'radiogroup'}" aria-label="Réponses">${q.choices.map((text,i)=>`<label class="choice${multi?' multi':''}"><input type="${multi?'checkbox':'radio'}" name="a" value="${q.choice_map[i]}"><span class="mark">${String.fromCharCode(65+i)}</span><span>${esc(text)}</span></label>`).join('')}</div>
-  <button class="btn wide" id="next" disabled>${R.index+1===n?'Terminer et envoyer':'Valider et continuer →'}</button>`;
-  const next=document.querySelector('#next'),picked=()=>[...document.querySelectorAll('input[name=a]:checked')].map(i=>Number(i.value));
+function show(step){
+  clearInterval(S.timer);
+  const R=S.run;R.attempt=step.attempt;R.title=step.title;R.total=step.total;R.sending=false;
+  if(step.result)return done(step);
+  const q=step.question,n=step.total,multi=q.is_multi,now=Date.now();
+  R.index=q.index;
+  R.qEnd=q.question_left!=null?now+q.question_left*1000:0;
+  R.tEnd=q.total_left!=null?now+q.total_left*1000:0;
+  const qLimit=R.meta&&R.meta.question_seconds||0;
+  header(`<div class="q-meta"><span>Question ${q.index+1} sur ${n}</span><span>${R.tEnd?'<span class="timer" id="tt" title="Temps restant pour le QCM">…</span>':''}</span></div>
+    <div class="segs" aria-hidden="true">${Array.from({length:n},(_,i)=>`<span class="${i<q.index?'on':''}"${i===q.index?' style="background:#EEF4F1"':''}></span>`).join('')}</div>
+    ${R.qEnd?`<div class="qtime"><div class="qbar"><i id="qbar"></i></div><span class="timer" id="qt">…</span></div>`:''}
+    <h1>${esc(q.prompt)}</h1><p class="sub">${esc(step.title)}</p>`,false);
+  app.innerHTML=`${step.late?'<div class="alert" style="margin:0 0 14px">Temps écoulé : ta réponse précédente n’a pas été comptée.</div>':''}
+  <p class="hint">${multi?'Plusieurs réponses possibles : coche toutes les bonnes.':'Une seule réponse.'}</p>
+  <div role="${multi?'group':'radiogroup'}" aria-label="Réponses">${q.choices.map((text,i)=>`<label class="choice${multi?' multi':''}"><input type="${multi?'checkbox':'radio'}" name="a" value="${i}"><span class="mark">${String.fromCharCode(65+i)}</span><span>${esc(text)}</span></label>`).join('')}</div>
+  <button class="btn wide" id="next" disabled>${q.index+1===n?'Terminer et envoyer':'Valider et continuer →'}</button><div id="msg"></div>`;
+  window.scrollTo(0,0);
+  const next=document.querySelector('#next');
   document.querySelectorAll('input[name=a]').forEach(i=>i.onchange=()=>{next.disabled=!picked().length});
-  next.onclick=()=>{const p=picked();if(!p.length)return;R.answers.push(p);if(R.index+1<n){R.index++;question();window.scrollTo(0,0)}else submit()};
-  clearInterval(S.timer);
-  if(R.deadline){const tick=()=>{const left=Math.max(0,Math.ceil((R.deadline-Date.now())/1000)),t=document.querySelector('#timer');if(t){t.textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;t.classList.toggle('low',left<=30)}if(left===0){clearInterval(S.timer);submit()}};tick();S.timer=setInterval(tick,250)}
+  next.onclick=()=>{if(picked().length)send()};
+  if(R.qEnd||R.tEnd){const tick=()=>{const now=Date.now(),ends=[R.qEnd,R.tEnd].filter(Boolean);
+      if(R.qEnd){const left=Math.max(0,Math.ceil((R.qEnd-now)/1000)),t=document.querySelector('#qt'),bar=document.querySelector('#qbar');
+        if(t){t.textContent=`${left} s`;t.classList.toggle('low',left<=5)}
+        if(bar&&qLimit)bar.style.width=`${Math.min(100,(R.qEnd-now)/(qLimit*10))}%`}
+      if(R.tEnd){const left=Math.max(0,Math.ceil((R.tEnd-now)/1000)),t=document.querySelector('#tt');if(t){t.textContent=clock(left);t.classList.toggle('low',left<=30)}}
+      if(Math.min(...ends)<=now){clearInterval(S.timer);send()}};
+    tick();S.timer=setInterval(tick,200)}
 }
-
-async function submit(){
-  clearInterval(S.timer);
-  const R=S.run,n=R.quiz.questions.length;while(R.answers.length<n)R.answers.push([]);
-  const canonical=Array(n);R.answers.forEach((a,display)=>{canonical[R.quiz.order[display]]=a});
-  app.innerHTML='<p class="empty">Envoi de tes réponses…</p>';
-  try{const r=await api('/api/submit',{attempt:R.attempt,answers:JSON.stringify(canonical)});S.run=null;
-    header(`<div class="result"><p class="sub">${esc(R.quiz.title)}</p><div class="big">${r.score}/${r.total}</div><h1>Livre validé !</h1></div>`,false);
-    app.innerHTML=`<div class="card"><p class="hint" style="margin:0">Ta note a été envoyée à ton professeur. Pour retenir ce que tu as lu, raconte l’histoire à quelqu’un ce soir en trois phrases.</p></div><button class="btn wide" onclick="refresh()">Retour à mes livres</button>`}
-  catch(e){app.innerHTML=`<div class="alert">${esc(e.message)}</div><p class="hint">Préviens ton professeur si le problème continue.</p><button class="btn wide ghost" onclick="refresh()">Retour à mes livres</button>`}
+function picked(){return [...document.querySelectorAll('input[name=a]:checked')].map(i=>Number(i.value))}
+async function send(){
+  const R=S.run;if(!R||R.sending)return;R.sending=true;clearInterval(S.timer);
+  const next=document.querySelector('#next'),msg=document.querySelector('#msg'),answer=picked();
+  if(next){next.disabled=true;next.textContent='Envoi…'}
+  try{show(await api('/api/answer',{attempt:R.attempt,index:R.index,answer:JSON.stringify(answer)}))}
+  catch(e){R.sending=false;if(e.status===401||e.status===403||e.status===409){alert(e.message);return refresh()}
+    if(msg)msg.innerHTML=`<div class="alert">${esc(e.message)}</div>`;
+    if(next){next.disabled=false;next.textContent='Réessayer l’envoi'}}
+}
+function done(step){
+  clearInterval(S.timer);S.run=null;const r=step.result;
+  header(`<div class="result"><p class="sub">${esc(step.title)}</p><div class="big">${r.score}/${r.total}</div><h1>Livre validé !</h1></div>`,false);
+  app.innerHTML=`${step.late?'<div class="alert" style="margin:0 0 14px">Le temps était écoulé : les questions sans réponse comptent faux.</div>':''}<div class="card"><p class="hint" style="margin:0">Ta note a été envoyée à ton professeur. Pour retenir ce que tu as lu, raconte l’histoire à quelqu’un ce soir en trois phrases.</p></div><button class="btn wide" onclick="refresh()">Retour à mes livres</button>`;
 }
 refresh();
 </script></body></html>

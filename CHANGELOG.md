@@ -5,6 +5,22 @@ Tous les changements notables de Classe Facile sont documentés ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+## [1.5.0] - 2026-12-06
+
+### Ajouté
+
+- **Limites de temps fiables pour le rallye** : temps total du QCM et temps par
+  question, réglables dans le détail de chaque livre (et à la création). C'est le
+  portail qui chronomètre : l'élève reçoit une question à la fois, une réponse
+  arrivée hors délai (au-delà de 5 s de tolérance) ne compte pas, et la réponse
+  cochée part toute seule quand le temps est écoulé.
+- Recharger la page reprend la tentative en cours au lieu de la recommencer
+  (on ne peut plus lire les questions puis revenir plus tard).
+- Import de plusieurs fichiers JSON à la fois ; un fichier peut contenir un QCM
+  ou une liste de QCM. Chaque question est vérifiée avant import.
+
 ## [1.4.0] - 2026-12-06
 
 ### Modifié
@@ -111,6 +127,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.5.0]: https://github.com/Sousoute/classe-facile/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/Sousoute/classe-facile/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Sousoute/classe-facile/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/Sousoute/classe-facile/compare/v1.2.0...v1.2.1

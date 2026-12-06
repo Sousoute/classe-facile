@@ -348,6 +348,7 @@ pub(crate) fn default_desk_id() -> u64 {
 pub(crate) struct Quiz {
     pub(crate) title: String,
     pub(crate) questions: Vec<Question>,
+    #[serde(default)]
     pub(crate) responses: Vec<Option<usize>>,
     #[serde(default)]
     pub(crate) published: bool,
@@ -359,8 +360,12 @@ pub(crate) struct Quiz {
     pub(crate) shuffle_questions: bool,
     #[serde(default)]
     pub(crate) shuffle_answers: bool,
+    /// Temps total du QCM en secondes (0 = sans limite).
     #[serde(default)]
     pub(crate) timer_seconds: u32,
+    /// Temps accordé à chaque question en secondes (0 = sans limite).
+    #[serde(default)]
+    pub(crate) question_seconds: u32,
     /// Identifiant stable, unique dans tout le fichier (0 = pas encore attribué).
     #[serde(default)]
     pub(crate) id: u64,
@@ -413,10 +418,53 @@ pub(crate) struct QuizResult {
 pub(crate) struct Question {
     pub(crate) prompt: String,
     pub(crate) choices: Vec<String>,
+    #[serde(default)]
     pub(crate) correct: usize,
     #[serde(default)]
     pub(crate) correct_answers: Vec<usize>,
 }
+/// Lit un fichier d’import : un QCM seul ou une liste de QCM. Chaque QCM est
+/// vérifié (titre, au moins une question, deux choix, bonnes réponses valides) et
+/// rendu « partageable » : ni identifiant, ni résultats, fermé aux élèves.
+pub(crate) fn parse_quiz_file(text: &str) -> Result<Vec<Quiz>, String> {
+    let quizzes = serde_json::from_str::<Vec<Quiz>>(text)
+        .or_else(|_| serde_json::from_str::<Quiz>(text).map(|quiz| vec![quiz]))
+        .map_err(|_| "fichier JSON de QCM illisible".to_owned())?;
+    if quizzes.is_empty() {
+        return Err("aucun QCM dans le fichier".into());
+    }
+    quizzes
+        .into_iter()
+        .map(|quiz| {
+            let mut quiz = quiz.shareable();
+            quiz.title = quiz.title.trim().to_owned();
+            if quiz.title.is_empty() {
+                return Err("un QCM n’a pas de titre".to_owned());
+            }
+            if quiz.questions.is_empty() {
+                return Err(format!("« {} » n’a aucune question", quiz.title));
+            }
+            for (n, question) in quiz.questions.iter_mut().enumerate() {
+                if question.correct_answers.is_empty() {
+                    question.correct_answers = vec![question.correct];
+                }
+                question.correct_answers.sort_unstable();
+                question.correct_answers.dedup();
+                let choices = question.choices.len();
+                if question.prompt.trim().is_empty()
+                    || choices < 2
+                    || question.correct_answers.iter().any(|&c| c >= choices)
+                {
+                    return Err(format!("« {} », question {} invalide", quiz.title, n + 1));
+                }
+                question.correct = question.correct_answers[0];
+            }
+            quiz.responses = vec![];
+            Ok(quiz)
+        })
+        .collect()
+}
+
 pub(crate) fn remove_student_records(
     class: &mut Classroom,
     index: usize,
@@ -638,6 +686,21 @@ fn migrate_records(data: &mut Data) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Les QCM fournis dans `qcm/` doivent rester importables tels quels.
+    #[test]
+    fn bundled_quiz_files_are_importable() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("qcm");
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "json") {
+                let text = std::fs::read_to_string(&path).unwrap();
+                let quizzes =
+                    parse_quiz_file(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                assert!(quizzes.iter().all(|q| q.questions.len() == 20));
+            }
+        }
+    }
 
     fn student(id: u64, first: &str, last: &str) -> Student {
         Student {
@@ -996,5 +1059,25 @@ mod tests {
         assert_eq!(class.wheel_excluded_ids, vec![11]);
         assert_eq!(class.plans[0].desk_positions[0].student_id, 0);
         assert_eq!(class.plans[0].desk_positions[1].student_id, 11);
+    }
+
+    #[test]
+    fn quiz_files_accept_one_quiz_or_a_list_and_reject_broken_questions() {
+        let one = r#"{"title":" Matilda ","questions":[{"prompt":"Qui ?","choices":["a","b"],"correct":1}],"portal":true,"id":7}"#;
+        let quizzes = parse_quiz_file(one).unwrap();
+        assert_eq!(quizzes[0].title, "Matilda");
+        assert_eq!(quizzes[0].questions[0].correct_answers, vec![1]);
+        assert!(!quizzes[0].portal, "un QCM importé reste fermé");
+        assert_eq!(quizzes[0].id, 0);
+        let list = format!("[{one},{one}]");
+        assert_eq!(parse_quiz_file(&list).unwrap().len(), 2);
+        let broken = r#"{"title":"X","questions":[{"prompt":"?","choices":["a","b"],"correct":0,"correct_answers":[3]}],"responses":[]}"#;
+        assert!(parse_quiz_file(broken).is_err());
+        assert!(parse_quiz_file("[]").is_err());
+        // Format minimal : seules les bonnes réponses multiples.
+        let minimal = r#"{"title":"Lion","questions":[{"prompt":"Qui ?","choices":["a","b","c"],"correct_answers":[0,2]}]}"#;
+        let quiz = &parse_quiz_file(minimal).unwrap()[0];
+        assert_eq!(quiz.questions[0].correct, 0);
+        assert!(parse_quiz_file("pas du json").is_err());
     }
 }

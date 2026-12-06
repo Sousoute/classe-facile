@@ -99,8 +99,15 @@ impl ClasseFacileApp {
                         "Mélanger l’ordre des questions",
                     );
                     ui.checkbox(&mut self.quiz_shuffle_answers, "Mélanger les réponses");
-                    ui.label("Minuteur (sec, 0 = sans limite)");
-                    ui.add(egui::TextEdit::singleline(&mut self.quiz_timer).desired_width(64.0));
+                    ui.label("Temps total (min)");
+                    ui.add(egui::TextEdit::singleline(&mut self.quiz_timer).desired_width(48.0))
+                        .on_hover_text("0 = sans limite");
+                    ui.label("Par question (s)");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.quiz_question_timer)
+                            .desired_width(48.0),
+                    )
+                    .on_hover_text("0 = sans limite");
                 });
                 ui.add_space(12.0);
                 ui.horizontal(|ui| {
@@ -196,7 +203,11 @@ impl ClasseFacileApp {
                             let questions = self.quiz_draft_questions.clone();
                             let shuffle_questions = self.quiz_shuffle_questions;
                             let shuffle_answers = self.quiz_shuffle_answers;
-                            let timer_seconds = self.quiz_timer.parse::<u32>().unwrap_or(0);
+                            let timer_seconds = parse_decimal(&self.quiz_timer)
+                                .map(|minutes| (minutes.max(0.0) * 60.0).round() as u32)
+                                .unwrap_or(0);
+                            let question_seconds =
+                                self.quiz_question_timer.trim().parse::<u32>().unwrap_or(0);
                             let folder = if self.selected_quiz_folder == "Tous les QCM" {
                                 None
                             } else {
@@ -214,6 +225,7 @@ impl ClasseFacileApp {
                                     shuffle_questions,
                                     shuffle_answers,
                                     timer_seconds,
+                                    question_seconds,
                                     id: 0,
                                     portal: false,
                                     attempts: vec![],
@@ -366,47 +378,61 @@ impl ClasseFacileApp {
         self.quiz_shuffle_questions = false;
         self.quiz_shuffle_answers = false;
         self.quiz_timer = "0".into();
+        self.quiz_question_timer = "0".into();
         self.quiz_draft_questions.clear();
         self.selected_quiz = Some(usize::MAX);
         self.quiz_result = None;
         self.quiz_preview_answers.clear();
     }
 
+    /// Importe un ou plusieurs fichiers JSON ; chacun peut contenir un QCM ou une liste de QCM.
     fn import_quiz_json(&mut self) {
-        if let Some(path) = rfd::FileDialog::new()
+        let Some(paths) = rfd::FileDialog::new()
             .add_filter("QCM JSON", &["json"])
-            .pick_file()
-        {
-            match fs::read_to_string(path)
-                .ok()
-                .and_then(|json| serde_json::from_str::<Quiz>(&json).ok())
-                .map(|quiz| quiz.shareable())
+            .pick_files()
+        else {
+            return;
+        };
+        let mut imported = Vec::new();
+        let mut rejected = Vec::new();
+        for path in paths {
+            let name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            match fs::read_to_string(&path)
+                .map_err(|e| e.to_string())
+                .and_then(|text| parse_quiz_file(&text))
             {
-                Some(mut quiz) => {
-                    if quiz.title.trim().is_empty() || quiz.questions.is_empty() {
-                        self.toast("Le fichier QCM ne contient ni titre ni questions valides.");
-                    } else {
-                        if quiz.questions.iter().any(|q| q.correct_answers.is_empty()) {
-                            for q in &mut quiz.questions {
-                                q.correct_answers = vec![q.correct];
-                            }
-                        }
-                        if let Some(c) = self.current_mut() {
-                            if c.quizzes
-                                .iter()
-                                .any(|existing| existing.title.eq_ignore_ascii_case(&quiz.title))
-                            {
-                                quiz.title = format!("{} (importé)", quiz.title);
-                            }
-                            c.quizzes.push(quiz);
-                        }
-                        save(&self.data);
-                        self.toast("QCM importé.");
-                    }
-                }
-                None => self.toast("Fichier JSON invalide."),
+                Ok(quizzes) => imported.extend(quizzes),
+                Err(reason) => rejected.push(format!("{name} : {reason}")),
             }
         }
+        let count = imported.len();
+        if count > 0 {
+            self.push_undo_snapshot();
+            if let Some(c) = self.current_mut() {
+                for mut quiz in imported {
+                    if c.quizzes
+                        .iter()
+                        .any(|existing| existing.title.eq_ignore_ascii_case(&quiz.title))
+                    {
+                        quiz.title = format!("{} (importé)", quiz.title);
+                    }
+                    c.quizzes.push(quiz);
+                }
+            }
+            save(&self.data);
+        }
+        let mut message = match count {
+            0 => "Aucun QCM importé.".to_owned(),
+            1 => "1 QCM importé (fermé aux élèves tant que vous ne l’ouvrez pas).".to_owned(),
+            n => format!("{n} QCM importés (fermés aux élèves tant que vous ne les ouvrez pas)."),
+        };
+        if !rejected.is_empty() {
+            message.push_str(&format!(" Ignoré : {}", rejected.join(" ; ")));
+        }
+        self.toast(message);
     }
 
     fn rallye_header(&mut self, ui: &mut egui::Ui, class_name: &str, quizzes: &[Quiz]) {
@@ -957,6 +983,12 @@ impl ClasseFacileApp {
                                     "{question_count} question{}",
                                     if question_count > 1 { "s" } else { "" }
                                 );
+                                if quiz.question_seconds > 0 {
+                                    meta.push_str(&format!(
+                                        " · {} s/question",
+                                        quiz.question_seconds
+                                    ));
+                                }
                                 if quiz.timer_seconds > 0 {
                                     meta.push_str(&format!(
                                         " · {} min",
@@ -1118,6 +1150,8 @@ impl ClasseFacileApp {
             .inner_margin(egui::Margin::same(14))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
+                self.quiz_timers(ui, i, quiz);
+                ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .add(egui::Button::new("Aperçu côté élève").fill(theme::selected_fill(dark)))
@@ -1269,6 +1303,74 @@ impl ClasseFacileApp {
                 self.portal_results(ui, i, quiz);
             });
         ui.add_space(6.0);
+    }
+
+    /// Limites de temps d’un livre, appliquées par le portail (pas par le navigateur).
+    fn quiz_timers(&mut self, ui: &mut egui::Ui, i: usize, quiz: &Quiz) {
+        let dark = self.dark_theme;
+        let mut minutes = quiz.timer_seconds.div_ceil(60);
+        let mut per_question = quiz.question_seconds;
+        let mut changed = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new("Limites de temps")
+                    .family(theme::bold())
+                    .color(theme::text(dark)),
+            );
+            ui.label("Temps total");
+            changed |= ui
+                .add(
+                    egui::DragValue::new(&mut minutes)
+                        .range(0..=180)
+                        .speed(0.2)
+                        .custom_formatter(|n, _| {
+                            if n == 0.0 {
+                                "sans limite".into()
+                            } else {
+                                format!("{n} min")
+                            }
+                        }),
+                )
+                .on_hover_text("Glissez ou cliquez pour saisir. 0 = sans limite.")
+                .changed();
+            ui.label("Par question");
+            changed |= ui
+                .add(
+                    egui::DragValue::new(&mut per_question)
+                        .range(0..=600)
+                        .speed(0.5)
+                        .custom_formatter(|n, _| {
+                            if n == 0.0 {
+                                "sans limite".into()
+                            } else {
+                                format!("{n} s")
+                            }
+                        }),
+                )
+                .on_hover_text("Glissez ou cliquez pour saisir. 0 = sans limite.")
+                .changed();
+        });
+        let questions = quiz.questions.len() as u32;
+        let hint = match (minutes, per_question) {
+            (0, 0) => "Aucune limite : l’élève prend le temps qu’il veut.".to_owned(),
+            (0, s) => format!(
+                "Chaque question se ferme après {s} s (au plus {} min au total). Une question non validée à temps compte faux.",
+                (s * questions).div_ceil(60)
+            ),
+            (m, 0) => {
+                format!("Le QCM se ferme après {m} min ; les questions sans réponse comptent faux.")
+            }
+            (m, s) => format!("{s} s par question et {m} min au maximum pour l’ensemble."),
+        };
+        ui.label(RichText::new(hint).size(12.0).color(theme::muted(dark)));
+        if changed {
+            if let Some(target) = self.current_mut().and_then(|c| c.quizzes.get_mut(i)) {
+                target.timer_seconds = minutes * 60;
+                target.question_seconds = per_question;
+            }
+            save(&self.data);
+            self.sync_portal(true);
+        }
     }
 
     fn recent_answers(&self, ui: &mut egui::Ui, quizzes: &[Quiz], students: &[(u64, String)]) {
