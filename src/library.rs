@@ -1,0 +1,390 @@
+//! Bibliothèque de la classe : les livres (du rallye lecture ou non), leurs
+//! exemplaires, et les prêts aux élèves.
+//!
+//! La bibliothèque est commune à toutes les classes : ce sont les mêmes livres
+//! physiques. Chaque prêt garde le nom de l'élève et de sa classe tels qu'ils
+//! étaient au moment du prêt : l'historique reste lisible même si l'élève est
+//! supprimé ou change de classe l'année suivante.
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct Library {
+    #[serde(default)]
+    pub(crate) books: Vec<Book>,
+    #[serde(default)]
+    pub(crate) loans: Vec<Loan>,
+    #[serde(default = "first_id")]
+    pub(crate) next_id: u64,
+    /// Durée d'un prêt, en jours.
+    #[serde(default = "default_loan_days")]
+    pub(crate) loan_days: u32,
+}
+
+impl Default for Library {
+    fn default() -> Self {
+        Self {
+            books: vec![],
+            loans: vec![],
+            next_id: first_id(),
+            loan_days: default_loan_days(),
+        }
+    }
+}
+
+fn first_id() -> u64 {
+    1
+}
+fn default_loan_days() -> u32 {
+    21
+}
+fn one() -> u32 {
+    1
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub(crate) struct Book {
+    pub(crate) id: u64,
+    pub(crate) title: String,
+    #[serde(default)]
+    pub(crate) author: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) isbn: String,
+    #[serde(default)]
+    pub(crate) cover: Option<String>,
+    /// Nombre d'exemplaires possédés.
+    #[serde(default = "one")]
+    pub(crate) copies: u32,
+    /// Livre du rallye lecture.
+    #[serde(default)]
+    pub(crate) rally: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) note: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub(crate) struct Loan {
+    pub(crate) id: u64,
+    pub(crate) book_id: u64,
+    pub(crate) student_id: u64,
+    pub(crate) student_name: String,
+    pub(crate) class_name: String,
+    /// Dates au format AAAA-MM-JJ.
+    pub(crate) out: String,
+    pub(crate) due: String,
+    #[serde(default)]
+    pub(crate) back: Option<String>,
+}
+
+impl Loan {
+    pub(crate) fn is_open(&self) -> bool {
+        self.back.is_none()
+    }
+    /// Jours de retard (0 si dans les temps ou rendu).
+    pub(crate) fn days_late(&self, today: &str) -> i64 {
+        match (self.is_open(), parse_date(&self.due), parse_date(today)) {
+            (true, Some(due), Some(today)) => (today - due).max(0),
+            _ => 0,
+        }
+    }
+}
+
+pub(crate) struct Borrower<'a> {
+    pub(crate) id: u64,
+    pub(crate) name: String,
+    pub(crate) class_name: &'a str,
+}
+
+impl Library {
+    pub(crate) fn book(&self, id: u64) -> Option<&Book> {
+        self.books.iter().find(|b| b.id == id)
+    }
+
+    pub(crate) fn open_loans(&self, book_id: u64) -> impl Iterator<Item = &Loan> {
+        self.loans
+            .iter()
+            .filter(move |l| l.book_id == book_id && l.is_open())
+    }
+
+    pub(crate) fn available(&self, book_id: u64) -> u32 {
+        let copies = self.book(book_id).map_or(0, |b| b.copies);
+        copies.saturating_sub(self.open_loans(book_id).count() as u32)
+    }
+
+    pub(crate) fn loans_of_student(&self, student_id: u64) -> impl Iterator<Item = &Loan> {
+        self.loans
+            .iter()
+            .filter(move |l| l.student_id == student_id && l.is_open())
+    }
+
+    pub(crate) fn add_book(&mut self, mut book: Book) -> u64 {
+        book.id = self.next_id;
+        book.copies = book.copies.max(1);
+        self.next_id += 1;
+        self.books.push(book);
+        self.next_id - 1
+    }
+
+    /// Prête un exemplaire. Refuse s'il n'en reste plus, ou si l'élève a déjà ce livre.
+    pub(crate) fn lend(
+        &mut self,
+        book_id: u64,
+        student: &Borrower,
+        today: &str,
+    ) -> Result<u64, String> {
+        if self.book(book_id).is_none() {
+            return Err("livre introuvable".into());
+        }
+        if self.open_loans(book_id).any(|l| l.student_id == student.id) {
+            return Err(format!("{} a déjà ce livre", student.name));
+        }
+        if self.available(book_id) == 0 {
+            return Err("plus aucun exemplaire disponible".into());
+        }
+        let due = parse_date(today)
+            .map(|d| format_iso(d + self.loan_days as i64))
+            .unwrap_or_else(|| today.to_owned());
+        let id = self.next_id;
+        self.next_id += 1;
+        self.loans.push(Loan {
+            id,
+            book_id,
+            student_id: student.id,
+            student_name: student.name.clone(),
+            class_name: student.class_name.to_owned(),
+            out: today.to_owned(),
+            due,
+            back: None,
+        });
+        Ok(id)
+    }
+
+    pub(crate) fn give_back(&mut self, loan_id: u64, today: &str) {
+        if let Some(loan) = self.loans.iter_mut().find(|l| l.id == loan_id) {
+            loan.back = Some(today.to_owned());
+        }
+    }
+
+    /// Supprime un livre et son historique. Refusé tant qu'un exemplaire est prêté.
+    pub(crate) fn remove_book(&mut self, book_id: u64) -> Result<(), String> {
+        let out = self.open_loans(book_id).count();
+        if out > 0 {
+            return Err(format!(
+                "{out} exemplaire{} encore prêté{} : faites-le rendre d’abord",
+                plural(out),
+                plural(out)
+            ));
+        }
+        self.books.retain(|b| b.id != book_id);
+        self.loans.retain(|l| l.book_id != book_id);
+        Ok(())
+    }
+
+    /// Ajoute les livres des QCM du rallye (titre et couverture) qui ne sont pas
+    /// encore dans la bibliothèque. Rend le nombre de livres ajoutés.
+    pub(crate) fn import_rally<'a>(
+        &mut self,
+        quizzes: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
+    ) -> usize {
+        let mut added = 0;
+        for (title, cover) in quizzes {
+            let title = title.trim();
+            if title.is_empty() {
+                continue;
+            }
+            let key = normalize(title);
+            if let Some(book) = self.books.iter_mut().find(|b| normalize(&b.title) == key) {
+                book.rally = true;
+                if book.cover.is_none() {
+                    book.cover = cover.map(str::to_owned);
+                }
+                continue;
+            }
+            self.add_book(Book {
+                title: title.to_owned(),
+                cover: cover.map(str::to_owned),
+                copies: 1,
+                rally: true,
+                ..Default::default()
+            });
+            added += 1;
+        }
+        added
+    }
+}
+
+/// Pour comparer des titres : minuscules, sans accents ni ponctuation.
+pub(crate) fn normalize(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'à' | 'â' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' => 'i',
+            'ô' | 'ö' => 'o',
+            'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            c if c.is_alphanumeric() => c,
+            _ => ' ',
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn plural(n: usize) -> &'static str {
+    if n > 1 { "s" } else { "" }
+}
+
+// ── Dates (sans dépendance) : jours depuis le 1er janvier 1970 ──────────────
+
+/// Algorithme de Howard Hinnant.
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+pub(crate) fn parse_date(iso: &str) -> Option<i64> {
+    let mut parts = iso.split('-').map(|p| p.parse::<i64>().ok());
+    let (y, m, d) = (parts.next()??, parts.next()??, parts.next()??);
+    ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| days_from_civil(y, m, d))
+}
+
+fn format_iso(days: i64) -> String {
+    let (y, m, d) = civil_from_days(days);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Date du jour (heure de Paris approchée : UTC + 1 h, + 2 h en été).
+pub(crate) fn today() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or_default();
+    let utc_day = secs.div_euclid(86_400);
+    let (_, m, _) = civil_from_days(utc_day);
+    let offset = if (4..=10).contains(&m) { 7_200 } else { 3_600 };
+    format_iso((secs + offset).div_euclid(86_400))
+}
+
+/// « 2026-12-06 » → « 06/12/2026 ».
+pub(crate) fn display_date(iso: &str) -> String {
+    match parse_date(iso).map(civil_from_days) {
+        Some((y, m, d)) => format!("{d:02}/{m:02}/{y}"),
+        None => iso.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lea() -> Borrower<'static> {
+        Borrower {
+            id: 7,
+            name: "Léa Martin".into(),
+            class_name: "6e A",
+        }
+    }
+
+    #[test]
+    fn dates_round_trip_and_count_days() {
+        for iso in ["1970-01-01", "2024-02-29", "2026-12-06", "2027-03-01"] {
+            assert_eq!(format_iso(parse_date(iso).unwrap()), iso);
+        }
+        assert_eq!(
+            parse_date("2027-01-01").unwrap() - parse_date("2026-12-06").unwrap(),
+            26
+        );
+        assert_eq!(display_date("2026-12-06"), "06/12/2026");
+        assert!(parse_date("pas une date").is_none());
+        assert_eq!(today().len(), 10);
+    }
+
+    #[test]
+    fn lending_respects_copies_and_due_date() {
+        let mut lib = Library::default();
+        let book = lib.add_book(Book {
+            title: "Contes du Japon".into(),
+            copies: 2,
+            ..Default::default()
+        });
+        let loan = lib.lend(book, &lea(), "2026-12-06").unwrap();
+        assert_eq!(lib.loans[0].due, "2026-12-27", "3 semaines par défaut");
+        assert_eq!(lib.available(book), 1);
+        assert!(
+            lib.lend(book, &lea(), "2026-12-06").is_err(),
+            "déjà emprunté"
+        );
+        let other = Borrower {
+            id: 8,
+            name: "Rayan".into(),
+            class_name: "6e A",
+        };
+        lib.lend(book, &other, "2026-12-06").unwrap();
+        let third = Borrower {
+            id: 9,
+            name: "Nour".into(),
+            class_name: "6e B",
+        };
+        assert!(
+            lib.lend(book, &third, "2026-12-06").is_err(),
+            "plus d'exemplaire"
+        );
+        assert_eq!(lib.loans[0].days_late("2027-01-02"), 6);
+        lib.give_back(loan, "2027-01-02");
+        assert_eq!(
+            lib.loans[0].days_late("2027-01-10"),
+            0,
+            "rendu : plus de retard"
+        );
+        assert_eq!(lib.available(book), 1);
+        assert!(
+            lib.remove_book(book).is_err(),
+            "un exemplaire est encore prêté"
+        );
+    }
+
+    #[test]
+    fn rally_books_are_imported_once_with_their_cover() {
+        let mut lib = Library::default();
+        lib.add_book(Book {
+            title: "Les Contes du Japon".into(),
+            ..Default::default()
+        });
+        let added = lib.import_rally([
+            ("Les contes du Japon", Some("/c/japon.jpg")),
+            ("Le Petit Prince", None),
+            ("  ", None),
+            ("Le petit prince !", None),
+        ]);
+        assert_eq!(added, 1);
+        assert_eq!(lib.books.len(), 2);
+        assert!(lib.books[0].rally);
+        assert_eq!(lib.books[0].cover.as_deref(), Some("/c/japon.jpg"));
+    }
+
+    #[test]
+    fn old_data_files_without_library_still_load() {
+        let lib: Library = serde_json::from_str("{}").unwrap();
+        assert_eq!(lib.loan_days, 21);
+        assert_eq!(lib.next_id, 1);
+    }
+}

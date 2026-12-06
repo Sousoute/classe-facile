@@ -234,6 +234,7 @@ impl ClasseFacileApp {
         }
         egui::ScrollArea::vertical().show(ui, |ui| {
             for (id, student) in students {
+                let student_id = student.id;
                 let Student {
                     first,
                     last,
@@ -248,7 +249,7 @@ impl ClasseFacileApp {
                         self.show_photo(ui, photo.as_deref(), 58.0);
                         ui.add_space(10.0);
                         // Place gardée à droite pour les boutons (Modifier, Supprimer, LSU).
-                        let buttons = 230.0 + 78.0 * lsu.len() as f32;
+                        let buttons = 230.0 + 78.0 * lsu.len() as f32 + 130.0;
                         let text_width = (ui.available_width() - buttons).max(120.0);
                         ui.vertical(|ui| {
                             ui.set_max_width(text_width);
@@ -298,6 +299,37 @@ impl ClasseFacileApp {
                             {
                                 self.student_delete_pending = Some(id);
                                 self.delete_student_confirmed = false;
+                            }
+                            let borrowed: Vec<String> = self
+                                .data
+                                .library
+                                .loans_of_student(student_id)
+                                .map(|loan| {
+                                    let title = self
+                                        .data
+                                        .library
+                                        .book(loan.book_id)
+                                        .map_or("Livre", |b| b.title.as_str());
+                                    format!(
+                                        "{title} — à rendre le {}",
+                                        crate::library::display_date(&loan.due)
+                                    )
+                                })
+                                .collect();
+                            if !borrowed.is_empty() {
+                                let dark = ui.visuals().dark_mode;
+                                let n = borrowed.len();
+                                ui.label(
+                                    RichText::new(format!(
+                                        " {n} livre{} emprunté{} ",
+                                        if n > 1 { "s" } else { "" },
+                                        if n > 1 { "s" } else { "" }
+                                    ))
+                                    .size(12.0)
+                                    .color(theme::warn_text(dark))
+                                    .background_color(theme::warn_fill(dark)),
+                                )
+                                .on_hover_text(borrowed.join("\n"));
                             }
                             for file in lsu.iter().rev() {
                                 let exists = Path::new(&file.path).is_file();

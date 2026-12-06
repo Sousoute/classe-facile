@@ -19,6 +19,9 @@ pub(crate) struct Data {
     /// Phrase prononcée à l'ouverture (« Bienvenue, Madame Dupont »).
     #[serde(default = "default_welcome")]
     pub(crate) welcome_text: String,
+    /// Bibliothèque commune à toutes les classes : livres et prêts.
+    #[serde(default)]
+    pub(crate) library: crate::library::Library,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Classroom {
@@ -187,6 +190,7 @@ impl Default for Data {
             portal_port: default_portal_port(),
             voice_enabled: true,
             welcome_text: default_welcome(),
+            library: Default::default(),
         }
     }
 }
