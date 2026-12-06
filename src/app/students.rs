@@ -66,6 +66,34 @@ impl ClasseFacileApp {
                         egui::TextEdit::singleline(&mut self.draft.last)
                             .hint_text("Saisir le nom de famille"),
                     );
+                    ui.add_space(8.0);
+                    ui.label("Prononciation du prénom (facultatif)");
+                    ui.horizontal(|ui| {
+                        let listen = 96.0;
+                        ui.add_sized(
+                            [ui.available_width() - listen - 8.0, 38.0],
+                            egui::TextEdit::singleline(&mut self.draft.spoken)
+                                .hint_text("Écrire le prénom comme il se dit, ex. « Soukaïna »"),
+                        );
+                        let text = voice::spoken_name(&self.draft.first, &self.draft.spoken);
+                        if ui
+                            .add_enabled(
+                                self.voice.available() && !text.is_empty(),
+                                egui::Button::new("Écouter").min_size(Vec2::new(listen, 38.0)),
+                            )
+                            .on_disabled_hover_text("La voix n’est pas disponible sur cet ordinateur.")
+                            .clicked()
+                        {
+                            self.voice.say(&text);
+                        }
+                    });
+                    ui.label(
+                        RichText::new(
+                            "Si la voix écorche le prénom, écrivez-le ici tel qu’il se prononce. Ce n’est jamais affiché.",
+                        )
+                        .size(12.0)
+                        .color(MUTED),
+                    );
                 });
                 ui.add_space(14.0);
                 ui.horizontal(|ui| {
@@ -113,6 +141,7 @@ impl ClasseFacileApp {
                         if !first.is_empty() && !last.is_empty() {
                             self.push_undo_snapshot();
                             let photo = self.draft.photo.clone();
+                            let spoken = self.draft.spoken.trim().to_owned();
                             let edit_index = self.edit_student;
                             let new_id = self.data.next_student_id;
                             self.data.next_student_id = self.data.next_student_id.saturating_add(1);
@@ -122,6 +151,7 @@ impl ClasseFacileApp {
                                     student.first = first;
                                     student.last = last;
                                     student.photo = photo;
+                                    student.spoken = spoken;
                                 } else {
                                     c.students.push(Student {
                                         id: new_id,
@@ -129,6 +159,7 @@ impl ClasseFacileApp {
                                         last,
                                         photo,
                                         access_code: generate_access_code(),
+                                        spoken,
                                     });
                                 }
                             }
@@ -168,7 +199,15 @@ impl ClasseFacileApp {
                             .to_lowercase()
                             .contains(&q)
                     })
-                    .map(|(i, s)| (i, s.first.clone(), s.last.clone(), s.photo.clone()))
+                    .map(|(i, s)| {
+                        (
+                            i,
+                            s.first.clone(),
+                            s.last.clone(),
+                            s.photo.clone(),
+                            s.spoken.clone(),
+                        )
+                    })
                     .collect::<Vec<_>>()
             })
             .unwrap_or_default();
@@ -193,7 +232,7 @@ impl ClasseFacileApp {
             });
         }
         egui::ScrollArea::vertical().show(ui, |ui| {
-            for (id, first, last, photo) in students {
+            for (id, first, last, photo, spoken) in students {
                 Self::card(ui, |ui| {
                     ui.horizontal(|ui| {
                         self.show_photo(ui, photo.as_deref(), 58.0);
@@ -213,6 +252,7 @@ impl ClasseFacileApp {
                                     first: first.clone(),
                                     last: last.clone(),
                                     photo: photo.clone(),
+                                    spoken: spoken.clone(),
                                 };
                                 self.edit_student = Some(id);
                                 self.student_form_edit = true;

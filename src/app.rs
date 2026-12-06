@@ -3,7 +3,7 @@ use crate::model::*;
 use crate::stats::*;
 use crate::storage::*;
 use crate::theme::{self, ACCENT, ACCENT_WASH, BACKGROUND, GREEN, INK, MUTED};
-use crate::{server, wheel};
+use crate::{server, voice, wheel};
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, RichText, Stroke, Vec2};
 use std::{
     fs,
@@ -93,6 +93,7 @@ pub(crate) struct StudentDraft {
     first: String,
     last: String,
     photo: Option<String>,
+    spoken: String,
 }
 pub(crate) struct ClasseFacileApp {
     data: Data,
@@ -196,6 +197,7 @@ pub(crate) struct ClasseFacileApp {
     wheel_winner_id: Option<u64>,
     wheel_angle: f32,
     wheel_elapsed_ids: Vec<u64>,
+    voice: voice::Voice,
 }
 impl Default for ClasseFacileApp {
     fn default() -> Self {
@@ -302,9 +304,13 @@ impl Default for ClasseFacileApp {
             wheel_winner_id: None,
             wheel_angle: 0.0,
             wheel_elapsed_ids: vec![],
+            voice: voice::Voice::start(),
         };
         if app.data.portal_enabled {
             app.start_portal();
+        }
+        if app.data.voice_enabled {
+            app.voice.say(&app.data.welcome_text);
         }
         app
     }

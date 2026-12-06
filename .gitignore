@@ -5,3 +5,5 @@
 /AppDir/.DirIcon
 /Classe-Facile-*.AppImage
 *.tmp
+/AppDir/usr/lib/piper/
+/echantillons-voix/

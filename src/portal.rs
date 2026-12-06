@@ -740,6 +740,7 @@ mod tests {
                 last: "Lovelace".into(),
                 photo: None,
                 access_code: "ABC23".into(),
+                spoken: String::new(),
             },
             Student {
                 id: 2,
@@ -747,6 +748,7 @@ mod tests {
                 last: "Turing".into(),
                 photo: None,
                 access_code: "XYZ45".into(),
+                spoken: String::new(),
             },
         ];
         let question = |correct| Question {
@@ -778,6 +780,7 @@ mod tests {
             last: "Hopper".into(),
             photo: None,
             access_code: "QQQ77".into(),
+            spoken: String::new(),
         }];
         other.quizzes = vec![Quiz {
             id: 20,

@@ -7,6 +7,16 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- **Voix** : une voix féminine posée prononce un message d'accueil à
+  l'ouverture (texte réglable dans Paramètres → Voix, ex. « Bienvenue,
+  Madame Dupont ») et annonce le prénom de l'élève tiré par la roulette.
+  Synthèse entièrement hors ligne (Piper, voix française « siwis ») livrée
+  dans l'AppImage : aucun nom ne quitte l'ordinateur.
+- Fiche élève : champ facultatif « Prononciation du prénom », avec un bouton
+  Écouter, pour corriger un prénom que la voix écorche.
+
 ## [1.6.0] - 2026-12-06
 
 ### Modifié

@@ -272,6 +272,15 @@ impl ClasseFacileApp {
 
         if spin_requested {
             self.start_spin(&ids);
+            // Le gagnant est connu dès le départ : on prépare sa voix pendant que la roue
+            // tourne, pour que le prénom tombe pile à l'arrêt.
+            if let Some((_, _, _, id)) = self.wheel_spin
+                && self.data.voice_enabled
+                && let Some(student) = class.students.iter().find(|s| s.id == id)
+            {
+                self.voice
+                    .prepare(&voice::spoken_name(&student.first, &student.spoken));
+            }
         }
         if let Some(id) = restore {
             self.push_undo_snapshot();
@@ -293,12 +302,16 @@ impl ClasseFacileApp {
             save(&self.data);
         }
         if let Some(id) = finished {
-            let winner_name = class
-                .students
-                .iter()
-                .find(|student| student.id == id)
+            let winner = class.students.iter().find(|student| student.id == id);
+            let winner_name = winner
                 .map(|student| format!("{} {}", student.first, student.last))
                 .unwrap_or_else(|| "Élève".into());
+            if let Some(student) = winner
+                && self.data.voice_enabled
+            {
+                self.voice
+                    .say(&voice::spoken_name(&student.first, &student.spoken));
+            }
             // Le gagnant sort du tirage tout de suite, mais reste affiché sur la roue
             // jusqu'au tirage suivant.
             self.push_undo_snapshot();
@@ -309,6 +322,53 @@ impl ClasseFacileApp {
             self.wheel_winner_id = Some(id);
             self.wheel_elapsed_ids.push(id);
             self.toast(format!("La roulette a choisi {winner_name} !"));
+        }
+    }
+}
+
+impl ClasseFacileApp {
+    /// Section « Voix » de la fenêtre Paramètres.
+    pub(crate) fn voice_settings(&mut self, ui: &mut egui::Ui) {
+        ui.label(RichText::new("Voix").family(theme::bold()));
+        if !self.voice.available() {
+            ui.label(
+                RichText::new(
+                    "La voix est livrée avec l’AppImage ; elle n’est pas disponible dans cette version.",
+                )
+                .color(MUTED),
+            );
+            return;
+        }
+        let mut changed = ui
+            .checkbox(
+                &mut self.data.voice_enabled,
+                "Message d’accueil et prénom annoncé par la roulette",
+            )
+            .changed();
+        ui.add_enabled_ui(self.data.voice_enabled, |ui| {
+            ui.label("Message d’accueil à l’ouverture");
+            ui.horizontal(|ui| {
+                changed |= ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.data.welcome_text)
+                            .hint_text("Bienvenue, Madame Dupont")
+                            .desired_width(260.0),
+                    )
+                    .changed();
+                if ui.button("Écouter").clicked() {
+                    self.voice.say(&self.data.welcome_text);
+                }
+            });
+            ui.label(
+                RichText::new(
+                    "La voix est synthétisée sur cet ordinateur : aucun nom ne part sur Internet.",
+                )
+                .size(12.0)
+                .color(MUTED),
+            );
+        });
+        if changed {
+            save(&self.data);
         }
     }
 }
