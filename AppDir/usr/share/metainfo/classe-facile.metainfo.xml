@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.11.0" date="2026-12-06">
+      <description><p>Fiches élèves : commentaire par élève, LSU en PDF par période, icône sans photo corrigée.</p></description>
+    </release>
     <release version="1.10.2" date="2026-12-06">
       <description><p>Plans de classe : renommer, enregistrer une copie ; menus qui ne se ferment plus quand on clique dedans.</p></description>
     </release>
