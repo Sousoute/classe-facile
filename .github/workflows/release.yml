@@ -98,3 +98,25 @@ jobs:
           files: |
             Classe-Facile-*.AppImage
             Classe-Facile-*.AppImage.sha256
+
+  dmg:
+    # Après l'AppImage : la release existe déjà, on y ajoute la version Mac.
+    needs: [version, appimage]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build DMG
+        run: ./scripts/build-dmg.sh
+      - name: Checksum
+        run: shasum -a 256 Classe-Facile-macOS.dmg | tee Classe-Facile-macOS.dmg.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          files: |
+            Classe-Facile-macOS.dmg
+            Classe-Facile-macOS.dmg.sha256

@@ -35,3 +35,23 @@ jobs:
           name: echantillons-voix
           path: echantillons-voix/*.wav
           retention-days: 14
+
+  macos:
+    # Construit le DMG pour Mac et le dépose dans les artefacts du workflow.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests (dont la voix du Mac)
+        run: cargo test --locked -- --nocapture
+        env:
+          CLASSE_FACILE_VOICE_SAMPLE: ${{ github.workspace }}/voix-mac.aiff
+      - run: ./scripts/build-dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: classe-facile-macos
+          path: |
+            Classe-Facile-macOS.dmg
+            voix-mac.aiff
+          retention-days: 14

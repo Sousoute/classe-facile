@@ -7,6 +7,19 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.10.0] - 2026-12-06
+
+### Ajouté
+
+- **Version Mac** (`Classe-Facile-macOS.dmg`), pour les Mac Apple Silicon et
+  Intel (macOS 11 ou plus récent), publiée avec chaque version à côté de
+  l'AppImage. Sur Mac, la voix est celle du système (Audrey ou Aurélie si
+  elles ont été téléchargées dans Réglages Système, sinon Amélie, voix
+  québécoise installée d'office) et le mot de passe
+  du stockage chiffré est demandé dans une fenêtre macOS. L'enregistrement au
+  micro intégré n'existe pas sur Mac : enregistrez avec Dictaphone ou
+  QuickTime, puis importez le fichier.
+
 ## [1.9.0] - 2026-12-06
 
 ### Ajouté
@@ -181,6 +194,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.10.0]: https://github.com/Sousoute/classe-facile/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/Sousoute/classe-facile/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/Sousoute/classe-facile/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/Sousoute/classe-facile/compare/v1.6.0...v1.7.0

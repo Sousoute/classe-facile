@@ -38,6 +38,18 @@ pub(crate) fn window_icon() -> Option<eframe::egui::IconData> {
     })
 }
 
+/// Ouvre un fichier avec l'application par défaut (navigateur, lecteur…).
+pub(crate) fn open_with_system(path: impl AsRef<Path>) {
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let _ = std::process::Command::new(opener)
+        .arg(path.as_ref())
+        .spawn();
+}
+
 /// Guillemets selon la spécification freedesktop pour la clé `Exec`.
 fn quote_exec(path: &Path) -> String {
     let raw = path.to_string_lossy();

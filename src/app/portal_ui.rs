@@ -145,7 +145,7 @@ impl ClasseFacileApp {
         };
         match fs::write(&path, html) {
             Ok(()) => {
-                let _ = std::process::Command::new("xdg-open").arg(&path).spawn();
+                crate::desktop::open_with_system(&path);
                 self.toast("Cartes enregistrées : imprimez-les depuis le navigateur.");
             }
             Err(error) => self.toast(format!("Enregistrement impossible : {error}")),

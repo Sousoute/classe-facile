@@ -47,7 +47,7 @@ pub(crate) fn store_password() -> &'static Mutex<Option<String>> {
 }
 pub(crate) fn load() -> Data {
     let result = if secure_store_exists() {
-        let password=std::process::Command::new("zenity").args(["--password","--title=Déverrouiller Classe Facile","--text=Saisissez le mot de passe. En cas de perte, les données sont irrécupérables."]).output().ok().filter(|output|output.status.success()).map(|output|String::from_utf8_lossy(&output.stdout).trim().to_owned());
+        let password = ask_password();
         let Some(password) = password else {
             set_storage_alert(
                 "Déverrouillage annulé : aucune donnée chiffrée n’a été chargée.".into(),
@@ -241,6 +241,43 @@ pub(crate) fn decrypt_store(bytes: &[u8], password: &[u8]) -> Option<Vec<u8>> {
         .ok()?
         .decrypt(XNonce::from_slice(nonce), &bytes[46..])
         .ok()
+}
+
+/// Demande le mot de passe du stockage chiffré dans une fenêtre du système
+/// (zenity sous Linux, boîte de dialogue AppleScript sous macOS).
+fn ask_password() -> Option<String> {
+    const TITLE: &str = "Déverrouiller Classe Facile";
+    const TEXT: &str =
+        "Saisissez le mot de passe. En cas de perte, les données sont irrécupérables.";
+    let mut command = if cfg!(target_os = "macos") {
+        let mut c = std::process::Command::new("osascript");
+        c.args([
+            "-e",
+            &format!(
+                "display dialog \"{TEXT}\" default answer \"\" with hidden answer with title \"{TITLE}\""
+            ),
+            "-e",
+            "text returned of result",
+        ]);
+        c
+    } else {
+        let mut c = std::process::Command::new("zenity");
+        c.args([
+            "--password",
+            &format!("--title={TITLE}"),
+            &format!("--text={TEXT}"),
+        ]);
+        c
+    };
+    command
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| {
+            String::from_utf8_lossy(&output.stdout)
+                .trim_end_matches('\n')
+                .to_owned()
+        })
 }
 
 #[cfg(test)]

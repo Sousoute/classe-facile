@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.10.0" date="2026-12-06">
+      <description><p>Version Mac (DMG universel Apple Silicon et Intel), publiée avec l’AppImage.</p></description>
+    </release>
     <release version="1.9.0" date="2026-12-06">
       <description><p>Rallye lecture : couverture du livre et questions lues par l’enseignant (enregistrement au micro ou fichier), avec temps d’écoute ajouté au temps de la question.</p></description>
     </release>
