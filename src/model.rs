@@ -13,6 +13,12 @@ pub(crate) struct Data {
     pub(crate) portal_enabled: bool,
     #[serde(default = "default_portal_port")]
     pub(crate) portal_port: u16,
+    /// Voix d'accueil et annonce du prénom tiré par la roulette.
+    #[serde(default = "default_true")]
+    pub(crate) voice_enabled: bool,
+    /// Phrase prononcée à l'ouverture (« Bienvenue, Madame Dupont »).
+    #[serde(default = "default_welcome")]
+    pub(crate) welcome_text: String,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Classroom {
@@ -53,6 +59,9 @@ pub(crate) struct Student {
     /// Code personnel saisi par l’élève sur le portail QCM.
     #[serde(default)]
     pub(crate) access_code: String,
+    /// Prénom tel qu'il doit être prononcé par la voix (vide : le prénom écrit).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) spoken: String,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Grade {
@@ -141,6 +150,8 @@ impl Default for Data {
             next_quiz_id: default_quiz_id(),
             portal_enabled: false,
             portal_port: default_portal_port(),
+            voice_enabled: true,
+            welcome_text: default_welcome(),
         }
     }
 }
@@ -162,6 +173,12 @@ impl Quiz {
 }
 pub(crate) fn default_quiz_id() -> u64 {
     1
+}
+pub(crate) fn default_true() -> bool {
+    true
+}
+pub(crate) fn default_welcome() -> String {
+    "Bienvenue.".into()
 }
 pub(crate) fn default_portal_port() -> u16 {
     8765
@@ -709,6 +726,7 @@ mod tests {
             last: last.into(),
             photo: None,
             access_code: String::new(),
+            spoken: String::new(),
         }
     }
 

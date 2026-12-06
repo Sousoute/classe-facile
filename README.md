@@ -22,6 +22,10 @@ Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cel
 
 Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un terminal dans le dossier du dépôt (`classe-facile`), puis lancez `cargo run --release`. Les tests se lancent avec `cargo test`.
 
+### Voix
+
+La voix d'accueil et l'annonce des prénoms utilisent [Piper](https://github.com/rhasspy/piper) et la voix française « siwis » (licences dans `assets/voix/LICENCES.md`), téléchargés et vérifiés par `scripts/fetch-voice.sh` puis livrés dans l'AppImage. En développement (`cargo run`), indiquez leur dossier avec `CLASSE_FACILE_PIPER_DIR` ; sans moteur, l'application reste muette. La CI publie des exemples à écouter (artefact `echantillons-voix`).
+
 ### Publier une version
 
 Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release AppImage » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG. Une fusion qui ne change pas le numéro ne publie rien.

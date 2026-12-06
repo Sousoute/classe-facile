@@ -77,6 +77,7 @@ mod tests {
                 last: "Lovelace".into(),
                 photo: None,
                 access_code: String::new(),
+                spoken: String::new(),
             },
             Student {
                 id: 2,
@@ -84,6 +85,7 @@ mod tests {
                 last: "Turing".into(),
                 photo: None,
                 access_code: String::new(),
+                spoken: String::new(),
             },
         ];
         for (title, max, coefficient, scores) in [

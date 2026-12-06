@@ -18,3 +18,20 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy -- -D warnings
       - run: cargo test
+
+  voix:
+    # Vérifie que la synthèse vocale livrée dans l'AppImage fonctionne,
+    # et met des exemples à écouter dans les artefacts du workflow.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .tools/voix
+          key: voix-${{ hashFiles('scripts/fetch-voice.sh') }}
+      - run: ./scripts/voice-samples.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: echantillons-voix
+          path: echantillons-voix/*.wav
+          retention-days: 14

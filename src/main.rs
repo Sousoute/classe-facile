@@ -14,6 +14,7 @@ mod server;
 mod stats;
 mod storage;
 mod theme;
+mod voice;
 mod wheel;
 
 pub(crate) use model::*;

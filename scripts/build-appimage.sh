@@ -42,6 +42,23 @@ if command -v readelf >/dev/null 2>&1; then
         fi
     fi
 fi
+"$ROOT/scripts/fetch-voice.sh"
+rm -rf "$APPDIR/usr/lib/piper"
+mkdir -p "$APPDIR/usr/lib"
+tar -xzf "$ROOT/.tools/voix/piper.tar.gz" -C "$APPDIR/usr/lib"
+rm -rf "$APPDIR/usr/lib/piper/pkgconfig"
+mkdir -p "$APPDIR/usr/lib/piper/voices"
+cp "$ROOT/.tools/voix/fr_FR-siwis-medium.onnx" "$ROOT/.tools/voix/fr_FR-siwis-medium.onnx.json" "$APPDIR/usr/lib/piper/voices/"
+install -m 0644 "$ROOT/assets/voix/LICENCES.md" "$APPDIR/usr/lib/piper/LICENCES.md"
+# Vérifie que la voix fonctionne vraiment avant de livrer l'AppImage.
+if [ "${SKIP_VOICE_CHECK:-0}" != 1 ]; then
+    echo "Bienvenue." | LD_LIBRARY_PATH="$APPDIR/usr/lib/piper" "$APPDIR/usr/lib/piper/piper" \
+        --model "$APPDIR/usr/lib/piper/voices/fr_FR-siwis-medium.onnx" \
+        --espeak_data "$APPDIR/usr/lib/piper/espeak-ng-data" \
+        --output_file "$ROOT/.tools/voix/essai.wav" >/dev/null 2>&1
+    [ -s "$ROOT/.tools/voix/essai.wav" ] || { echo "Erreur : la synthèse vocale ne fonctionne pas." >&2; exit 1; }
+fi
+
 mkdir -p "$APPDIR/usr/bin"
 install -m 0755 "$ROOT/target/release/classe-facile" "$APPDIR/usr/bin/classe-facile"
 chmod +x "$APPDIR/AppRun"
