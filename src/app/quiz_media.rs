@@ -201,7 +201,16 @@ impl ClasseFacileApp {
                                     Err(error) => self.toast(format!("Fichier refusé : {error}.")),
                                 }
                             }
-                            if ui.add_enabled(!busy, egui::Button::new("Enregistrer")).clicked() {
+                            let mut record = ui.add_enabled(
+                                !busy && media::CAN_RECORD,
+                                egui::Button::new("Enregistrer"),
+                            );
+                            if !media::CAN_RECORD {
+                                record = record.on_disabled_hover_text(
+                                    "Sur Mac : enregistrez-vous avec Dictaphone ou QuickTime, puis « Importer… ».",
+                                );
+                            }
+                            if record.clicked() {
                                 match media::start_recording() {
                                     Ok(recording) => {
                                         self.recording =

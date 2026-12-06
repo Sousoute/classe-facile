@@ -230,7 +230,7 @@ fn ogg_seconds(b: &[u8]) -> Option<f32> {
 pub(crate) fn play(path: &str) {
     let path = path.to_owned();
     std::thread::spawn(move || {
-        for player in ["pw-play", "paplay", "aplay"] {
+        for player in ["afplay", "pw-play", "paplay", "aplay"] {
             let ok = Command::new(player)
                 .arg(&path)
                 .stdout(Stdio::null())
@@ -242,7 +242,7 @@ pub(crate) fn play(path: &str) {
             }
         }
         // MP3, M4A : le lecteur par défaut du bureau.
-        let _ = Command::new("xdg-open").arg(&path).spawn();
+        crate::desktop::open_with_system(&path);
     });
 }
 
@@ -252,7 +252,13 @@ pub(crate) struct Recording {
     pub(crate) path: PathBuf,
 }
 
+/// Le micro est utilisable directement dans l'application (Linux).
+pub(crate) const CAN_RECORD: bool = !cfg!(target_os = "macos");
+
 pub(crate) fn start_recording() -> Result<Recording, String> {
+    if !CAN_RECORD {
+        return Err("sur Mac, enregistrez la question avec Dictaphone ou QuickTime, puis importez le fichier".into());
+    }
     let folder = media_dir();
     fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let path = folder.join(unique_name("question", "wav"));

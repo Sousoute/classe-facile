@@ -1,6 +1,8 @@
 //! Voix de synthèse hors ligne (Piper, voix française « siwis », féminine et posée).
 //!
-//! Le moteur et la voix sont livrés dans l'AppImage (`usr/lib/piper`). Aucun texte ne
+//! Sous Linux, le moteur et la voix sont livrés dans l'AppImage (`usr/lib/piper`).
+//! Sous macOS, on utilise la synthèse vocale du système (`say`), avec la meilleure
+//! voix féminine française installée. Aucun texte ne
 //! quitte l'ordinateur. La synthèse se fait dans un fil séparé pour ne jamais figer
 //! l'interface, et chaque phrase est gardée en cache : la deuxième fois, elle part
 //! instantanément.
@@ -31,11 +33,57 @@ pub(crate) struct Voice {
     jobs: Option<mpsc::Sender<Job>>,
 }
 
-struct Engine {
-    piper: PathBuf,
-    model: PathBuf,
-    espeak_data: PathBuf,
-    cache: PathBuf,
+enum Engine {
+    Piper {
+        piper: PathBuf,
+        model: PathBuf,
+        espeak_data: PathBuf,
+        cache: PathBuf,
+    },
+    /// Synthèse vocale de macOS.
+    Say {
+        voice: Option<String>,
+        cache: PathBuf,
+    },
+}
+
+fn cache_dir() -> Option<PathBuf> {
+    let cache = directories::ProjectDirs::from("fr", "ClasseFacile", "classe-facile")
+        .map(|dirs| dirs.cache_dir().join("voix"))
+        .unwrap_or_else(|| std::env::temp_dir().join("classe-facile-voix"));
+    std::fs::create_dir_all(&cache).ok()?;
+    Some(cache)
+}
+
+/// Voix macOS préférées : féminines, françaises, de la meilleure à la plus courante.
+const MAC_VOICES: [&str; 9] = [
+    "Audrey (Premium)",
+    "Audrey (Enhanced)",
+    "Aurélie (Premium)",
+    "Aurélie (Enhanced)",
+    "Audrey",
+    "Aurélie",
+    "Amélie (Premium)",
+    "Amélie (Enhanced)",
+    "Amélie",
+];
+
+/// Choisit une voix dans la liste de `say -v '?'` (« Nom   fr_FR   # exemple »).
+fn pick_mac_voice(listing: &str) -> Option<String> {
+    let voices: Vec<(String, String)> = listing
+        .lines()
+        .filter_map(|line| {
+            let at = line.find(" fr_")?;
+            let locale = line[at + 1..].split_whitespace().next()?.to_owned();
+            Some((line[..at].trim().to_owned(), locale))
+        })
+        .collect();
+    MAC_VOICES
+        .iter()
+        .find_map(|wanted| voices.iter().find(|(name, _)| name == wanted))
+        .or_else(|| voices.iter().find(|(_, locale)| locale == "fr_FR"))
+        .or_else(|| voices.first())
+        .map(|(name, _)| name.clone())
 }
 
 /// Dossiers où chercher le moteur : variable d'environnement (développement),
@@ -58,18 +106,22 @@ fn candidate_dirs() -> Vec<PathBuf> {
 }
 
 fn find_engine() -> Option<Engine> {
+    if cfg!(target_os = "macos") {
+        let listing = Command::new("say").args(["-v", "?"]).output().ok()?;
+        let voice = pick_mac_voice(&String::from_utf8_lossy(&listing.stdout));
+        return Some(Engine::Say {
+            voice,
+            cache: cache_dir()?,
+        });
+    }
     let dir = candidate_dirs()
         .into_iter()
         .find(|dir| dir.join("piper").is_file() && dir.join("voices").join(VOICE_FILE).is_file())?;
-    let cache = directories::ProjectDirs::from("fr", "ClasseFacile", "classe-facile")
-        .map(|dirs| dirs.cache_dir().join("voix"))
-        .unwrap_or_else(|| std::env::temp_dir().join("classe-facile-voix"));
-    std::fs::create_dir_all(&cache).ok()?;
-    Some(Engine {
+    Some(Engine::Piper {
         piper: dir.join("piper"),
         model: dir.join("voices").join(VOICE_FILE),
         espeak_data: dir.join("espeak-ng-data"),
-        cache,
+        cache: cache_dir()?,
     })
 }
 
@@ -88,18 +140,74 @@ fn cache_name(text: &str) -> String {
     format!("{:016x}.wav", hasher.finish())
 }
 
+/// Débit de la voix macOS (mots par minute) : posé, un peu sous la normale.
+const MAC_RATE: &str = "165";
+
 impl Engine {
     fn synthesize(&self, text: &str) -> Option<PathBuf> {
-        let target = self.cache.join(cache_name(text));
+        match self {
+            Engine::Piper {
+                piper,
+                model,
+                espeak_data,
+                cache,
+            } => synthesize_piper(piper, model, espeak_data, cache, text),
+            Engine::Say { voice, cache } => synthesize_say(voice.as_deref(), cache, text),
+        }
+    }
+}
+
+fn synthesize_say(voice: Option<&str>, cache: &Path, text: &str) -> Option<PathBuf> {
+    let mut hasher = DefaultHasher::new();
+    (voice, MAC_RATE, text).hash(&mut hasher);
+    let target = cache.join(format!("mac-{:016x}.aiff", hasher.finish()));
+    if target.is_file() {
+        return Some(target);
+    }
+    let partial = target.with_extension("part.aiff");
+    let mut command = Command::new("say");
+    if let Some(voice) = voice {
+        command.args(["-v", voice]);
+    }
+    let mut child = command
+        .args(["-r", MAC_RATE, "-o"])
+        .arg(&partial)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    child
+        .stdin
+        .take()?
+        .write_all(text.replace('\n', " ").as_bytes())
+        .ok()?;
+    if !child.wait().ok()?.success() {
+        let _ = std::fs::remove_file(&partial);
+        return None;
+    }
+    std::fs::rename(&partial, &target).ok()?;
+    Some(target)
+}
+
+fn synthesize_piper(
+    piper: &Path,
+    model: &Path,
+    espeak_data: &Path,
+    cache: &Path,
+    text: &str,
+) -> Option<PathBuf> {
+    {
+        let target = cache.join(cache_name(text));
         if target.is_file() {
             return Some(target);
         }
         let partial = target.with_extension("part.wav");
-        let mut child = Command::new(&self.piper)
+        let mut child = Command::new(piper)
             .arg("--model")
-            .arg(&self.model)
+            .arg(model)
             .arg("--espeak_data")
-            .arg(&self.espeak_data)
+            .arg(espeak_data)
             .args([
                 "--length_scale",
                 LENGTH_SCALE,
@@ -112,10 +220,7 @@ impl Engine {
             ])
             .arg("--output_file")
             .arg(&partial)
-            .env(
-                "LD_LIBRARY_PATH",
-                self.piper.parent().unwrap_or(Path::new(".")),
-            )
+            .env("LD_LIBRARY_PATH", piper.parent().unwrap_or(Path::new(".")))
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -135,9 +240,9 @@ impl Engine {
     }
 }
 
-/// Joue un fichier WAV avec le lecteur du système (PipeWire, PulseAudio ou ALSA).
+/// Joue un fichier son avec le lecteur du système (macOS, PipeWire, PulseAudio, ALSA).
 fn play(file: &Path) {
-    for player in ["pw-play", "paplay", "aplay"] {
+    for player in ["afplay", "pw-play", "paplay", "aplay"] {
         let status = Command::new(player)
             .arg(file)
             .stdout(Stdio::null())
@@ -237,6 +342,22 @@ mod tests {
         );
         assert_eq!(welcome_with_pause("Bienvenue."), "Bienvenue.");
         assert_eq!(welcome_with_pause("Bonjour,"), "Bonjour,");
+    }
+
+    #[test]
+    fn best_french_female_voice_is_chosen_on_mac() {
+        let listing = "Thomas              fr_FR    # Bonjour, je m’appelle Thomas.\n\
+                       Amélie              fr_CA    # Bonjour, je m’appelle Amélie.\n\
+                       Audrey (Enhanced)   fr_FR    # Bonjour, je m’appelle Audrey.\n\
+                       Samantha            en_US    # Hello, my name is Samantha.\n";
+        assert_eq!(
+            pick_mac_voice(listing).as_deref(),
+            Some("Audrey (Enhanced)")
+        );
+        let basic =
+            "Thomas              fr_FR    # Bonjour\nAmélie              fr_CA    # Bonjour\n";
+        assert_eq!(pick_mac_voice(basic).as_deref(), Some("Amélie"));
+        assert_eq!(pick_mac_voice("Samantha en_US # Hello\n"), None);
     }
 
     #[test]
