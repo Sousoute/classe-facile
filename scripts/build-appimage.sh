@@ -62,6 +62,13 @@ fi
 mkdir -p "$APPDIR/usr/bin"
 install -m 0755 "$ROOT/target/release/classe-facile" "$APPDIR/usr/bin/classe-facile"
 chmod +x "$APPDIR/AppRun"
+for size in 32 48 64 128 256 512; do
+    install -D -m 0644 "$ROOT/assets/icon/classe-facile-$size.png" \
+        "$APPDIR/usr/share/icons/hicolor/${size}x${size}/apps/classe-facile.png"
+done
+install -D -m 0644 "$ROOT/assets/icon/classe-facile.svg" \
+    "$APPDIR/usr/share/icons/hicolor/scalable/apps/classe-facile.svg"
+install -m 0644 "$ROOT/assets/icon/classe-facile-256.png" "$APPDIR/classe-facile.png"
 
 # Le FUSE n'est pas toujours activé sur les distributions récentes ; extraction permet
 # à appimagetool de fonctionner sans exécuter son propre AppImage.

@@ -7,6 +7,19 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- **Nouvelle icône** : livre ouvert et coche dorée sur fond sarcelle, nette
+  de 16 à 512 px ; elle apparaît aussi dans la barre latérale et sur la fenêtre.
+
+### Corrigé
+
+- **Épinglage dans le Dash (Zorin, GNOME)** : lancée depuis l'AppImage,
+  l'application installe son lanceur et son icône dans le dossier de
+  l'utilisateur, et sa fenêtre porte le même identifiant. Elle apparaît donc
+  dans le menu des applications et peut être épinglée. Si l'AppImage est
+  déplacée, le lanceur suit au lancement suivant.
+
 ## [1.7.0] - 2026-12-06
 
 ### Ajouté

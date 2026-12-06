@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22846F"/>
+      <stop offset="1" stop-color="#124C43"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#EEF5F2"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="url(#fond)"/>
+  <rect x="24" y="24" width="464" height="232" rx="108" fill="#FFFFFF" opacity="0.05"/>
+  <!-- Livre ouvert -->
+  <path d="M256 168 C214 140 160 132 112 140 L112 352 C160 344 214 352 256 380 Z" fill="url(#page)"/>
+  <path d="M256 168 C298 140 352 132 400 140 L400 352 C352 344 298 352 256 380 Z" fill="#DCEBE6"/>
+  <path d="M256 168 L256 380" stroke="#124C43" stroke-width="6" stroke-linecap="round" opacity="0.35"/>
+  <!-- Lignes d'écriture -->
+  <g stroke="#1B6B5F" stroke-width="10" stroke-linecap="round" opacity="0.28">
+    <path d="M148 198 C178 194 206 198 228 208"/>
+    <path d="M148 238 C178 234 206 238 228 248"/>
+    <path d="M148 278 C170 275 190 277 206 282"/>
+  </g>
+  <!-- Coche dorée : la réponse juste -->
+  <path d="M292 256 L324 288 L376 220" fill="none" stroke="#E8B930" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
