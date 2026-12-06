@@ -7,6 +7,7 @@
 
 mod app;
 mod export;
+mod icons;
 mod model;
 mod portal;
 mod server;
@@ -38,6 +39,9 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Classe Facile",
         options,
-        Box::new(|_| Ok(Box::new(app::ClasseFacileApp::default()))),
+        Box::new(|cc| {
+            theme::install_fonts(&cc.egui_ctx);
+            Ok(Box::new(app::ClasseFacileApp::default()))
+        }),
     )
 }

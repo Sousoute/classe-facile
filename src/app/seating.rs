@@ -94,7 +94,7 @@ impl ClasseFacileApp {
             }
             ui.label("Taille des bureaux");
             ui.label(RichText::new("Glissez les cartes photo et placez-les librement. Les positions sont sauvegardées.").size(12.0).color(MUTED));
-            if ui.button("＋ Ajouter un bureau").clicked() {
+            if ui.button("+ Ajouter un bureau").clicked() {
                 let count = desk_positions.len();
                 self.push_undo_snapshot();
                 if let Some(class) = self.current_mut() {
@@ -143,7 +143,7 @@ impl ClasseFacileApp {
                     .hint_text("Nom du nouveau plan")
                     .desired_width(150.0),
             );
-            if ui.button("＋ Nouveau plan").clicked() {
+            if ui.button("+ Nouveau plan").clicked() {
                 let name = self.plan_name.trim().to_owned();
                 if !name.is_empty() {
                     self.push_undo_snapshot();
@@ -247,7 +247,7 @@ impl ClasseFacileApp {
                 Stroke::new(
                     2.0,
                     if hovered {
-                        BLUE
+                        ACCENT
                     } else {
                         Color32::from_rgb(203, 213, 228)
                     },
@@ -265,9 +265,9 @@ impl ClasseFacileApp {
             ui.painter().text(
                 rect.left_top() + Vec2::new(23.0, 23.0),
                 egui::Align2::CENTER_CENTER,
-                "▦",
+                "",
                 egui::FontId::proportional(18.0),
-                BLUE,
+                ACCENT,
             );
             if let Some(student) = occupant {
                 let photo_rect = egui::Rect::from_min_size(
@@ -287,13 +287,13 @@ impl ClasseFacileApp {
                     );
                 } else {
                     ui.painter()
-                        .circle_filled(photo_rect.center(), 22.0, PALE_BLUE);
+                        .circle_filled(photo_rect.center(), 22.0, ACCENT_WASH);
                     ui.painter().text(
                         photo_rect.center(),
                         egui::Align2::CENTER_CENTER,
                         "👤",
                         egui::FontId::proportional(20.0),
-                        BLUE,
+                        ACCENT,
                     );
                 }
                 ui.painter().text(
@@ -367,7 +367,7 @@ impl ClasseFacileApp {
         }
         let available_students = students.clone();
         ui.add_space(12.0);
-        ui.label(RichText::new("Élèves à placer — faites glisser leur photo vers un bureau existant, ou sur l’espace pour en créer un.").strong().color(INK));
+        ui.label(RichText::new("Élèves à placer — faites glisser leur photo vers un bureau existant, ou sur l’espace pour en créer un.").family(theme::bold()).color(INK));
         ui.horizontal_wrapped(|ui| {
             for (index, student) in available_students.iter().enumerate() {
                 let texture = student

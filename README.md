@@ -105,7 +105,12 @@ Si une sauvegarde échoue, si le mot de passe est incorrect ou si le fichier est
 | `src/export.rs` | Export CSV du carnet de notes |
 | `src/server.rs` | Serveur HTTP local des sessions QCM en direct |
 | `src/portal.rs` | Portail QCM permanent (rallye lecture) : identification, tentatives, correction |
+| `src/theme.rs` | Palette « Cahier », style egui et police Inter embarquée |
+| `src/icons.rs` | Icônes vectorielles, interrupteur et barre de progression dessinés au trait |
 | `src/app.rs` | État de l'interface et actions communes |
+| `eleve/portail.html` | Page élève du rallye (servie par le portail, sans dépendance externe) |
 | `src/app/*.rs` | Une page par fichier : accueil, élèves, notes, QCM, roulette, plan de classe, mise en page |
+
+La police [Inter](https://github.com/rsms/inter) est embarquée dans l'exécutable sous licence SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
 
 Toutes les données d'un élève (notes, appréciations, places, résultats QCM) sont rattachées à son **identifiant stable**, jamais à sa position dans la liste : supprimer ou réordonner des élèves ne peut pas décaler les notes. Les anciens champs par position (versions ≤ 1.1) ne sont lus que par la migration au chargement ; ils restent écrits vides pour qu'une version antérieure de l'application puisse encore ouvrir le fichier.

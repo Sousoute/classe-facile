@@ -41,7 +41,7 @@ impl ClasseFacileApp {
                 .add_enabled(
                     !students.is_empty() && self.wheel_spin.is_none(),
                     egui::Button::new("🎡 Lancer la roulette")
-                        .fill(BLUE)
+                        .fill(ACCENT)
                         .corner_radius(10),
                 )
                 .clicked()
@@ -79,7 +79,7 @@ impl ClasseFacileApp {
             if let Some(winner) = winner {
                 ui.label(
                     RichText::new(format!("Dernier tirage : {} {}", winner.first, winner.last))
-                        .strong()
+                        .family(theme::bold())
                         .color(GREEN),
                 );
             }

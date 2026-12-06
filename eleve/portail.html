@@ -2,67 +2,108 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15302A">
 <title>Rallye lecture — Classe Facile</title>
 <style>
-:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1e293b;background:#f4f7fc}
-*{box-sizing:border-box}body{margin:0;min-height:100vh}
-.wrap{max-width:780px;margin:0 auto;padding:32px 18px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.brand{color:#2f63e0;font-weight:800;font-size:17px}
-.who{color:#64748b;font-size:14px}
-.card{margin-top:18px;background:#fff;border:1px solid #e3e9f2;border-radius:18px;padding:24px;box-shadow:0 10px 40px #2638540d}
-h1{font-size:26px;margin:4px 0 6px}h2{font-size:19px;margin:0}
-p{color:#64748b;line-height:1.55;margin:6px 0}
-label{display:block;font-weight:600;margin-top:12px}
-.field{width:100%;padding:13px 14px;border:1px solid #d5dce9;border-radius:11px;font-size:17px;margin-top:6px;background:#fff}
-.code{letter-spacing:.3em;text-transform:uppercase;font-weight:700}
-.btn{border:0;border-radius:11px;padding:13px 18px;background:#2f63e0;color:#fff;font-size:16px;font-weight:700;cursor:pointer;margin-top:16px}
-.btn.light{background:#eef3ff;color:#2f63e0}.btn:disabled{opacity:.45;cursor:not-allowed}
-.alert{padding:12px 14px;border-radius:11px;background:#fff1f0;color:#ae3434;margin-top:12px}
-.list{display:grid;gap:10px;margin-top:14px}
-.quiz{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border:1px solid #e3e9f2;border-radius:13px;background:#fff}
-.quiz small{color:#64748b}.done{background:#f3fbf7;border-color:#cdeedd}
-.badge{font-weight:700;color:#188b67;white-space:nowrap}
-.choice{display:flex;gap:12px;align-items:center;padding:14px;border:1px solid #e3e9f2;border-radius:12px;margin:9px 0;cursor:pointer}
-.choice:has(input:checked){border-color:#2f63e0;background:#eff4ff}
-.choice input{accent-color:#2f63e0;width:19px;height:19px}
-.progress{height:8px;background:#edf1f8;border-radius:9px;margin:14px 0}
-.progress i{display:block;height:100%;background:#2f63e0;border-radius:9px}
-.score{font-size:52px;font-weight:800;color:#188b67;margin:8px 0}
-.timer{font-weight:700;color:#ae3434}
-.stats{display:flex;gap:18px;color:#64748b;font-size:14px;margin-top:6px}
-@media(max-width:540px){.wrap{padding:16px 11px}.card{padding:18px}h1{font-size:22px}}
+/* Direction « Tableau noir » : aucune police distante, le réseau du collège peut être fermé. */
+:root{--chalk:#15302A;--chalk2:#1F4A40;--slot:#2C4A43;--gold:#E8C547;--gold2:#F3DA7E;--paper:#F2F4F1;--ink:#15201C;--muted:#55625D;--line:#DDE3DE;--soft:#B9CCC4;--red:#A8322B;
+  --title:"Avenir Next","Segoe UI Variable Display","Segoe UI",Ubuntu,Cantarell,system-ui,sans-serif;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;color:var(--ink);background:var(--paper);font-size:16px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--paper)}
+button{font:inherit;cursor:pointer}a{color:var(--gold)}a:hover{color:var(--gold2)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hd{background:var(--chalk);color:#EEF4F1}
+.hd-in,.main{max-width:760px;margin:0 auto;padding:22px 20px}
+.hd-in{display:flex;flex-direction:column;gap:14px;padding-bottom:24px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-family:var(--title);font-weight:700;color:var(--gold);letter-spacing:.01em}
+.bar a{font-size:14px}
+h1{margin:0;font-family:var(--title);font-size:28px;line-height:1.15;font-weight:700}
+.sub{margin:0;font-size:14px;color:var(--soft)}
+.segs{display:flex;gap:5px}.segs span{flex:1;height:10px;border-radius:3px;background:var(--slot)}.segs .on{background:var(--gold)}
+.main{padding-top:18px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tab{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600}
+.tab[aria-pressed=true]{background:var(--chalk);border-color:var(--chalk);color:#fff}
+.search{flex:1 1 200px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.tile{min-height:150px;padding:0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;text-align:left}
+.tile .band{height:8px;flex:none}
+.tile .in{padding:12px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.tile strong{font-size:16px;font-weight:600;line-height:1.25}
+.tile small{font-size:13px}
+button.tile{border:1px solid var(--line);background:#fff;color:var(--ink)}
+button.tile small{color:var(--muted)}button.tile .go{margin-top:auto;font-weight:700;color:var(--chalk2)}
+button.tile:hover{border-color:var(--chalk2);box-shadow:0 4px 14px #15302a1f}
+div.tile{background:var(--chalk);color:#EEF4F1}div.tile small{color:var(--soft)}
+.tile .sc{margin-top:auto;font-family:var(--title);font-size:24px;font-weight:700;color:var(--gold)}
+.empty{color:var(--muted);padding:12px 2px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}
+label{display:block;font-weight:600;margin:16px 0 6px}
+.field{width:100%;min-height:50px;padding:0 14px;border:1px solid #C9D2CC;border-radius:12px;font:inherit;font-size:17px;background:#fff;color:var(--ink)}
+.field:disabled{background:#EEF1EE;color:var(--muted)}
+.code{letter-spacing:.35em;text-transform:uppercase;font-weight:700;font-size:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 22px;border:0;border-radius:12px;background:var(--chalk);color:#fff;font-weight:700;font-size:16px}
+.btn.wide{width:100%;margin-top:20px}.btn.gold{background:var(--gold);color:var(--chalk)}.btn.ghost{background:transparent;color:var(--chalk2);border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.alert{margin-top:14px;padding:12px 14px;border-radius:12px;background:#FBEDEB;color:var(--red);font-weight:500}
+.q-meta{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--soft)}
+.timer{font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}.timer.low{color:#FF9A8F}
+.hint{color:var(--muted);margin:0 0 6px}
+.choice{display:flex;gap:14px;align-items:center;min-height:58px;padding:12px 16px;border:2px solid var(--line);border-radius:14px;margin:10px 0;background:#fff;cursor:pointer;font-size:17px}
+.choice input{position:absolute;opacity:0;pointer-events:none}
+.choice .mark{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #9AABA3;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:var(--muted)}
+.choice.multi .mark{border-radius:8px}
+.choice:has(input:checked){border-color:var(--chalk2);background:#EAF2EE}
+.choice:has(input:checked) .mark{background:var(--chalk2);border-color:var(--chalk2);color:#fff}
+.choice:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.sheet{position:fixed;inset:0;background:#0d1d19b3;display:flex;align-items:flex-end;justify-content:center;padding:16px;z-index:5}
+.sheet .card{width:100%;max-width:520px;border-radius:20px}
+.sheet h2{margin:0 0 8px;font-family:var(--title);font-size:22px}
+.sheet ul{margin:10px 0 0;padding-left:20px;color:var(--muted);line-height:1.6}
+.row{display:flex;gap:10px;margin-top:20px}.row .btn{flex:1}
+.result{text-align:center;padding:12px 0 6px}
+.result .big{font-family:var(--title);font-size:64px;font-weight:700;color:var(--gold);margin:10px 0 4px;line-height:1}
+@media(min-width:620px){.sheet{align-items:center}}
+@media(max-width:380px){.grid{grid-template-columns:1fr 1fr}h1{font-size:24px}}
+@media(prefers-reduced-motion:no-preference){button.tile{transition:box-shadow .15s,border-color .15s}}
 </style></head>
-<body><main class="wrap">
-<div class="top"><div class="brand">📚 Rallye lecture · Classe Facile</div><div class="who" id="who"></div></div>
-<section class="card" id="app"><p>Chargement…</p></section>
-</main>
+<body>
+<header class="hd"><div class="hd-in" id="hd"><div class="bar"><span class="brand">Rallye lecture</span></div></div></header>
+<main class="main" id="app"><p class="empty">Chargement…</p></main>
+<div id="sheet"></div>
 <script>
-const app=document.querySelector('#app'),who=document.querySelector('#who');
+const app=document.querySelector('#app'),hd=document.querySelector('#hd'),sheet=document.querySelector('#sheet');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S={token:sessionStorage.getItem('cf_token')||'',me:null,run:null,timer:null};
+const plural=(n,w)=>`${n} ${w}${n>1?'s':''}`;
+const BANDS=['#6B4E7C','#3E7C7A','#8C5A3E','#3E6B8C','#5E6E3A','#9A4A5A','#4A5E8C','#7C6A3E'];
+let S={token:sessionStorage.getItem('cf_token')||'',me:null,run:null,timer:null,tab:'todo',filter:''};
 async function api(path,body){
   const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/x-www-form-urlencoded'}:{},body:body?new URLSearchParams(body):undefined});
   let d={};try{d=await r.json()}catch(_){}
   if(!r.ok){const e=Error(d.error||'Le portail ne répond pas. Vérifie que tu es sur le réseau du collège.');e.status=r.status;throw e}
   return d}
-function logout(){sessionStorage.removeItem('cf_token');S={token:'',me:null,run:null,timer:null};who.innerHTML='';login()}
-function setWho(){who.innerHTML=S.me?`${esc(S.me.name)} · ${esc(S.me.class)} — <a href="#" onclick="logout();return false">Ce n’est pas moi</a>`:''}
+function header(inner,link=true){
+  hd.innerHTML=`<div class="bar"><span class="brand">Rallye lecture</span>${link&&S.me?'<a href="#" onclick="logout();return false">Changer d’élève</a>':''}</div>${inner}`}
+function logout(){clearInterval(S.timer);sessionStorage.removeItem('cf_token');S={token:'',me:null,run:null,timer:null,tab:'todo',filter:''};login()}
+function firstName(){return (S.me&&S.me.name||'').split(' ')[0]}
 
 async function login(message){
-  clearInterval(S.timer);
+  clearInterval(S.timer);sheet.innerHTML='';
+  header('<h1>Bonjour !</h1><p class="sub">Choisis ta classe et ton nom, puis tape le code écrit sur ta carte.</p>',false);
   let classes=[];
-  try{classes=(await api('/api/classes')).classes}catch(e){app.innerHTML=`<div class="alert">${esc(e.message)}</div><button class="btn" onclick="location.reload()">Réessayer</button>`;return}
-  if(!classes.length){app.innerHTML='<h1>Aucun QCM ouvert</h1><p>Ton professeur n’a pas encore mis de QCM à disposition.</p>';return}
-  app.innerHTML=`<h1>Bonjour !</h1><p>Choisis ta classe et ton nom, puis tape le code personnel écrit sur ta carte.</p>
-  <label for="cls">Ma classe</label><select class="field" id="cls"><option value="">— Choisis ta classe —</option>${classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
-  <label for="stu">Mon nom</label><select class="field" id="stu" disabled><option>— Choisis d’abord ta classe —</option></select>
+  try{classes=(await api('/api/classes')).classes}catch(e){app.innerHTML=`<div class="alert">${esc(e.message)}</div><button class="btn wide" onclick="location.reload()">Réessayer</button>`;return}
+  if(!classes.length){app.innerHTML='<div class="card"><strong>Aucun livre ouvert pour l’instant.</strong><p class="hint" style="margin-top:6px">Ton professeur n’a pas encore mis de QCM à disposition.</p></div>';return}
+  app.innerHTML=`<div class="card">
+  <label for="cls" style="margin-top:0">Ma classe</label><select class="field" id="cls"><option value="">Choisis ta classe</option>${classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+  <label for="stu">Mon nom</label><select class="field" id="stu" disabled><option>Choisis d’abord ta classe</option></select>
   <label for="code">Mon code personnel</label><input class="field code" id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="•••••">
-  <button class="btn" id="go">Voir mes QCM</button><div id="msg">${message?`<div class="alert">${esc(message)}</div>`:''}</div>`;
+  <button class="btn wide" id="go">Voir mes livres</button><div id="msg">${message?`<div class="alert">${esc(message)}</div>`:''}</div></div>`;
   const cls=document.querySelector('#cls'),stu=document.querySelector('#stu'),msg=document.querySelector('#msg');
-  cls.onchange=async()=>{stu.disabled=true;if(cls.value==='')return;try{const d=await api('/api/students?class='+cls.value);stu.innerHTML='<option value="">— Choisis ton nom —</option>'+d.students.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');stu.disabled=false}catch(e){msg.innerHTML=`<div class="alert">${esc(e.message)}</div>`}};
+  cls.onchange=async()=>{stu.disabled=true;if(cls.value==='')return;try{const d=await api('/api/students?class='+cls.value);stu.innerHTML='<option value="">Choisis ton nom</option>'+d.students.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');stu.disabled=false;stu.focus()}catch(e){msg.innerHTML=`<div class="alert">${esc(e.message)}</div>`}};
+  stu.onchange=()=>{if(stu.value)document.querySelector('#code').focus()};
   const go=async()=>{if(!stu.value){msg.innerHTML='<div class="alert">Choisis ton nom.</div>';return}
-    try{const d=await api('/api/login',{student:stu.value,code:document.querySelector('#code').value});S.token=d.token;sessionStorage.setItem('cf_token',d.token);S.me=d;setWho();dashboard(d)}
+    try{const d=await api('/api/login',{student:stu.value,code:document.querySelector('#code').value});S.token=d.token;sessionStorage.setItem('cf_token',d.token);S.me=d;S.tab='todo';dashboard()}
     catch(e){msg.innerHTML=`<div class="alert">${esc(e.message)}</div>`}};
   document.querySelector('#go').onclick=go;
   document.querySelector('#code').onkeydown=e=>{if(e.key==='Enter')go()};
@@ -70,51 +111,69 @@ async function login(message){
 
 async function refresh(){
   if(!S.token)return login();
-  try{const d=await api('/api/quizzes?token='+encodeURIComponent(S.token));S.me=d;setWho();dashboard(d)}
-  catch(e){if(e.status===401){sessionStorage.removeItem('cf_token');S.token='';return login(e.message)}app.innerHTML=`<div class="alert">${esc(e.message)}</div><button class="btn" onclick="refresh()">Réessayer</button>`}
+  try{S.me=await api('/api/quizzes?token='+encodeURIComponent(S.token));dashboard()}
+  catch(e){if(e.status===401){sessionStorage.removeItem('cf_token');S.token='';return login(e.message)}app.innerHTML=`<div class="alert">${esc(e.message)}</div><button class="btn wide" onclick="refresh()">Réessayer</button>`}
 }
 
-function dashboard(d,filter=''){
-  clearInterval(S.timer);
-  const todo=d.quizzes.filter(q=>!q.done).length,done=d.quizzes.length-todo;
-  const f=filter.trim().toLowerCase(),shown=d.quizzes.filter(q=>!f||q.title.toLowerCase().includes(f));
-  app.innerHTML=`<h1>Mes QCM</h1><div class="stats"><span>✅ ${done} fait${done>1?'s':''}</span><span>📖 ${todo} à faire</span></div>
-  ${d.quizzes.length>6?`<input class="field" id="filter" placeholder="Chercher un livre…" value="${esc(filter)}">`:''}
-  <div class="list">${shown.map(q=>`<div class="quiz ${q.done?'done':''}"><div><h2>${esc(q.title)}</h2><small>${q.questions} question${q.questions>1?'s':''}${q.timer_seconds?` · ${Math.ceil(q.timer_seconds/60)} min`:''}</small></div>
-  ${q.done?`<span class="badge">✓ ${q.score!=null?`${q.score} / ${q.total}`:'Envoyé'}</span>`:`<button class="btn" style="margin:0" onclick="startQuiz(${q.id})">Commencer</button>`}</div>`).join('')||'<p>Aucun livre ne correspond.</p>'}</div>`;
+function dashboard(){
+  clearInterval(S.timer);sheet.innerHTML='';
+  const d=S.me,all=d.quizzes,done=all.filter(q=>q.done),todo=all.length-done.length;
+  header(`<h1>${esc(firstName())}, ${done.length?plural(done.length,'livre')+' lu'+(done.length>1?'s':''):'à toi de jouer'}</h1>
+    ${all.length?`<div class="segs" role="img" aria-label="${done.length} livres lus sur ${all.length}">${all.map((_,i)=>`<span class="${i<done.length?'on':''}"></span>`).join('')}</div>`:''}
+    <p class="sub">${todo?`Encore ${plural(todo,'livre')} à découvrir`:'Tu as lu tous les livres du rallye. Bravo !'} · ${esc(d.class)}</p>`);
+  if(S.tab==='done'&&!done.length)S.tab='todo';if(S.tab==='todo'&&!todo&&done.length)S.tab='done';
+  const f=S.filter.trim().toLowerCase();
+  const shown=all.filter(q=>(S.tab==='done')===q.done&&(!f||q.title.toLowerCase().includes(f)));
+  app.innerHTML=`<div class="tools"><button class="tab" aria-pressed="${S.tab==='todo'}" onclick="S.tab='todo';dashboard()">À lire · ${todo}</button>
+    <button class="tab" aria-pressed="${S.tab==='done'}" onclick="S.tab='done';dashboard()">Lus · ${done.length}</button>
+    ${all.length>6?`<input class="search" id="filter" type="search" placeholder="Chercher un livre" aria-label="Chercher un livre" value="${esc(S.filter)}">`:''}</div>
+  <div class="grid">${shown.map(tile).join('')}</div>${shown.length?'':`<p class="empty">${f?'Aucun livre ne correspond.':'Rien ici pour l’instant.'}</p>`}`;
   const input=document.querySelector('#filter');
-  if(input){input.oninput=()=>{const pos=input.selectionStart;dashboard(d,input.value);const again=document.querySelector('#filter');again.focus();again.setSelectionRange(pos,pos)}}
+  if(input){input.oninput=()=>{const pos=input.selectionStart;S.filter=input.value;dashboard();const again=document.querySelector('#filter');again.focus();again.setSelectionRange(pos,pos)}}
 }
+function tile(q){
+  const band=`<span class="band" style="background:${BANDS[q.id%BANDS.length]}"></span>`,meta=plural(q.questions,'question')+(q.timer_seconds?` · ${Math.ceil(q.timer_seconds/60)} min`:'');
+  if(q.done)return `<div class="tile">${band}<span class="in"><strong>${esc(q.title)}</strong><small>Lu</small><span class="sc">${q.score!=null?`${q.score}/${q.total}`:'Envoyé'}</span></span></div>`;
+  return `<button class="tile" onclick="askStart(${q.id})">${band}<span class="in"><strong>${esc(q.title)}</strong><small>${meta}</small><span class="go">Commencer →</span></span></button>`}
 
-async function startQuiz(id){
+function askStart(id){
   const q=S.me.quizzes.find(q=>q.id===id);
-  if(!confirm(`Commencer « ${q.title} » ?\n\nTu n’as qu’un seul essai : ta note sera envoyée à ton professeur.${q.timer_seconds?`\nTemps limité : ${Math.ceil(q.timer_seconds/60)} min.`:''}`))return;
+  sheet.innerHTML=`<div class="sheet" onclick="if(event.target===this)sheet.innerHTML=''"><div class="card" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+    <h2 id="sh-t">${esc(q.title)}</h2><p class="hint">Avant de commencer :</p>
+    <ul><li>${plural(q.questions,'question')}, envoyées à la fin.</li><li>Tu n’as <strong>qu’un essai</strong> : ta note part chez ton professeur.</li>${q.timer_seconds?`<li>Temps limité : ${Math.ceil(q.timer_seconds/60)} min.</li>`:''}</ul>
+    <div class="row"><button class="btn ghost" onclick="sheet.innerHTML=''">Plus tard</button><button class="btn" id="sh-go">C’est parti</button></div></div></div>`;
+  const go=document.querySelector('#sh-go');go.focus();go.onclick=()=>startQuiz(id);
+}
+async function startQuiz(id){
+  sheet.innerHTML='';
   try{const d=await api('/api/start',{token:S.token,quiz:id});S.run={attempt:d.attempt,quiz:d.quiz,index:0,answers:[],deadline:d.quiz.time_limit_seconds?Date.now()+d.quiz.time_limit_seconds*1000:0};question()}
   catch(e){if(e.status===401)return login(e.message);alert(e.message);refresh()}
 }
 
 function question(){
   const R=S.run,q=R.quiz.questions[R.index],n=R.quiz.questions.length,multi=q.is_multi;
-  app.innerHTML=`<p>${esc(R.quiz.title)}</p>${R.deadline?'<p class="timer" id="timer">Temps restant : …</p>':''}
-  <div class="progress"><i style="width:${R.index/n*100}%"></i></div><p>QUESTION ${R.index+1} / ${n}</p>
-  <h1>${esc(q.prompt)}</h1>${multi?'<p>Plusieurs réponses possibles.</p>':''}
-  ${q.choices.map((text,i)=>`<label class="choice"><input type="${multi?'checkbox':'radio'}" name="a" value="${q.choice_map[i]}"><span>${esc(text)}</span></label>`).join('')}
-  <button class="btn" id="next" disabled>${R.index+1===n?'Terminer et envoyer':'Valider et continuer →'}</button>`;
+  header(`<div class="q-meta"><span>Question ${R.index+1} sur ${n}</span>${R.deadline?'<span class="timer" id="timer">…</span>':''}</div>
+    <div class="segs" aria-hidden="true">${R.quiz.questions.map((_,i)=>`<span class="${i<R.index?'on':''}"${i===R.index?' style="background:#EEF4F1"':''}></span>`).join('')}</div>
+    <h1>${esc(q.prompt)}</h1><p class="sub">${esc(R.quiz.title)}</p>`,false);
+  app.innerHTML=`<p class="hint">${multi?'Plusieurs réponses possibles : coche toutes les bonnes.':'Une seule réponse.'}</p>
+  <div role="${multi?'group':'radiogroup'}" aria-label="Réponses">${q.choices.map((text,i)=>`<label class="choice${multi?' multi':''}"><input type="${multi?'checkbox':'radio'}" name="a" value="${q.choice_map[i]}"><span class="mark">${String.fromCharCode(65+i)}</span><span>${esc(text)}</span></label>`).join('')}</div>
+  <button class="btn wide" id="next" disabled>${R.index+1===n?'Terminer et envoyer':'Valider et continuer →'}</button>`;
   const next=document.querySelector('#next'),picked=()=>[...document.querySelectorAll('input[name=a]:checked')].map(i=>Number(i.value));
   document.querySelectorAll('input[name=a]').forEach(i=>i.onchange=()=>{next.disabled=!picked().length});
-  next.onclick=()=>{const p=picked();if(!p.length)return;R.answers.push(p);if(R.index+1<n){R.index++;question()}else submit()};
+  next.onclick=()=>{const p=picked();if(!p.length)return;R.answers.push(p);if(R.index+1<n){R.index++;question();window.scrollTo(0,0)}else submit()};
   clearInterval(S.timer);
-  if(R.deadline){const tick=()=>{const left=Math.max(0,Math.ceil((R.deadline-Date.now())/1000)),t=document.querySelector('#timer');if(t)t.textContent=`Temps restant : ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;if(left===0){clearInterval(S.timer);submit()}};tick();S.timer=setInterval(tick,250)}
+  if(R.deadline){const tick=()=>{const left=Math.max(0,Math.ceil((R.deadline-Date.now())/1000)),t=document.querySelector('#timer');if(t){t.textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;t.classList.toggle('low',left<=30)}if(left===0){clearInterval(S.timer);submit()}};tick();S.timer=setInterval(tick,250)}
 }
 
 async function submit(){
   clearInterval(S.timer);
   const R=S.run,n=R.quiz.questions.length;while(R.answers.length<n)R.answers.push([]);
   const canonical=Array(n);R.answers.forEach((a,display)=>{canonical[R.quiz.order[display]]=a});
-  app.innerHTML='<p>Envoi de tes réponses…</p>';
+  app.innerHTML='<p class="empty">Envoi de tes réponses…</p>';
   try{const r=await api('/api/submit',{attempt:R.attempt,answers:JSON.stringify(canonical)});S.run=null;
-    app.innerHTML=`<p>${esc(R.quiz.title)}</p><h1>QCM terminé !</h1><div class="score">${r.score} / ${r.total}</div><p>Ta note a été envoyée à ton professeur.</p><button class="btn" onclick="refresh()">Retour à mes QCM</button>`}
-  catch(e){app.innerHTML=`<div class="alert">${esc(e.message)}</div><p>Préviens ton professeur si le problème continue.</p><button class="btn light" onclick="refresh()">Retour à mes QCM</button>`}
+    header(`<div class="result"><p class="sub">${esc(R.quiz.title)}</p><div class="big">${r.score}/${r.total}</div><h1>Livre validé !</h1></div>`,false);
+    app.innerHTML=`<div class="card"><p class="hint" style="margin:0">Ta note a été envoyée à ton professeur. Pour retenir ce que tu as lu, raconte l’histoire à quelqu’un ce soir en trois phrases.</p></div><button class="btn wide" onclick="refresh()">Retour à mes livres</button>`}
+  catch(e){app.innerHTML=`<div class="alert">${esc(e.message)}</div><p class="hint">Préviens ton professeur si le problème continue.</p><button class="btn wide ghost" onclick="refresh()">Retour à mes livres</button>`}
 }
 refresh();
 </script></body></html>

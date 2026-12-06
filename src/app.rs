@@ -1,7 +1,8 @@
+use crate::icons::{self, Icon};
 use crate::model::*;
 use crate::stats::*;
 use crate::storage::*;
-use crate::theme::{self, BACKGROUND, BLUE, GREEN, INK, MUTED, PALE_BLUE};
+use crate::theme::{self, ACCENT, ACCENT_WASH, BACKGROUND, GREEN, INK, MUTED};
 use crate::{server, wheel};
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, RichText, Stroke, Vec2};
 use std::{
@@ -68,6 +69,14 @@ pub(crate) fn copy_student_photo(source: &str) -> Option<String> {
     let destination = folder.join(name);
     fs::copy(source, destination.clone()).ok()?;
     Some(destination.to_string_lossy().into_owned())
+}
+
+/// Filtre du tableau des livres du rallye.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum QuizFilter {
+    All,
+    Open,
+    Draft,
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -176,8 +185,11 @@ pub(crate) struct ClasseFacileApp {
     portal_error: Option<String>,
     portal_qr: Option<egui::TextureHandle>,
     portal_last_sync: Option<std::time::Instant>,
-    portal_detail: Option<u64>,
     portal_codes_open: bool,
+    portal_qr_open: bool,
+    quiz_search: String,
+    quiz_filter: QuizFilter,
+    quiz_expanded: Option<u64>,
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
     wheel_winner_id: Option<u64>,
@@ -277,8 +289,11 @@ impl Default for ClasseFacileApp {
             portal_error: None,
             portal_qr: None,
             portal_last_sync: None,
-            portal_detail: None,
             portal_codes_open: false,
+            portal_qr_open: false,
+            quiz_search: String::new(),
+            quiz_filter: QuizFilter::All,
+            quiz_expanded: None,
             textures: vec![],
             wheel_spin: None,
             wheel_winner_id: None,
@@ -603,7 +618,7 @@ impl ClasseFacileApp {
         ui.label(
             RichText::new(title)
                 .size(27.0)
-                .strong()
+                .family(theme::bold())
                 .color(theme::text(dark)),
         );
         ui.add_space(3.0);
@@ -618,12 +633,32 @@ impl ClasseFacileApp {
             .show(ui, add)
             .inner
     }
+    /// Bouton d’action principale à largeur naturelle (barres d’outils, bandeaux).
+    pub(crate) fn accent_button(ui: &mut egui::Ui, text: &str) -> bool {
+        let dark = ui.visuals().dark_mode;
+        ui.add(
+            egui::Button::new(
+                RichText::new(text)
+                    .family(theme::bold())
+                    .color(theme::on_accent(dark)),
+            )
+            .fill(theme::accent(dark))
+            .corner_radius(10)
+            .min_size(Vec2::new(0.0, 40.0)),
+        )
+        .clicked()
+    }
     pub(crate) fn primary(ui: &mut egui::Ui, text: &str) -> bool {
+        let dark = ui.visuals().dark_mode;
         ui.add_sized(
             [ui.available_width().min(260.0), 43.0],
-            egui::Button::new(RichText::new(text).strong().color(Color32::WHITE))
-                .fill(BLUE)
-                .corner_radius(11),
+            egui::Button::new(
+                RichText::new(text)
+                    .family(theme::bold())
+                    .color(theme::on_accent(dark)),
+            )
+            .fill(theme::accent(dark))
+            .corner_radius(11),
         )
         .clicked()
     }
@@ -640,13 +675,13 @@ impl ClasseFacileApp {
                 egui::Layout::top_down(egui::Align::Center),
                 |ui| {
                     ui.painter()
-                        .circle_filled(ui.min_rect().center(), size / 2.0, PALE_BLUE);
+                        .circle_filled(ui.min_rect().center(), size / 2.0, ACCENT_WASH);
                     ui.painter().text(
                         ui.min_rect().center(),
                         egui::Align2::CENTER_CENTER,
                         "👤",
                         FontId::proportional(size * 0.44),
-                        BLUE,
+                        ACCENT,
                     );
                 },
             );

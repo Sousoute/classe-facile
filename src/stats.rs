@@ -14,7 +14,7 @@ pub(crate) fn score_label(score: f32) -> &'static str {
     if score >= 75.0 {
         "● Maîtrisé"
     } else if score >= 50.0 {
-        "◐ En cours"
+        "◑ En cours"
     } else {
         "○ À renforcer"
     }
@@ -148,8 +148,8 @@ mod tests {
     #[test]
     fn score_label_thresholds() {
         assert_eq!(score_label(75.0), "● Maîtrisé");
-        assert_eq!(score_label(74.9), "◐ En cours");
-        assert_eq!(score_label(50.0), "◐ En cours");
+        assert_eq!(score_label(74.9), "◑ En cours");
+        assert_eq!(score_label(50.0), "◑ En cours");
         assert_eq!(score_label(49.9), "○ À renforcer");
     }
 }

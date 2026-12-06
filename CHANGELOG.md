@@ -5,6 +5,26 @@ Tous les changements notables de Classe Facile sont documentés ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Modifié
+
+- **Nouvelle interface enseignant « Cahier »** : fond papier, encre sombre et un
+  seul accent sarcelle ; police Inter embarquée (vrai gras, au lieu d'un simple
+  changement de couleur) ; barre latérale avec sélecteur de classe et icônes
+  dessinées par l'application (fini les carrés vides à la place des symboles).
+- **Page « Rallye lecture »** repensée en tableau de bord : état du portail,
+  quatre indicateurs (livres ouverts, réponses reçues, moyenne /20, élèves sans
+  livre lu), tableau des livres avec recherche, filtres, progression des
+  réponses, moyenne et interrupteur « ouvert », actions rangées dans un menu
+  « ··· », détail dépliable par livre et panneau « Dernières réponses ».
+- **Page élève « Tableau noir »** : en-tête vert sombre avec la progression du
+  rallye, livres en tuiles « À lire / Lus », fenêtre de confirmation intégrée
+  (fini la boîte d'alerte du navigateur), réponses à grandes zones tactiles,
+  écran de résultat. Aucune police distante : la page reste rapide sans
+  Internet.
+- Thème sombre accordé à la nouvelle palette.
+
 ## [1.3.0] - 2026-12-05
 
 ### Ajouté
