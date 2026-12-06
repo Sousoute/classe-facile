@@ -22,6 +22,10 @@ Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cel
 
 Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un terminal dans le dossier du dépôt (`classe-facile`), puis lancez `cargo run --release`. Les tests se lancent avec `cargo test`.
 
+### Publier une version
+
+Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release AppImage » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG. Une fusion qui ne change pas le numéro ne publie rien.
+
 ## Fonctions disponibles
 
 Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs de saisie utilisent l’IME système pour les accents et la composition de texte sous Wayland. Le minuteur est une limite globale de session. Testez le chiffrement, les QCM mélangés et le réseau local dans votre environnement de classe avant de les utiliser lors d’une évaluation.
