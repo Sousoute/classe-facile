@@ -3,8 +3,8 @@
   "folder": "6e",
   "shuffle_questions": true,
   "shuffle_answers": true,
-  "timer_seconds": 1080,
-  "question_seconds": 0,
+  "timer_seconds": 0,
+  "question_seconds": 30,
   "questions": [
     {
       "prompt": "Le capuchon rouge : comment le jeune paysan découvre-t-il pourquoi le seigneur et sa fille sont malades ?",
