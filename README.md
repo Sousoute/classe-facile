@@ -52,19 +52,35 @@ Dans **QCM en ligne**, utilisez la liste **Dossier** pour filtrer les questionna
 
 Le portail laisse vos QCM ouverts en permanence, pour toutes vos classes à la fois. Chaque élève y répond quand il a fini son livre, et sa note arrive seule dans le carnet.
 
-1. Dans **QCM en ligne**, cochez **Disponible en permanence (rallye)** sur chaque QCM à ouvrir. Chaque classe ne voit que ses propres QCM.
-2. Cliquez sur **Ouvrir le portail**. L'adresse (par exemple `http://192.168.1.20:8765`) et un QR code s'affichent. Le portail se rouvre tout seul à chaque démarrage de l'application.
-3. Cliquez sur **Imprimer les codes élèves** : une page de cartes à découper s'ouvre, avec un code personnel de 5 caractères par élève. **Voir les codes** affiche les codes à l'écran et permet d'en générer un nouveau si une carte est perdue.
-4. L'élève ouvre l'adresse, choisit sa classe et son nom, puis tape son code. Il voit la liste de ses QCM, « à faire » ou « fait » avec sa note.
+1. Dans **QCM & rallye**, basculez l'interrupteur **Ouvert** des livres à proposer. Chaque classe ne voit que ses propres QCM.
+2. Cliquez sur **Ouvrir le portail**. L'adresse (par exemple `192.168.1.20:8765`) s'affiche ; **QR code au tableau** l'affiche en grand. Le portail se rouvre tout seul à chaque démarrage de l'application.
+3. **Imprimer les cartes** ouvre une page de cartes à découper, avec un code personnel de 5 caractères par élève. **Codes élèves** affiche les codes à l'écran et permet d'en générer un nouveau si une carte est perdue.
+4. L'élève ouvre l'adresse, choisit sa classe et son nom, puis tape son code. Il voit ses livres « À lire » et « Lus » avec sa note.
 5. Chaque réponse crée ou complète une colonne **Rallye — titre du livre** dans le carnet (barème = nombre de questions, coefficient 1, période sélectionnée dans le carnet). Vous pouvez ensuite modifier le barème, le coefficient ou la période de cette colonne : les notes suivantes s'y adaptent.
 
 Règles :
 
-- **Un seul essai par élève et par QCM.** Le bouton **👥 … ont répondu** d'un QCM montre qui a répondu, avec sa note. **Autoriser un nouvel essai** efface la réponse et la note de l'élève concerné.
+- **Un seul essai par élève et par QCM.** Cliquer sur le titre d'un livre montre qui a répondu, avec sa note ; **Nouvel essai** efface la réponse et la note de l'élève concerné.
+- **Limites de temps** (détail du livre) : temps total et/ou temps par question. Le portail envoie une question à la fois et chronomètre lui-même : une réponse arrivée après la limite (5 s de tolérance) ne compte pas, la réponse cochée part toute seule à la fin du temps, et recharger la page reprend la tentative là où elle en était. Une question non validée à temps compte faux.
+- On ne peut pas revenir à une question précédente.
 - L'élève voit son score, mais pas la correction, pour que les réponses ne circulent pas d'un élève à l'autre.
 - Après 8 codes faux, l'élève (et la machine utilisée) est bloqué 10 minutes.
 - Annuler (Ctrl+Z) n'efface jamais une réponse reçue entre-temps.
-- Corriger un QCM avec **Remplacer depuis JSON** conserve les réponses déjà reçues. L'export JSON d'un QCM ne contient plus aucune donnée d'élève.
+- Corriger un QCM avec **Remplacer depuis un JSON** conserve les réponses déjà reçues. L'export JSON d'un QCM ne contient aucune donnée d'élève.
+- **Plus → Importer un QCM (JSON)** accepte plusieurs fichiers à la fois ; un fichier peut contenir un QCM ou une liste de QCM :
+
+```json
+[
+  {
+    "title": "Matilda",
+    "questions": [
+      { "prompt": "Pourquoi Matilda se réfugie-t-elle à la bibliothèque ?",
+        "choices": ["Ses parents méprisent la lecture", "Elle y est punie", "Son école est fermée"],
+        "correct_answers": [0] }
+    ]
+  }
+]
+```
 
 Limites :
 

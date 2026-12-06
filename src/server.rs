@@ -18,7 +18,7 @@ struct PublicSession {
 }
 #[derive(Serialize, Clone)]
 pub struct PublicQuiz {
-    title: String,
+    pub(crate) title: String,
     pub questions: Vec<PublicQuestion>,
     time_limit_seconds: u32,
     shuffle_questions: bool,
@@ -26,9 +26,9 @@ pub struct PublicQuiz {
 }
 #[derive(Serialize, Clone)]
 pub struct PublicQuestion {
-    prompt: String,
+    pub(crate) prompt: String,
     pub choices: Vec<String>,
-    is_multi: bool,
+    pub(crate) is_multi: bool,
     original_index: usize,
     pub choice_map: Vec<usize>,
 }

@@ -5,6 +5,20 @@ Tous les changements notables de Classe Facile sont documentés ici.
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- **Limites de temps fiables pour le rallye** : temps total du QCM et temps par
+  question, réglables dans le détail de chaque livre (et à la création). C'est le
+  portail qui chronomètre : l'élève reçoit une question à la fois, une réponse
+  arrivée hors délai (au-delà de 5 s de tolérance) ne compte pas, et la réponse
+  cochée part toute seule quand le temps est écoulé.
+- Recharger la page reprend la tentative en cours au lieu de la recommencer
+  (on ne peut plus lire les questions puis revenir plus tard).
+- Import de plusieurs fichiers JSON à la fois ; un fichier peut contenir un QCM
+  ou une liste de QCM. Chaque question est vérifiée avant import.
+
 ## [1.4.0] - 2026-12-06
 
 ### Modifié

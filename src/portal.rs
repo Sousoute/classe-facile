@@ -25,6 +25,8 @@ const SESSION_LIFETIME: Duration = Duration::from_secs(3 * 3600);
 const ATTEMPT_LIFETIME: Duration = Duration::from_secs(3 * 3600);
 const LOCKOUT_WINDOW: Duration = Duration::from_secs(600);
 const MAX_FAILURES: u8 = 8;
+/// Délai toléré au-delà d’une limite de temps (réseau du collège, envoi automatique).
+const GRACE: Duration = Duration::from_secs(5);
 
 /// Ce que le portail sait des données, recopié régulièrement depuis l'application.
 #[derive(Default, Clone)]
@@ -101,6 +103,7 @@ pub(crate) struct QuizView {
     folder: Option<String>,
     questions: usize,
     timer_seconds: u32,
+    question_seconds: u32,
     done: bool,
     score: Option<usize>,
     total: Option<usize>,
@@ -112,15 +115,97 @@ pub(crate) struct Dashboard {
     class: String,
     quizzes: Vec<QuizView>,
 }
-#[derive(Serialize)]
-pub(crate) struct StartView {
-    attempt: String,
-    quiz: PublicQuiz,
+/// Une question envoyée à l’élève, avec le temps qu’il lui reste.
+#[derive(Serialize, Debug, PartialEq)]
+pub(crate) struct QuestionView {
+    pub(crate) index: usize,
+    prompt: String,
+    choices: Vec<String>,
+    is_multi: bool,
+    /// Secondes restantes pour cette question (absent = sans limite).
+    pub(crate) question_left: Option<u64>,
+    /// Secondes restantes pour tout le QCM (absent = sans limite).
+    pub(crate) total_left: Option<u64>,
 }
 #[derive(Serialize, Debug, PartialEq)]
 pub(crate) struct SubmitView {
-    score: usize,
+    pub(crate) score: usize,
+    pub(crate) total: usize,
+}
+/// Étape suivante d’une tentative : une question, ou la note finale.
+#[derive(Serialize, Debug, PartialEq)]
+pub(crate) struct StepView {
+    attempt: String,
+    title: String,
     total: usize,
+    /// La réponse envoyée est arrivée hors délai : elle n’a pas été comptée.
+    late: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) question: Option<QuestionView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) result: Option<SubmitView>,
+}
+
+/// Tentative en cours, cadencée par le portail : l’élève ne reçoit qu’une
+/// question à la fois et c’est le portail qui chronomètre.
+struct OpenAttempt {
+    student: u64,
+    quiz: u64,
+    opened: Instant,
+    plan: PublicQuiz,
+    /// Question affichée (dans l’ordre présenté à l’élève).
+    index: usize,
+    question_started: Instant,
+    /// Choix d’origine retenus, dans l’ordre présenté.
+    answers: Vec<Vec<usize>>,
+}
+impl OpenAttempt {
+    fn question_deadline(&self, quiz: &Quiz) -> Option<Instant> {
+        (quiz.question_seconds > 0)
+            .then(|| self.question_started + Duration::from_secs(quiz.question_seconds.into()))
+    }
+    fn total_deadline(&self, quiz: &Quiz) -> Option<Instant> {
+        (quiz.timer_seconds > 0)
+            .then(|| self.opened + Duration::from_secs(quiz.timer_seconds.into()))
+    }
+    fn finished(&self) -> bool {
+        self.index >= self.plan.questions.len()
+    }
+    /// Passe les questions dont le temps est écoulé (réponse vide).
+    fn catch_up(&mut self, quiz: &Quiz, now: Instant) {
+        while !self.finished() {
+            if self.total_deadline(quiz).is_some_and(|d| now > d + GRACE) {
+                self.answers.resize(self.plan.questions.len(), Vec::new());
+                self.index = self.plan.questions.len();
+                return;
+            }
+            match self.question_deadline(quiz) {
+                Some(deadline) if now > deadline + GRACE => {
+                    self.answers.push(Vec::new());
+                    self.index += 1;
+                    self.question_started = deadline + GRACE;
+                }
+                _ => return,
+            }
+        }
+    }
+    fn view(&self, quiz: &Quiz, now: Instant) -> Option<QuestionView> {
+        let question = self.plan.questions.get(self.index)?;
+        let left = |deadline: Option<Instant>| {
+            deadline.map(|d| {
+                let rest = d.saturating_duration_since(now);
+                rest.as_secs() + u64::from(rest.subsec_nanos() > 0)
+            })
+        };
+        Some(QuestionView {
+            index: self.index,
+            prompt: question.prompt.clone(),
+            choices: question.choices.clone(),
+            is_multi: question.is_multi,
+            question_left: left(self.question_deadline(quiz)),
+            total_left: left(self.total_deadline(quiz)),
+        })
+    }
 }
 
 pub(crate) type PortalError = (u16, String);
@@ -134,8 +219,8 @@ pub(crate) struct PortalState {
     /// Tentatives envoyées à l'application mais pas encore visibles dans `snapshot`.
     pending: HashSet<(u64, u64)>,
     sessions: HashMap<String, (u64, Instant)>,
-    /// jeton de tentative → (élève, QCM, ouverture)
-    open_attempts: HashMap<String, (u64, u64, Instant)>,
+    /// jeton de tentative → tentative en cours
+    open_attempts: HashMap<String, OpenAttempt>,
     failures_by_ip: HashMap<String, (u8, Instant)>,
     failures_by_student: HashMap<u64, (u8, Instant)>,
 }
@@ -164,6 +249,8 @@ impl PortalState {
     /// L'enseignant autorise une nouvelle tentative.
     pub(crate) fn forget_attempt(&mut self, student_id: u64, quiz_id: u64) {
         self.pending.remove(&(student_id, quiz_id));
+        self.open_attempts
+            .retain(|_, a| !(a.student == student_id && a.quiz == quiz_id));
     }
 
     fn class_of(&self, student_id: u64) -> Option<&PortalClass> {
@@ -280,6 +367,7 @@ impl PortalState {
                     folder: quiz.folder.clone(),
                     questions: quiz.questions.len(),
                     timer_seconds: quiz.timer_seconds,
+                    question_seconds: quiz.question_seconds,
                     done: self.is_done(student_id, quiz),
                     score: attempt.map(|a| a.score),
                     total: attempt.map(|a| a.total),
@@ -304,78 +392,165 @@ impl PortalState {
             )
     }
 
-    pub(crate) fn start(&mut self, token: &str, quiz_id: u64) -> Result<StartView, PortalError> {
-        let student_id = self.session_student(token)?;
-        let quiz = self.find_quiz(student_id, quiz_id)?;
-        if self.is_done(student_id, quiz) {
-            return fail(409, "Tu as déjà répondu à ce QCM.");
-        }
-        let public =
-            public_quiz(quiz).map_err(|_| (500, "Préparation du QCM impossible.".to_owned()))?;
-        let attempt =
-            student_token().map_err(|_| (500, "Préparation du QCM impossible.".to_owned()))?;
-        self.open_attempts.retain(|_, (s, q, at)| {
-            at.elapsed() < ATTEMPT_LIFETIME && !(*s == student_id && *q == quiz_id)
-        });
-        self.open_attempts
-            .insert(attempt.clone(), (student_id, quiz_id, Instant::now()));
-        Ok(StartView {
-            attempt,
-            quiz: public,
-        })
+    pub(crate) fn start(&mut self, token: &str, quiz_id: u64) -> StepResult {
+        self.start_at(token, quiz_id, Instant::now())
     }
 
-    /// Corrige, marque le QCM comme fait et renvoie la tentative à enregistrer.
-    pub(crate) fn submit(
+    /// Ouvre une tentative, ou reprend celle qui est en cours : recharger la page
+    /// ne remet ni les questions ni le chronomètre à zéro.
+    fn start_at(&mut self, token: &str, quiz_id: u64, now: Instant) -> StepResult {
+        let student_id = self.session_student(token)?;
+        let quiz = self.find_quiz(student_id, quiz_id)?.clone();
+        if self.is_done(student_id, &quiz) {
+            return fail(409, "Tu as déjà répondu à ce QCM.");
+        }
+        let existing = self
+            .open_attempts
+            .iter()
+            .find(|(_, a)| a.student == student_id && a.quiz == quiz_id)
+            .map(|(token, _)| token.clone());
+        let attempt = match existing {
+            Some(attempt) => {
+                if let Some(open) = self.open_attempts.get_mut(&attempt) {
+                    if open.opened.elapsed() >= ATTEMPT_LIFETIME {
+                        // Tentative abandonnée depuis longtemps : on la clôt telle quelle.
+                        open.answers.resize(open.plan.questions.len(), Vec::new());
+                        open.index = open.plan.questions.len();
+                    }
+                }
+                attempt
+            }
+            None => {
+                let plan = public_quiz(&quiz)
+                    .map_err(|_| (500, "Préparation du QCM impossible.".to_owned()))?;
+                let attempt = student_token()
+                    .map_err(|_| (500, "Préparation du QCM impossible.".to_owned()))?;
+                self.open_attempts.insert(
+                    attempt.clone(),
+                    OpenAttempt {
+                        student: student_id,
+                        quiz: quiz_id,
+                        opened: now,
+                        plan,
+                        index: 0,
+                        question_started: now,
+                        answers: Vec::new(),
+                    },
+                );
+                attempt
+            }
+        };
+        self.step(&attempt, &quiz, now, false)
+    }
+
+    pub(crate) fn answer(&mut self, attempt: &str, index: usize, picked: &[usize]) -> StepResult {
+        self.answer_at(attempt, index, picked, Instant::now())
+    }
+
+    /// Enregistre la réponse à la question `index` (positions affichées) si elle
+    /// arrive à temps, puis renvoie la question suivante ou la note.
+    fn answer_at(
         &mut self,
         attempt: &str,
-        answers: &[serde_json::Value],
-    ) -> Result<(SubmitView, PortalSubmission), PortalError> {
-        let Some(&(student_id, quiz_id, opened)) = self.open_attempts.get(attempt) else {
+        index: usize,
+        picked: &[usize],
+        now: Instant,
+    ) -> StepResult {
+        let Some(open) = self.open_attempts.get(attempt) else {
             return fail(
                 403,
                 "Cette tentative n’est plus valable : recommence depuis ta liste.",
             );
         };
-        if opened.elapsed() >= ATTEMPT_LIFETIME {
-            self.open_attempts.remove(attempt);
-            return fail(
-                403,
-                "Cette tentative a expiré : recommence depuis ta liste.",
-            );
-        }
+        let (student_id, quiz_id) = (open.student, open.quiz);
         let quiz = self.find_quiz(student_id, quiz_id)?.clone();
         if self.is_done(student_id, &quiz) {
             self.open_attempts.remove(attempt);
             return fail(409, "Tu as déjà répondu à ce QCM.");
         }
-        if answers.len() != quiz.questions.len() {
-            return fail(400, "Nombre de réponses invalide.");
+        let Some(open) = self.open_attempts.get_mut(attempt) else {
+            return fail(403, "Tentative introuvable.");
+        };
+        open.catch_up(&quiz, now);
+        let on_time = !open.finished() && open.index == index;
+        if on_time {
+            let map = &open.plan.questions[index].choice_map;
+            let mut chosen = picked
+                .iter()
+                .filter_map(|&position| map.get(position).copied())
+                .collect::<Vec<_>>();
+            chosen.sort_unstable();
+            chosen.dedup();
+            open.answers.push(chosen);
+            open.index += 1;
+            open.question_started = now;
+        }
+        self.step(attempt, &quiz, now, !on_time)
+    }
+
+    /// Question en cours, ou correction et clôture si la tentative est terminée.
+    fn step(&mut self, attempt: &str, quiz: &Quiz, now: Instant, late: bool) -> StepResult {
+        let Some(open) = self.open_attempts.get_mut(attempt) else {
+            return fail(403, "Tentative introuvable.");
+        };
+        open.catch_up(quiz, now);
+        let total = open.plan.questions.len();
+        let title = open.plan.title.clone();
+        if !open.finished() {
+            let view = StepView {
+                attempt: attempt.to_owned(),
+                title,
+                total,
+                late,
+                question: open.view(quiz, now),
+                result: None,
+            };
+            return Ok((view, None));
+        }
+        let Some(open) = self.open_attempts.remove(attempt) else {
+            return fail(403, "Tentative introuvable.");
+        };
+        // Remet les réponses dans l’ordre d’origine des questions pour la correction.
+        let mut canonical = vec![serde_json::json!([]); quiz.questions.len()];
+        for (shown, chosen) in open.answers.iter().enumerate() {
+            if let Some(&original) = open.plan.order.get(shown) {
+                if let Some(slot) = canonical.get_mut(original) {
+                    *slot = serde_json::json!(chosen);
+                }
+            }
         }
         let mut stats = Vec::new();
-        let (score, canonical) = grade_submission(&quiz, answers, &mut stats);
-        self.open_attempts.remove(attempt);
-        self.pending.insert((student_id, quiz_id));
+        let (score, answers) = grade_submission(quiz, &canonical, &mut stats);
+        self.pending.insert((open.student, open.quiz));
         let submitted_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
             .unwrap_or_default();
         let total = quiz.questions.len();
         Ok((
-            SubmitView { score, total },
-            PortalSubmission {
-                quiz_id,
+            StepView {
+                attempt: attempt.to_owned(),
+                title,
+                total,
+                late,
+                question: None,
+                result: Some(SubmitView { score, total }),
+            },
+            Some(PortalSubmission {
+                quiz_id: open.quiz,
                 attempt: PortalAttempt {
-                    student_id,
+                    student_id: open.student,
                     score,
                     total,
-                    answers: canonical,
+                    answers,
                     submitted_at,
                 },
-            },
+            }),
         ))
     }
 }
+
+pub(crate) type StepResult = Result<(StepView, Option<PortalSubmission>), PortalError>;
 
 /// Poignée détenue par l'application tant que le portail tourne.
 pub(crate) struct PortalHandle {
@@ -459,6 +634,17 @@ fn query(url: &str) -> Vec<(String, String)> {
         .unwrap_or_default()
 }
 
+/// Transmet la note à l’application quand la tentative vient de se terminer.
+fn deliver(
+    (view, submission): (StepView, Option<PortalSubmission>),
+    results: &Sender<PortalSubmission>,
+) -> StepView {
+    if let Some(submission) = submission {
+        let _ = results.send(submission);
+    }
+    view
+}
+
 fn respond(
     mut request: Request,
     state: &Arc<Mutex<PortalState>>,
@@ -518,22 +704,20 @@ fn respond(
             None => fail(400, "Choisis ton nom."),
         }),
         (Method::Get, "/api/quizzes") => reply(state.dashboard(&text("token"))),
-        (Method::Post, "/api/start") => reply(match number("quiz") {
-            Some(quiz) => state.start(&text("token"), quiz),
-            None => fail(400, "QCM manquant."),
-        }),
-        (Method::Post, "/api/submit") => {
-            let answers = serde_json::from_str::<Vec<serde_json::Value>>(&text("answers"));
-            reply(match answers {
-                Ok(answers) => {
-                    state
-                        .submit(&text("attempt"), &answers)
-                        .map(|(view, submission)| {
-                            let _ = results.send(submission);
-                            view
-                        })
-                }
-                Err(_) => fail(400, "Réponses illisibles."),
+        (Method::Post, "/api/start") => reply(
+            match number("quiz") {
+                Some(quiz) => state.start(&text("token"), quiz),
+                None => fail(400, "QCM manquant."),
+            }
+            .map(|step| deliver(step, results)),
+        ),
+        (Method::Post, "/api/answer") => {
+            let picked = serde_json::from_str::<Vec<usize>>(&text("answer"));
+            reply(match (number("index"), picked) {
+                (Some(index), Ok(picked)) => state
+                    .answer(&text("attempt"), index as usize, &picked)
+                    .map(|step| deliver(step, results)),
+                _ => fail(400, "Réponse illisible."),
             })
         }
         _ => error(404, "Page introuvable."),
@@ -639,19 +823,45 @@ mod tests {
         assert_eq!(code(state.login("10.0.9.9", 2, "XYZ45")), 429);
     }
 
+    /// Répond à toutes les questions dans l’ordre, sans attendre.
+    fn finish(state: &mut PortalState, token: &str, quiz: u64, picks: &[usize]) -> StepView {
+        let (mut step, _) = state.start(token, quiz).unwrap();
+        let mut submission = None;
+        for (index, pick) in picks.iter().enumerate() {
+            let (next, sent) = state.answer(&step.attempt, index, &[*pick]).unwrap();
+            step = next;
+            submission = submission.or(sent);
+        }
+        assert!(submission.is_some(), "la note doit partir au carnet");
+        step
+    }
+
+    fn timed(total: u32, per_question: u32) -> (PortalState, String) {
+        let mut data = data();
+        data.classes[0].quizzes[0].timer_seconds = total;
+        data.classes[0].quizzes[0].question_seconds = per_question;
+        let mut state = PortalState::new(PortalSnapshot::from_data(&data));
+        let token = state.login("10.0.0.2", 1, "ABC23").unwrap().token;
+        (state, token)
+    }
+
     #[test]
     fn one_attempt_per_student_and_quiz_is_graded_and_reported() {
         let mut state = state();
         let token = state.login("10.0.0.2", 1, "ABC23").unwrap().token;
-        let started = state.start(&token, 10).unwrap();
-        let answers = vec![serde_json::json!([0]), serde_json::json!([1])];
-        let (view, submission) = state.submit(&started.attempt, &answers).unwrap();
-        assert_eq!(view, SubmitView { score: 1, total: 2 });
+        let (first, _) = state.start(&token, 10).unwrap();
+        assert_eq!(first.question.as_ref().unwrap().index, 0);
+        assert_eq!(first.question.as_ref().unwrap().question_left, None);
+        let (second, none) = state.answer(&first.attempt, 0, &[0]).unwrap();
+        assert!(none.is_none());
+        let (done, submission) = state.answer(&second.attempt, 1, &[1]).unwrap();
+        assert_eq!(done.result, Some(SubmitView { score: 1, total: 2 }));
+        let submission = submission.unwrap();
         assert_eq!(submission.quiz_id, 10);
         assert_eq!(submission.attempt.student_id, 1);
-        assert_eq!(submission.attempt.score, 1);
+        assert_eq!(submission.attempt.answers, vec![vec![0], vec![1]]);
         // Rejouer la même tentative ou en ouvrir une autre est refusé.
-        assert_eq!(code(state.submit(&started.attempt, &answers)), 403);
+        assert_eq!(code(state.answer(&first.attempt, 1, &[2])), 403);
         assert_eq!(code(state.start(&token, 10)), 409);
         assert!(state.dashboard(&token).unwrap().quizzes[0].done);
         // Tant que l'application n'a pas relu les données, la tentative reste bloquée.
@@ -663,13 +873,80 @@ mod tests {
     }
 
     #[test]
+    fn reloading_resumes_the_attempt_instead_of_restarting_it() {
+        let mut state = state();
+        let token = state.login("10.0.0.2", 1, "ABC23").unwrap().token;
+        let (first, _) = state.start(&token, 10).unwrap();
+        state.answer(&first.attempt, 0, &[0]).unwrap();
+        let (again, _) = state.start(&token, 10).unwrap();
+        assert_eq!(again.attempt, first.attempt);
+        assert_eq!(
+            again.question.unwrap().index,
+            1,
+            "pas de retour à la question 1"
+        );
+    }
+
+    #[test]
+    fn late_answer_to_a_timed_question_is_not_counted() {
+        let (mut state, token) = timed(0, 30);
+        let t0 = Instant::now();
+        let (first, _) = state.start_at(&token, 10, t0).unwrap();
+        assert_eq!(first.question.unwrap().question_left, Some(30));
+        // Réponse juste (choix 0) mais 40 s plus tard : question 1 déjà fermée.
+        let (step, _) = state
+            .answer_at(&first.attempt, 0, &[0], t0 + Duration::from_secs(40))
+            .unwrap();
+        assert!(step.late);
+        let question = step.question.unwrap();
+        assert_eq!(question.index, 1);
+        // La question 2 a démarré à la fermeture de la première (30 s + délai de grâce).
+        assert_eq!(question.question_left, Some(30 - 5));
+        let (done, _) = state
+            .answer_at(&first.attempt, 1, &[2], t0 + Duration::from_secs(41))
+            .unwrap();
+        assert_eq!(done.result, Some(SubmitView { score: 1, total: 2 }));
+    }
+
+    #[test]
+    fn answer_within_the_grace_delay_is_accepted() {
+        let (mut state, token) = timed(0, 30);
+        let t0 = Instant::now();
+        let (first, _) = state.start_at(&token, 10, t0).unwrap();
+        let (step, _) = state
+            .answer_at(&first.attempt, 0, &[0], t0 + Duration::from_secs(33))
+            .unwrap();
+        assert!(!step.late);
+        assert_eq!(step.question.unwrap().index, 1);
+    }
+
+    #[test]
+    fn total_time_limit_closes_the_quiz_and_keeps_answers_given() {
+        let (mut state, token) = timed(60, 0);
+        let t0 = Instant::now();
+        let (first, _) = state.start_at(&token, 10, t0).unwrap();
+        assert_eq!(first.question.unwrap().total_left, Some(60));
+        let (second, _) = state
+            .answer_at(&first.attempt, 0, &[0], t0 + Duration::from_secs(10))
+            .unwrap();
+        assert_eq!(second.question.unwrap().total_left, Some(50));
+        // Même en revenant sur la page après la limite, le QCM est clos.
+        let (done, submission) = state
+            .start_at(&token, 10, t0 + Duration::from_secs(70))
+            .unwrap();
+        assert_eq!(done.result, Some(SubmitView { score: 1, total: 2 }));
+        assert_eq!(submission.unwrap().attempt.answers, vec![vec![0], vec![]]);
+    }
+
+    #[test]
     fn snapshot_with_recorded_attempt_shows_score_and_clears_pending() {
         let mut data = data();
         let mut state = PortalState::new(PortalSnapshot::from_data(&data));
         let token = state.login("10.0.0.2", 1, "ABC23").unwrap().token;
-        let attempt = state.start(&token, 10).unwrap().attempt;
-        let answers = vec![serde_json::json!([0]), serde_json::json!([2])];
-        let (_, submission) = state.submit(&attempt, &answers).unwrap();
+        let (first, _) = state.start(&token, 10).unwrap();
+        state.answer(&first.attempt, 0, &[0]).unwrap();
+        let (_, submission) = state.answer(&first.attempt, 1, &[2]).unwrap();
+        let submission = submission.unwrap();
         assert!(crate::model::record_portal_attempt(
             &mut data,
             submission.quiz_id,
@@ -686,13 +963,39 @@ mod tests {
     }
 
     #[test]
+    fn shuffled_choices_are_mapped_back_before_grading() {
+        let mut data = data();
+        data.classes[0].quizzes[0].shuffle_answers = true;
+        data.classes[0].quizzes[0].shuffle_questions = true;
+        let mut state = PortalState::new(PortalSnapshot::from_data(&data));
+        let token = state.login("10.0.0.2", 1, "ABC23").unwrap().token;
+        let (mut step, _) = state.start(&token, 10).unwrap();
+        let attempt = step.attempt.clone();
+        let plan_correct = |state: &PortalState, shown: usize| {
+            let open = &state.open_attempts[&attempt];
+            let original = open.plan.order[shown];
+            let correct = [0usize, 2][original];
+            open.plan.questions[shown]
+                .choice_map
+                .iter()
+                .position(|&c| c == correct)
+                .unwrap()
+        };
+        for shown in 0..2 {
+            let pick = plan_correct(&state, shown);
+            step = state.answer(&attempt, shown, &[pick]).unwrap().0;
+        }
+        assert_eq!(step.result, Some(SubmitView { score: 2, total: 2 }));
+    }
+
+    #[test]
     fn invalid_sessions_and_answers_are_rejected() {
         let mut state = state();
         assert_eq!(code(state.dashboard("faux")), 401);
         assert_eq!(code(state.start("faux", 10)), 401);
         let token = state.login("10.0.0.2", 1, "ABC23").unwrap().token;
-        let attempt = state.start(&token, 10).unwrap().attempt;
-        assert_eq!(code(state.submit(&attempt, &[serde_json::json!([0])])), 400);
+        assert_eq!(code(state.answer("faux", 0, &[0])), 403);
+        let _ = finish(&mut state, &token, 10, &[0, 2]);
         assert_eq!(code(state.students(9)), 404);
         assert_eq!(state.classes().len(), 2);
     }
