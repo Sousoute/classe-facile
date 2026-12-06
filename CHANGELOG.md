@@ -7,6 +7,27 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.10.1] - 2026-12-06
+
+### Corrigé
+
+- **Plan de classe** : le glisser-déposer ne faisait rien (les nouvelles
+  positions étaient aussitôt écrasées par les anciennes), et au-delà de
+  20 élèves des bureaux étaient posés hors de la salle. Les plans existants
+  sont remis en rangées à l'ouverture, chaque élève gardant son bureau.
+
+### Modifié
+
+- Plan de classe entièrement refait : salle aux proportions fixes avec le
+  tableau, bureaux déplaçables librement (ils s'alignent sur leurs voisins),
+  élèves glissés de la liste « À placer » vers un bureau, d'un bureau à
+  l'autre (échange) ou remis dans la liste. Placement aussi au clic (élève
+  puis bureau). Disposition « salle en colonnes de tables doubles », réglable
+  (par défaut 3 colonnes × 5 rangs = 30 places, places libres comprises), et
+  dispositions pour toute la classe : îlots de 4, U (deux U emboîtés pour 28).
+  Placement alphabétique ou au hasard, taille des bureaux réglable, clic droit
+  pour libérer ou supprimer un bureau, nouveau plan à partir de la même salle.
+
 ## [1.10.0] - 2026-12-06
 
 ### Ajouté
@@ -194,6 +215,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.10.1]: https://github.com/Sousoute/classe-facile/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/Sousoute/classe-facile/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/Sousoute/classe-facile/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/Sousoute/classe-facile/compare/v1.7.0...v1.8.0

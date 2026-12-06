@@ -549,7 +549,7 @@ dependencies = [
 
 [[package]]
 name = "classe-facile"
-version = "1.10.0"
+version = "1.10.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",

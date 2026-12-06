@@ -1,4 +1,5 @@
 use super::*;
+use crate::plan;
 
 impl ClasseFacileApp {
     pub(crate) fn load_photo_texture(
@@ -35,449 +36,828 @@ impl ClasseFacileApp {
         self.textures.push((KEY.to_owned(), texture.clone()));
         texture
     }
+
+    /// Modifie le plan affiché (avec « Annuler » possible), puis enregistre.
+    fn edit_plan(&mut self, change: impl FnOnce(&mut SeatingPlan, &mut u64)) {
+        self.push_undo_snapshot();
+        if let Some(class) = self.current_mut() {
+            let index = class.current_plan;
+            if let Some(plan) = class.plans.get_mut(index) {
+                change(plan, &mut class.next_desk_id);
+            }
+        }
+        save(&self.data);
+    }
+
     pub(crate) fn seating_page(&mut self, ui: &mut egui::Ui) {
-        let (name, students, plans, active_plan) = self
-            .current()
-            .map(|class| {
-                (
-                    class.name.clone(),
-                    class
-                        .students
-                        .iter()
-                        .map(|student| {
-                            (
-                                student.id,
-                                format!("{} {}", student.first, student.last),
-                                student.photo.clone(),
-                            )
-                        })
-                        .collect::<Vec<_>>(),
-                    class.plans.clone(),
-                    class.current_plan,
-                )
+        let dark = ui.visuals().dark_mode;
+        let Some(class) = self.current() else {
+            return;
+        };
+        let class_name = class.name.clone();
+        let mut students: Vec<SeatStudent> = class
+            .students
+            .iter()
+            .map(|s| SeatStudent {
+                id: s.id,
+                first: s.first.trim().to_owned(),
+                last: s.last.trim().to_owned(),
+                photo: s.photo.clone(),
             })
-            .unwrap_or_default();
-        let rows = plans.get(active_plan).map(|p| p.rows).unwrap_or(4);
-        let columns = plans.get(active_plan).map(|p| p.columns).unwrap_or(6);
-        let mut desk_positions = plans
-            .get(active_plan)
-            .map(|plan| {
-                if plan.desk_positions.is_empty() && !students.is_empty() {
-                    students
-                        .iter()
-                        .enumerate()
-                        .map(|(index, student)| DeskPosition {
-                            id: index as u64 + 1,
-                            student_id: student.0,
-                            x: 0.08 + (index % 4) as f32 * 0.21,
-                            y: 0.15 + (index / 4) as f32 * 0.20,
-                        })
-                        .collect()
-                } else {
-                    plan.desk_positions.clone()
-                }
-            })
-            .unwrap_or_default();
+            .collect();
+        students.sort_by_key(|s| (s.last.to_lowercase(), s.first.to_lowercase()));
+        let plans: Vec<String> = class.plans.iter().map(|p| p.name.clone()).collect();
+        let active = class.current_plan;
+        let plan = class.plans.get(active).cloned().unwrap_or_default();
+        let scale = plan::scale(&plan);
+        let mut desks = plan.desk_positions.clone();
+        // Le bureau en cours de déplacement passe au-dessus des autres.
+        if let Some(SeatDrag::Desk { id, .. }) = self.seating_drag
+            && let Some(index) = desks.iter().position(|d| d.id == id)
+        {
+            let moved = desks.remove(index);
+            desks.push(moved);
+        }
+        let seated: Vec<u64> = desks
+            .iter()
+            .map(|d| d.student_id)
+            .filter(|id| *id != 0)
+            .collect();
+        let waiting: Vec<&SeatStudent> = students
+            .iter()
+            .filter(|s| !seated.contains(&s.id))
+            .collect();
+
         Self::heading(
             ui,
             "Plan de classe",
-            &format!("Disposez les bureaux librement et déposez-y les photos des élèves • {name}"),
+            &format!(
+                "{class_name} • {} bureaux • {} élève{} placé{} sur {}",
+                desks.len(),
+                seated.len(),
+                plural(seated.len()),
+                plural(seated.len()),
+                students.len()
+            ),
         );
-        ui.add_space(14.0);
-        ui.horizontal(|ui| {
-            ui.label("Plan enregistré");
-            let mut plan_index = active_plan;
+        ui.add_space(12.0);
+
+        // ── Barre d'outils ────────────────────────────────────────────────
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let mut chosen = active;
             egui::ComboBox::from_id_salt("seating_plan_select")
-                .selected_text(
-                    plans
-                        .get(active_plan)
-                        .map(|p| p.name.as_str())
-                        .unwrap_or("Plan principal"),
-                )
+                .selected_text(plans.get(active).map_or("Plan principal", |p| p.as_str()))
                 .show_ui(ui, |ui| {
-                    for (i, plan) in plans.iter().enumerate() {
-                        ui.selectable_value(&mut plan_index, i, &plan.name);
+                    for (i, name) in plans.iter().enumerate() {
+                        ui.selectable_value(&mut chosen, i, name);
                     }
                 });
-            if plan_index != active_plan {
-                self.push_undo_snapshot();
-                if let Some(c) = self.current_mut() {
-                    c.current_plan = plan_index;
-                    save(&self.data);
-                }
-                return;
-            }
-            ui.label("Taille des bureaux");
-            ui.label(RichText::new("Glissez les cartes photo et placez-les librement. Les positions sont sauvegardées.").size(12.0).color(MUTED));
-            if ui.button("+ Ajouter un bureau").clicked() {
-                let count = desk_positions.len();
-                self.push_undo_snapshot();
+            if chosen != active {
                 if let Some(class) = self.current_mut() {
-                    let id = class.next_desk_id;
-                    class.next_desk_id = class.next_desk_id.saturating_add(1);
-                    if let Some(plan) = class.plans.get_mut(active_plan) {
-                        plan.desk_positions.push(DeskPosition { id, student_id: 0, x: 0.22 + (count % 4) as f32 * 0.18, y: 0.22 + (count / 4) as f32 * 0.18 });
-                        plan.desk_positions_initialized = true;
+                    class.current_plan = chosen;
+                }
+                self.seating_pick = None;
+                save(&self.data);
+            }
+            ui.menu_button("Plans…", |ui| {
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.plan_name)
+                        .hint_text("Nom du nouveau plan")
+                        .desired_width(180.0),
+                );
+                let name = self.plan_name.trim().to_owned();
+                if ui
+                    .add_enabled(
+                        !name.is_empty(),
+                        egui::Button::new("Créer (même salle, élèves à placer)"),
+                    )
+                    .clicked()
+                {
+                    self.push_undo_snapshot();
+                    if let Some(class) = self.current_mut() {
+                        let mut copy = plan.clone();
+                        copy.name = name;
+                        for desk in &mut copy.desk_positions {
+                            desk.id = class.next_desk_id;
+                            class.next_desk_id += 1;
+                            desk.student_id = 0;
+                        }
+                        class.plans.push(copy);
+                        class.current_plan = class.plans.len() - 1;
                     }
+                    self.plan_name.clear();
+                    save(&self.data);
+                    self.toast("Nouveau plan créé : même disposition, élèves à placer.");
+                    ui.close();
+                }
+                ui.separator();
+                if ui
+                    .add_enabled(plans.len() > 1, egui::Button::new("Supprimer ce plan"))
+                    .clicked()
+                {
+                    self.push_undo_snapshot();
+                    if let Some(class) = self.current_mut() {
+                        class.plans.remove(active);
+                        class.current_plan = active.min(class.plans.len() - 1);
+                    }
+                    save(&self.data);
+                    self.toast("Plan supprimé (« Annuler » pour le retrouver).");
+                    ui.close();
+                }
+            });
+            ui.separator();
+            for (mode, label) in [
+                (SeatMode::Students, "Placer les élèves"),
+                (SeatMode::Desks, "Déplacer les bureaux"),
+            ] {
+                if ui
+                    .selectable_label(self.seating_mode == mode, label)
+                    .clicked()
+                {
+                    self.seating_mode = mode;
+                    self.seating_pick = None;
+                }
+            }
+            ui.separator();
+            ui.menu_button("Disposition…", |ui| {
+                ui.label(
+                    RichText::new("Salle en colonnes de tables doubles")
+                        .family(theme::bold())
+                        .color(theme::text(dark)),
+                );
+                let (mut columns, mut ranks) = self.seating_grid;
+                ui.horizontal(|ui| {
+                    ui.add(egui::DragValue::new(&mut columns).range(1..=4));
+                    ui.label("colonnes ×");
+                    ui.add(egui::DragValue::new(&mut ranks).range(1..=7));
+                    ui.label("rangs");
+                });
+                self.seating_grid = (columns, ranks);
+                let room = plan::Arrangement::Columns { columns, ranks };
+                let places = room.capacity().unwrap_or_default();
+                let occupied = seated.len();
+                let fits = plan::grid_fits(columns, ranks, scale);
+                ui.label(
+                    RichText::new(format!(
+                        "{places} places pour {} élève{}",
+                        students.len(),
+                        plural(students.len())
+                    ))
+                    .size(12.0)
+                    .color(if places < students.len() {
+                        theme::warn_text(dark)
+                    } else {
+                        theme::muted(dark)
+                    }),
+                );
+                let button = ui.add_enabled(
+                    fits && places >= occupied,
+                    egui::Button::new(format!("Disposer en {columns} × {ranks}")),
+                );
+                let button = if !fits {
+                    button.on_disabled_hover_text(
+                        "Trop de bureaux pour la salle : réduisez la taille des bureaux.",
+                    )
+                } else {
+                    button.on_disabled_hover_text(format!(
+                        "{occupied} élèves sont assis : retirez-en d’abord, ou ajoutez des rangs."
+                    ))
+                };
+                if button.clicked() {
+                    self.edit_plan(|plan, next| plan::arrange(plan, room, 0, next));
+                    self.toast(if places < students.len() {
+                        format!(
+                            "Salle disposée : {places} places, {} élèves resteront sans bureau.",
+                            students.len() - places
+                        )
+                    } else {
+                        "Salle disposée : chaque élève déjà assis garde son bureau.".to_owned()
+                    });
+                    ui.close();
+                }
+                ui.separator();
+                ui.label(
+                    RichText::new(format!("Un bureau par élève ({})", students.len().max(1)))
+                        .size(12.0)
+                        .color(theme::muted(dark)),
+                );
+                for arrangement in plan::Arrangement::FOR_CLASS {
+                    if ui.button(arrangement.label()).clicked() {
+                        let n = students.len();
+                        self.edit_plan(|plan, next| plan::arrange(plan, arrangement, n, next));
+                        self.toast("Disposition appliquée : chaque élève garde son bureau.");
+                        ui.close();
+                    }
+                }
+            });
+            if ui.button("+ Bureau").clicked() {
+                let (x, y) = plan::clamp(0.5 - plan::desk_size(scale).0 / 2.0, 0.45, scale);
+                self.edit_plan(|plan, next| {
+                    plan.desk_positions.push(DeskPosition {
+                        id: *next,
+                        student_id: 0,
+                        x,
+                        y,
+                    });
+                    *next += 1;
+                    plan.desk_positions_initialized = true;
+                });
+            }
+            ui.menu_button("Élèves…", |ui| {
+                let alphabetical: Vec<u64> = students.iter().map(|s| s.id).collect();
+                if ui
+                    .button("Placer les autres par ordre alphabétique")
+                    .clicked()
+                {
+                    let mut left = 0;
+                    self.edit_plan(|plan, _| left = plan::fill(plan, &alphabetical));
+                    self.report_fill(left);
+                    ui.close();
+                }
+                if ui.button("Tout replacer au hasard").clicked() {
+                    let mut ids = alphabetical.clone();
+                    plan::shuffle(&mut ids);
+                    let mut left = 0;
+                    self.edit_plan(|plan, _| {
+                        for desk in &mut plan.desk_positions {
+                            desk.student_id = 0;
+                        }
+                        left = plan::fill(plan, &ids);
+                    });
+                    self.report_fill(left);
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button("Retirer tous les élèves des bureaux").clicked() {
+                    self.edit_plan(|plan, _| {
+                        for desk in &mut plan.desk_positions {
+                            desk.student_id = 0;
+                        }
+                    });
+                    ui.close();
+                }
+            });
+            ui.separator();
+            ui.label(RichText::new("Taille").color(theme::muted(dark)));
+            let mut size = scale;
+            let slider = ui.add(
+                egui::Slider::new(&mut size, 0.7..=1.3)
+                    .show_value(false)
+                    .clamping(egui::SliderClamping::Always),
+            );
+            if slider.drag_started() || (slider.changed() && !slider.dragged()) {
+                self.push_undo_snapshot();
+            }
+            if slider.changed()
+                && let Some(class) = self.current_mut()
+                && let Some(plan) = class.plans.get_mut(active)
+            {
+                plan.desk_scale = Some(size);
+                for desk in &mut plan.desk_positions {
+                    (desk.x, desk.y) = plan::clamp(desk.x, desk.y, size);
+                }
+            }
+            if slider.drag_stopped() || (slider.changed() && !slider.dragged()) {
+                save(&self.data);
+            }
+        });
+        ui.add_space(4.0);
+        let hint = match (self.seating_mode, self.seating_pick) {
+            (_, Some(id)) => format!(
+                "{} est sélectionné·e : cliquez sur un bureau pour l’y asseoir (Échap pour annuler).",
+                students.iter().find(|s| s.id == id).map_or("L’élève", |s| s.first.as_str())
+            ),
+            (SeatMode::Students, None) => "Glissez un élève de la liste vers un bureau, ou d’un bureau à un autre pour échanger deux élèves. \
+                 Vous pouvez aussi cliquer sur un élève puis sur un bureau. Un bureau vide se déplace en le glissant."
+                .into(),
+            (SeatMode::Desks, None) => "Glissez les bureaux où vous voulez : ils s’alignent d’eux-mêmes sur leurs voisins. \
+                 L’élève assis suit son bureau. Clic droit sur un bureau pour le supprimer."
+                .into(),
+        };
+        ui.label(RichText::new(hint).size(12.5).color(theme::muted(dark)));
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.seating_pick = None;
+        }
+        ui.add_space(8.0);
+
+        // ── Salle + liste des élèves à placer ─────────────────────────────
+        let side_w = 200.0;
+        let gap = 14.0;
+        let room_w = (ui.available_width() - side_w - gap).max(420.0);
+        let room_h = room_w * plan::ASPECT;
+        let (area, _) = ui.allocate_exact_size(
+            Vec2::new(room_w + gap + side_w, room_h),
+            egui::Sense::hover(),
+        );
+        let room = egui::Rect::from_min_size(area.min, Vec2::new(room_w, room_h));
+        let side = egui::Rect::from_min_max(Pos2::new(room.right() + gap, area.top()), area.max);
+        let to_screen = |x: f32, y: f32| {
+            Pos2::new(
+                room.left() + x * room.width(),
+                room.top() + y * room.height(),
+            )
+        };
+        let (dw, dh) = plan::desk_size(scale);
+        let desk_px = Vec2::new(dw * room.width(), dh * room.height());
+        let desk_rect = |d: &DeskPosition| egui::Rect::from_min_size(to_screen(d.x, d.y), desk_px);
+
+        let painter = ui.painter_at(area);
+        let floor = if dark {
+            Color32::from_rgb(30, 38, 41)
+        } else {
+            Color32::from_rgb(250, 249, 245)
+        };
+        painter.rect(
+            room,
+            14.0,
+            floor,
+            Stroke::new(1.0, theme::border(dark)),
+            egui::StrokeKind::Inside,
+        );
+        let board = egui::Rect::from_min_size(
+            to_screen(0.3, 0.018),
+            Vec2::new(0.4 * room.width(), (plan::FRONT - 0.04) * room.height()),
+        );
+        painter.rect_filled(board, 4.0, Color32::from_rgb(38, 70, 58));
+        painter.text(
+            board.center(),
+            egui::Align2::CENTER_CENTER,
+            "TABLEAU",
+            theme::bold_font((board.height() * 0.5).clamp(9.0, 13.0)),
+            Color32::from_rgb(220, 235, 225),
+        );
+
+        let pointer = ui.input(|i| i.pointer.latest_pos());
+        let dragging_student = match self.seating_drag {
+            Some(SeatDrag::Student { id, .. }) => Some(id),
+            _ => None,
+        };
+        let drop_desk = dragging_student.and(pointer).and_then(|p| {
+            desks
+                .iter()
+                .rev()
+                .find(|d| desk_rect(d).contains(p))
+                .map(|d| d.id)
+        });
+
+        for desk in &desks {
+            let rect = desk_rect(desk);
+            let response = ui.interact(
+                rect,
+                egui::Id::new(("desk", active, desk.id)),
+                egui::Sense::click_and_drag(),
+            );
+            let occupant = students.iter().find(|s| s.id == desk.student_id);
+            let moves_desk = self.seating_mode == SeatMode::Desks || occupant.is_none();
+
+            // Glisser.
+            if response.drag_started() {
+                if moves_desk {
+                    self.push_undo_snapshot();
+                    self.seating_drag = Some(SeatDrag::Desk {
+                        id: desk.id,
+                        raw: (desk.x, desk.y),
+                    });
+                } else if let Some(student) = occupant {
+                    self.seating_drag = Some(SeatDrag::Student {
+                        id: student.id,
+                        from_desk: Some(desk.id),
+                    });
+                }
+                self.seating_pick = None;
+            }
+            if response.dragged()
+                && let Some(SeatDrag::Desk { id, raw }) = &mut self.seating_drag
+                && *id == desk.id
+            {
+                let delta = response.drag_delta();
+                raw.0 += delta.x / room.width();
+                raw.1 += delta.y / room.height();
+                let others: Vec<(f32, f32)> = desks
+                    .iter()
+                    .filter(|d| d.id != desk.id)
+                    .map(|d| (d.x, d.y))
+                    .collect();
+                let (x, y) = plan::snap(raw.0, raw.1, &others, scale);
+                if let Some(class) = self.current_mut()
+                    && let Some(plan) = class.plans.get_mut(active)
+                    && let Some(d) = plan.desk_positions.iter_mut().find(|d| d.id == desk.id)
+                {
+                    (d.x, d.y) = (x, y);
+                    plan.desk_positions_initialized = true;
+                }
+            }
+            if response.drag_stopped()
+                && matches!(self.seating_drag, Some(SeatDrag::Desk { id, .. }) if id == desk.id)
+            {
+                self.seating_drag = None;
+                if let Some(class) = self.current_mut()
+                    && let Some(plan) = class.plans.get_mut(active)
+                    && let Some(index) = plan.desk_positions.iter().position(|d| d.id == desk.id)
+                {
+                    let moved = plan.desk_positions.remove(index);
+                    plan.desk_positions.push(moved);
                 }
                 save(&self.data);
             }
-            if ui.button("Grille classique…").clicked() {
-                self.notice = Some("Utilisez les commandes de grille ci-dessous pour remettre les bureaux en grille.".into());
-            }
-            if self.seating_synced_plan != Some((self.data.active_class, active_plan)) {
-                self.seating_rows = rows.to_string();
-                self.seating_columns = columns.to_string();
-                self.seating_synced_plan = Some((self.data.active_class, active_plan));
-            }
-            ui.collapsing("Options de grille", |ui| {
-                ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.seating_rows).desired_width(48.0));
-                    ui.label("×");
-                    ui.add(egui::TextEdit::singleline(&mut self.seating_columns).desired_width(48.0));
-                    if ui.button("Appliquer").clicked() {
-                        if let (Ok(rows), Ok(columns)) = (self.seating_rows.parse::<usize>(), self.seating_columns.parse::<usize>()) {
-                            if rows > 0 && columns > 0 && rows * columns <= 200 {
-                                self.push_undo_snapshot();
-                                if let Some(class) = self.current_mut() {
-                                    if let Some(plan) = class.plans.get_mut(class.current_plan) {
-                                        plan.rows = rows;
-                                        plan.columns = columns;
-                                        plan.student_ids.resize(rows * columns, None);
-                                    }
-                                }
-                                save(&self.data);
-                                self.toast("Dimensions du plan enregistrées.");
-                            } else { self.toast("La grille doit contenir entre 1 et 200 places."); }
-                        }
+
+            // Cliquer : asseoir l'élève choisi, ou choisir l'élève assis.
+            if response.clicked() && self.seating_mode == SeatMode::Students {
+                match self.seating_pick {
+                    Some(id) if id == desk.student_id => self.seating_pick = None,
+                    Some(id) => {
+                        self.edit_plan(|plan, _| plan::seat(plan, desk.id, id));
+                        self.seating_pick = None;
                     }
-                });
-            });
-            ui.add(
-                egui::TextEdit::singleline(&mut self.plan_name)
-                    .hint_text("Nom du nouveau plan")
-                    .desired_width(150.0),
-            );
-            if ui.button("+ Nouveau plan").clicked() {
-                let name = self.plan_name.trim().to_owned();
-                if !name.is_empty() {
-                    self.push_undo_snapshot();
-                    if let Some(c) = self.current_mut() {
-                        let rows = plans.get(active_plan).map(|p| p.rows).unwrap_or(4);
-                        let columns = plans.get(active_plan).map(|p| p.columns).unwrap_or(6);
-                        c.plans.push(SeatingPlan {
-                            name,
-                            rows,
-                            columns,
-                            legacy_seats: vec![],
-                            student_ids: vec![None; rows * columns],
-                            desk_positions: vec![],
-                            desk_positions_initialized: true,
-                        });
-                        c.current_plan = c.plans.len() - 1;
-                    }
-                    self.plan_name.clear();
-                    self.seating_synced_plan = None;
-                    save(&self.data);
-                    self.toast("Nouveau plan créé.");
+                    None if desk.student_id != 0 => self.seating_pick = Some(desk.student_id),
+                    None => {}
                 }
             }
-        });
-        let board_size = Vec2::new(ui.available_width().max(300.0), 560.0);
-        let board_rect = ui.allocate_space(board_size).1;
-        let layout = egui::Layout::default();
-        let board = ui.new_child(
-            egui::UiBuilder::new()
-                .id_salt(("free_seating_board", active_plan))
-                .max_rect(board_rect)
-                .layout(layout),
-        );
-        let board_bg = if ui.visuals().dark_mode {
-            Color32::from_rgb(38, 49, 66)
-        } else {
-            Color32::from_rgb(248, 250, 253)
-        };
-        board.painter().rect_filled(board_rect, 16.0, board_bg);
-        board.painter().rect_stroke(
-            board_rect,
-            16.0,
-            Stroke::new(1.0, Color32::from_rgb(218, 225, 238)),
+            response.context_menu(|ui| {
+                if let Some(student) = occupant {
+                    if ui
+                        .button(format!("Libérer le bureau ({})", student.first))
+                        .clicked()
+                    {
+                        let id = student.id;
+                        self.edit_plan(|plan, _| plan::unseat(plan, id));
+                        ui.close();
+                    }
+                }
+                if ui.button("Supprimer le bureau").clicked() {
+                    let id = desk.id;
+                    self.edit_plan(|plan, _| plan.desk_positions.retain(|d| d.id != id));
+                    ui.close();
+                }
+            });
+            if response.hovered() && self.seating_drag.is_none() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+            }
+
+            // Dessin.
+            let being_moved =
+                matches!(self.seating_drag, Some(SeatDrag::Desk { id, .. }) if id == desk.id);
+            let lifted = matches!(self.seating_drag, Some(SeatDrag::Student { from_desk: Some(id), .. }) if id == desk.id);
+            let target =
+                drop_desk == Some(desk.id) || (self.seating_pick.is_some() && response.hovered());
+            let picked = self.seating_pick.is_some() && self.seating_pick == Some(desk.student_id);
+            let wood = if dark {
+                Color32::from_rgb(58, 52, 44)
+            } else {
+                Color32::from_rgb(244, 233, 214)
+            };
+            let fill = if target {
+                theme::selected_fill(dark)
+            } else {
+                wood
+            };
+            let stroke = if target || picked {
+                Stroke::new(2.0, theme::accent(dark))
+            } else if being_moved {
+                Stroke::new(1.5, theme::accent(dark))
+            } else {
+                Stroke::new(
+                    1.0,
+                    if dark {
+                        Color32::from_rgb(98, 88, 74)
+                    } else {
+                        Color32::from_rgb(208, 190, 160)
+                    },
+                )
+            };
+            if being_moved {
+                painter.rect_filled(
+                    rect.translate(Vec2::new(2.0, 3.0)),
+                    6.0,
+                    Color32::from_black_alpha(40),
+                );
+            }
+            painter.rect(rect, 6.0, fill, stroke, egui::StrokeKind::Inside);
+            match occupant {
+                Some(student) if !lifted => {
+                    self.paint_student(ui, &painter, rect, student, dark);
+                }
+                _ => {
+                    painter.text(
+                        rect.center(),
+                        egui::Align2::CENTER_CENTER,
+                        "libre",
+                        FontId::proportional((rect.height() * 0.2).clamp(9.0, 12.0)),
+                        theme::muted(dark),
+                    );
+                }
+            }
+        }
+        if desks.is_empty() {
+            painter.text(
+                room.center(),
+                egui::Align2::CENTER_CENTER,
+                "Salle vide : choisissez « Disposition… » pour poser un bureau par élève,\n\
+                 ou « + Bureau » pour les poser un par un.",
+                FontId::proportional(14.0),
+                theme::muted(dark),
+            );
+        }
+
+        // ── Élèves à placer ───────────────────────────────────────────────
+        let over_side = dragging_student.is_some() && pointer.is_some_and(|p| side.contains(p));
+        painter.rect(
+            side,
+            14.0,
+            if over_side {
+                theme::selected_fill(dark)
+            } else {
+                theme::card_fill(dark)
+            },
+            Stroke::new(
+                if over_side { 2.0 } else { 1.0 },
+                if over_side {
+                    theme::accent(dark)
+                } else {
+                    theme::border(dark)
+                },
+            ),
             egui::StrokeKind::Inside,
         );
-        board.painter().text(
-            board_rect.center_top() + Vec2::new(0.0, 18.0),
-            egui::Align2::CENTER_TOP,
-            "ESPACE DE LA CLASSE — déposez les élèves ici",
-            egui::FontId::proportional(13.0),
-            MUTED,
+        let mut side_ui = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt("seating_waiting")
+                .max_rect(side.shrink(10.0))
+                .layout(egui::Layout::top_down(egui::Align::Min)),
         );
-        let mut board_dirty = false;
-        let mut board_dragged = false;
-        let desk_size = Vec2::new(172.0, 112.0);
-        let mut assignments = Vec::new();
-        let mut changed_positions = Vec::new();
-        let desks = plans
-            .get(active_plan)
-            .map(|plan| plan.desk_positions.clone())
-            .unwrap_or_default();
-        let pointer_released = ui.input(|input| input.pointer.any_released());
-        let mut current_pointer = None;
-        let mut active_dragged_student = None;
-        for desk in &desks {
-            let rect = egui::Rect::from_min_size(
-                Pos2::new(
-                    board_rect.left() + desk.x * board_rect.width(),
-                    board_rect.top() + desk.y * board_rect.height(),
-                ),
-                Vec2::new(172.0, 112.0),
-            );
-            let seat = ui.interact(
-                rect,
-                egui::Id::new(("desk_drop", active_plan, desk.id)),
-                egui::Sense::click_and_drag(),
-            );
-            let dragged_student =
-                egui::DragAndDrop::payload::<u64>(ui.ctx()).map(|payload| *payload);
-            if dragged_student.is_some() {
-                active_dragged_student = dragged_student;
-                current_pointer = ui.input(|input| input.pointer.interact_pos());
-            }
-            if pointer_released
-                && seat.contains_pointer()
-                && let Some(student_id) = dragged_student
-            {
-                assignments.push((desk.id, student_id));
-            }
-            let hovered = seat.hovered();
-            let occupant = students.iter().find(|student| student.0 == desk.student_id);
-            let fill = if hovered {
-                Color32::from_rgb(221, 235, 255)
-            } else {
-                Color32::WHITE
-            };
-            ui.painter().rect_filled(rect, 12.0, fill);
-            ui.painter().rect_stroke(
-                rect,
-                12.0,
-                Stroke::new(
-                    2.0,
-                    if hovered {
-                        ACCENT
-                    } else {
-                        Color32::from_rgb(203, 213, 228)
-                    },
-                ),
-                egui::StrokeKind::Inside,
-            );
-            ui.painter().rect_filled(
-                egui::Rect::from_min_size(
-                    rect.left_top() + Vec2::new(8.0, 8.0),
-                    Vec2::new(30.0, 30.0),
-                ),
-                6.0,
-                Color32::from_rgb(235, 241, 255),
-            );
-            ui.painter().text(
-                rect.left_top() + Vec2::new(23.0, 23.0),
-                egui::Align2::CENTER_CENTER,
-                "",
-                egui::FontId::proportional(18.0),
-                ACCENT,
-            );
-            if let Some(student) = occupant {
-                let photo_rect = egui::Rect::from_min_size(
-                    rect.left_top() + Vec2::new(10.0, 48.0),
-                    Vec2::splat(46.0),
-                );
-                if let Some(photo) = student
-                    .2
-                    .as_deref()
-                    .and_then(|path| self.load_photo_texture(ui.ctx(), path))
-                {
-                    ui.painter().image(
-                        photo.id(),
-                        photo_rect,
-                        egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
-                        Color32::WHITE,
-                    );
+        side_ui.label(
+            RichText::new(format!("À placer ({})", waiting.len()))
+                .family(theme::bold())
+                .color(theme::text(dark)),
+        );
+        side_ui.add_space(4.0);
+        if waiting.is_empty() {
+            side_ui.label(
+                RichText::new(if students.is_empty() {
+                    "Ajoutez d’abord des élèves dans l’onglet Élèves."
                 } else {
-                    ui.painter()
-                        .circle_filled(photo_rect.center(), 22.0, ACCENT_WASH);
+                    "Tous les élèves sont placés. Déposez ici un élève pour le retirer de son bureau."
+                })
+                .size(12.0)
+                .color(theme::muted(dark)),
+            );
+        }
+        egui::ScrollArea::vertical()
+            .id_salt("seating_waiting_scroll")
+            .auto_shrink([false, false])
+            .show(&mut side_ui, |ui| {
+                for student in &waiting {
+                    let (rect, response) = ui.allocate_exact_size(
+                        Vec2::new(ui.available_width(), 34.0),
+                        egui::Sense::click_and_drag(),
+                    );
+                    if response.drag_started() {
+                        self.seating_drag = Some(SeatDrag::Student {
+                            id: student.id,
+                            from_desk: None,
+                        });
+                        self.seating_pick = None;
+                    }
+                    if response.clicked() {
+                        self.seating_pick = if self.seating_pick == Some(student.id) {
+                            None
+                        } else {
+                            Some(student.id)
+                        };
+                    }
+                    if response.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                    }
+                    let lifted = dragging_student == Some(student.id);
+                    let picked = self.seating_pick == Some(student.id);
+                    let fill = if picked {
+                        theme::selected_fill(dark)
+                    } else if response.hovered() {
+                        theme::hover_fill(dark)
+                    } else {
+                        Color32::TRANSPARENT
+                    };
+                    ui.painter().rect_filled(rect, 8.0, fill);
+                    if lifted {
+                        continue;
+                    }
+                    let avatar = egui::Rect::from_center_size(
+                        Pos2::new(rect.left() + 17.0, rect.center().y),
+                        Vec2::splat(26.0),
+                    );
+                    self.paint_avatar(ui, ui.painter(), avatar, student, dark);
                     ui.painter().text(
-                        photo_rect.center(),
-                        egui::Align2::CENTER_CENTER,
-                        "👤",
-                        egui::FontId::proportional(20.0),
-                        ACCENT,
+                        Pos2::new(avatar.right() + 8.0, rect.center().y),
+                        egui::Align2::LEFT_CENTER,
+                        format!("{} {}", student.first, student.last),
+                        FontId::proportional(13.0),
+                        theme::text(dark),
                     );
                 }
-                ui.painter().text(
-                    rect.left_top() + Vec2::new(65.0, 60.0),
-                    egui::Align2::LEFT_CENTER,
-                    &student.1,
-                    egui::FontId::proportional(13.0),
-                    INK,
-                );
-                ui.painter().text(
-                    rect.left_top() + Vec2::new(65.0, 83.0),
-                    egui::Align2::LEFT_CENTER,
-                    "Élève · bureau",
-                    egui::FontId::proportional(10.0),
-                    MUTED,
-                );
-            } else {
-                ui.painter().text(
-                    rect.center(),
-                    egui::Align2::CENTER_CENTER,
-                    "Bureau libre",
-                    egui::FontId::proportional(12.0),
-                    MUTED,
-                );
-            }
-            if seat.dragged()
-                && let Some(pointer) = seat.interact_pointer_pos()
-            {
-                changed_positions.push((
-                    desk.id,
-                    ((pointer.x - board_rect.left() - rect.width() * 0.5) / board_rect.width())
-                        .clamp(0.0, 1.0 - rect.width() / board_rect.width()),
-                    ((pointer.y - board_rect.top() - rect.height() * 0.5) / board_rect.height())
-                        .clamp(0.08, 1.0 - rect.height() / board_rect.height()),
-                ));
-                board_dirty = true;
-                board_dragged = true;
-            }
-            if seat.clicked() && !board_dragged && dragged_student.is_none() {
-                if let Some(index) = self
-                    .selected_student
-                    .filter(|index| *index < students.len())
-                {
-                    let student_id = students[index].0;
-                    if let Some(class) = self.current_mut()
-                        && let Some(plan) = class.plans.get_mut(active_plan)
-                    {
-                        plan.desk_positions_initialized = true;
-                        if let Some(old) = plan
-                            .desk_positions
-                            .iter_mut()
-                            .find(|item| item.student_id == student_id)
-                        {
-                            old.x = desk.x;
-                            old.y = desk.y;
-                        } else {
-                            let id = class.next_desk_id;
-                            class.next_desk_id = class.next_desk_id.saturating_add(1);
-                            plan.desk_positions.push(DeskPosition {
-                                id,
-                                student_id,
-                                x: desk.x,
-                                y: desk.y,
-                            });
-                        }
-                    }
-                    self.selected_student = None;
-                    board_dirty = true;
-                }
-            }
-        }
-        let available_students = students.clone();
-        ui.add_space(12.0);
-        ui.label(RichText::new("Élèves à placer — faites glisser leur photo vers un bureau existant, ou sur l’espace pour en créer un.").family(theme::bold()).color(INK));
-        ui.horizontal_wrapped(|ui| {
-            for (index, student) in available_students.iter().enumerate() {
-                let texture = student
-                    .2
-                    .as_deref()
-                    .and_then(|path| self.load_photo_texture(ui.ctx(), path));
-                let response = ui.dnd_drag_source(
-                    egui::Id::new(("free_student", student.0)),
-                    student.0,
-                    |ui| {
-                        ui.vertical_centered(|ui| {
-                            if let Some(texture) = &texture {
-                                ui.add(
-                                    egui::Image::new(texture)
-                                        .fit_to_exact_size(Vec2::splat(58.0))
-                                        .corner_radius(10.0),
-                                );
-                            } else {
-                                ui.add_sized(
-                                    [58.0, 58.0],
-                                    egui::Label::new(RichText::new("👤").size(28.0)),
-                                );
-                            }
-                            ui.label(RichText::new(&student.1).size(11.0));
-                        });
-                    },
-                );
-                let _ = (response, index);
-            }
-        });
-        if pointer_released
-            && let (Some(pointer), Some(id)) = (current_pointer, active_dragged_student)
-            && board_rect.contains(pointer)
-        {
-            let over_desk = desks.iter().any(|desk| {
-                egui::Rect::from_min_size(
-                    Pos2::new(
-                        board_rect.left() + desk.x * board_rect.width(),
-                        board_rect.top() + desk.y * board_rect.height(),
-                    ),
-                    desk_size,
-                )
-                .contains(pointer)
             });
-            if !over_desk {
-                let id_desk = self.current().map(|class| class.next_desk_id).unwrap_or(1);
-                desk_positions.push(DeskPosition {
-                    id: id_desk,
-                    student_id: id,
-                    x: ((pointer.x - board_rect.left() - desk_size.x * 0.5) / board_rect.width())
-                        .clamp(0.0, 1.0 - desk_size.x / board_rect.width()),
-                    y: ((pointer.y - board_rect.top() - desk_size.y * 0.5) / board_rect.height())
-                        .clamp(0.08, 1.0 - desk_size.y / board_rect.height()),
-                });
-                board_dirty = true;
-            }
-            egui::DragAndDrop::clear_payload(ui.ctx());
-        }
-        if !assignments.is_empty() || !changed_positions.is_empty() || board_dirty {
-            self.push_undo_snapshot();
-            if let Some(class) = self.current_mut()
-                && let Some(plan) = class.plans.get_mut(active_plan)
+
+        // ── Élève en cours de déplacement : il suit le pointeur ───────────
+        if let Some(SeatDrag::Student { id, from_desk }) = self.seating_drag {
+            let released = !ui.input(|i| i.pointer.any_down());
+            if released {
+                self.seating_drag = None;
+                if let Some(p) = pointer {
+                    if let Some(target) = drop_desk {
+                        if from_desk != Some(target) {
+                            self.edit_plan(|plan, _| plan::seat(plan, target, id));
+                        }
+                    } else if side.contains(p) {
+                        if from_desk.is_some() {
+                            self.edit_plan(|plan, _| plan::unseat(plan, id));
+                        }
+                    } else if room.contains(p) {
+                        // Déposé sur le sol : un nouveau bureau apparaît sous le pointeur.
+                        let (x, y) = plan::clamp(
+                            (p.x - room.left()) / room.width() - dw / 2.0,
+                            (p.y - room.top()) / room.height() - dh / 2.0,
+                            scale,
+                        );
+                        self.edit_plan(|plan, next| {
+                            plan::unseat(plan, id);
+                            plan.desk_positions.push(DeskPosition {
+                                id: *next,
+                                student_id: id,
+                                x,
+                                y,
+                            });
+                            *next += 1;
+                            plan.desk_positions_initialized = true;
+                        });
+                    }
+                }
+            } else if let (Some(p), Some(student)) = (pointer, students.iter().find(|s| s.id == id))
             {
-                plan.desk_positions_initialized = true;
-                for (id, x, y) in changed_positions {
-                    if let Some(desk) = plan.desk_positions.iter_mut().find(|desk| desk.id == id) {
-                        desk.x = x;
-                        desk.y = y;
-                    }
-                }
-                for (desk_id, student_id) in assignments {
-                    let occupied_id = plan
-                        .desk_positions
-                        .iter()
-                        .find(|desk| desk.id == desk_id)
-                        .map(|desk| desk.student_id)
-                        .unwrap_or_default();
-                    if let Some(old_desk) = plan
-                        .desk_positions
-                        .iter_mut()
-                        .find(|desk| desk.student_id == student_id)
-                    {
-                        old_desk.student_id = occupied_id;
-                    }
-                    if let Some(target_desk) = plan
-                        .desk_positions
-                        .iter_mut()
-                        .find(|desk| desk.id == desk_id)
-                    {
-                        target_desk.student_id = student_id;
-                    }
-                }
-                plan.desk_positions = desk_positions;
+                ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                let ghost = egui::Rect::from_center_size(p, desk_px.max(Vec2::new(96.0, 58.0)));
+                let layer = ui.ctx().layer_painter(egui::LayerId::new(
+                    egui::Order::Tooltip,
+                    egui::Id::new("seat_ghost"),
+                ));
+                layer.rect_filled(
+                    ghost.translate(Vec2::new(3.0, 4.0)),
+                    6.0,
+                    Color32::from_black_alpha(50),
+                );
+                layer.rect(
+                    ghost,
+                    6.0,
+                    theme::card_fill(dark),
+                    Stroke::new(2.0, theme::accent(dark)),
+                    egui::StrokeKind::Inside,
+                );
+                self.paint_student(ui, &layer, ghost, student, dark);
+                ui.ctx().request_repaint();
             }
+        }
+        if let Some(SeatDrag::Desk { .. }) = self.seating_drag
+            && !ui.input(|i| i.pointer.any_down())
+        {
+            // Sécurité : relâché hors de la fenêtre.
+            self.seating_drag = None;
             save(&self.data);
         }
     }
+
+    fn report_fill(&mut self, left: usize) {
+        if left > 0 {
+            self.toast(format!(
+                "Il manque {left} bureau{} : ajoutez-en ou choisissez une disposition.",
+                if left > 1 { "x" } else { "" }
+            ));
+        }
+    }
+
+    /// Photo de l'élève, ou ses initiales sur une pastille de couleur.
+    fn paint_avatar(
+        &mut self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        rect: egui::Rect,
+        student: &SeatStudent,
+        dark: bool,
+    ) {
+        if let Some(texture) = student
+            .photo
+            .as_deref()
+            .and_then(|path| self.load_photo_texture(ui.ctx(), path))
+        {
+            egui::Image::new(&texture)
+                .corner_radius(rect.width() / 2.0)
+                .paint_at(ui, rect);
+            let _ = painter;
+            return;
+        }
+        const HUES: [(u8, u8, u8); 6] = [
+            (27, 107, 95),
+            (122, 78, 0),
+            (64, 86, 160),
+            (150, 60, 90),
+            (70, 110, 50),
+            (110, 70, 140),
+        ];
+        let (r, g, b) = HUES[(student.id % HUES.len() as u64) as usize];
+        painter.circle_filled(
+            rect.center(),
+            rect.width() / 2.0,
+            Color32::from_rgb(r, g, b),
+        );
+        let initials: String = student
+            .first
+            .chars()
+            .take(1)
+            .chain(student.last.chars().take(1))
+            .collect::<String>()
+            .to_uppercase();
+        painter.text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            initials,
+            theme::bold_font(rect.width() * 0.4),
+            if dark {
+                Color32::from_gray(240)
+            } else {
+                Color32::WHITE
+            },
+        );
+    }
+
+    /// Contenu d'un bureau occupé : avatar puis prénom et initiale du nom.
+    fn paint_student(
+        &mut self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        rect: egui::Rect,
+        student: &SeatStudent,
+        dark: bool,
+    ) {
+        let avatar_size = (rect.height() * 0.46).min(rect.width() * 0.5);
+        let avatar = egui::Rect::from_center_size(
+            Pos2::new(rect.center().x, rect.top() + 4.0 + avatar_size / 2.0),
+            Vec2::splat(avatar_size),
+        );
+        self.paint_avatar(ui, painter, avatar, student, dark);
+        let initial = student
+            .last
+            .chars()
+            .next()
+            .map(|c| format!(" {c}."))
+            .unwrap_or_default();
+        let size = (rect.height() * 0.2).clamp(9.0, 14.0);
+        let max_w = rect.width() - 6.0;
+        let mut text = format!("{}{initial}", student.first);
+        let mut galley =
+            painter.layout_no_wrap(text.clone(), theme::bold_font(size), theme::text(dark));
+        while galley.size().x > max_w && text.chars().count() > 2 {
+            let mut chars: Vec<char> = text.trim_end_matches('…').chars().collect();
+            chars.pop();
+            text = chars.into_iter().collect::<String>() + "…";
+            galley =
+                painter.layout_no_wrap(text.clone(), theme::bold_font(size), theme::text(dark));
+        }
+        let top = avatar.bottom() + (rect.bottom() - avatar.bottom() - galley.size().y) / 2.0;
+        painter.galley(
+            Pos2::new(rect.center().x - galley.size().x / 2.0, top),
+            galley,
+            theme::text(dark),
+        );
+    }
+}
+
+fn plural(n: usize) -> &'static str {
+    if n > 1 { "s" } else { "" }
+}
+
+pub(crate) struct SeatStudent {
+    id: u64,
+    first: String,
+    last: String,
+    photo: Option<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SeatMode {
+    /// Glisser un élève l'assoit ; un bureau vide se déplace.
+    Students,
+    /// Glisser un bureau le déplace, avec l'élève assis.
+    Desks,
+}
+
+/// Ce qui suit le pointeur pendant un glisser-déposer.
+#[derive(Clone, Copy)]
+pub(crate) enum SeatDrag {
+    Student {
+        id: u64,
+        from_desk: Option<u64>,
+    },
+    /// `raw` : position non aimantée, pour que le bureau ne reste pas « collé ».
+    Desk {
+        id: u64,
+        raw: (f32, f32),
+    },
 }
