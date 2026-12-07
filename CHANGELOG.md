@@ -7,6 +7,27 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.13.0] - 2026-12-07
+
+### Ajouté
+
+- **Grilles d'évaluation** (carnet de notes, « Grilles d'évaluation… ») :
+  des critères pondérés (en %) et des niveaux (Validé, En cours
+  d'acquisition, À retravailler… jusqu'à 5, chacun valant une part des
+  points). Deux grilles fournies : Récitation, Lecture à voix haute.
+- **Évaluer en touchant la grille** : nouvelle évaluation, notation
+  « Grille », puis une case par critère ; la note se calcule aussitôt
+  (ex. 15,50/20) et part dans le carnet. Recliquer décoche ; flèches ou
+  « Élève suivant » pour enchaîner. Une case du carnet ouvre la grille de
+  l'élève. Les critères non encore cochés ne comptent ni pour ni contre.
+
+### Corrigé
+
+- Le tableau du carnet de notes s'affichait dans une zone de quelques
+  lignes de haut : il prend désormais toute sa hauteur.
+- Formulaire « Créer une évaluation » : le libellé « Coefficient »
+  s'affichait lettre par lettre à la verticale.
+
 ## [1.12.0] - 2026-12-06
 
 ### Ajouté
@@ -269,6 +290,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.13.0]: https://github.com/Sousoute/classe-facile/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/Sousoute/classe-facile/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/Sousoute/classe-facile/compare/v1.10.2...v1.11.0
 [1.10.2]: https://github.com/Sousoute/classe-facile/compare/v1.10.1...v1.10.2

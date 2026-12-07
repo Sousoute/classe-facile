@@ -56,6 +56,22 @@ impl ClasseFacileApp {
         self.edit_grade_scores = scores;
     }
     pub(crate) fn grades_page(&mut self, ui: &mut egui::Ui) {
+        if self.rubric_eval.is_some() {
+            self.rubric_eval_page(ui);
+            return;
+        }
+        let rubric_grades = self
+            .current()
+            .map(|c| {
+                c.grades
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, g)| g.rubric.is_some())
+                    .map(|(i, _)| i)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        let mut requested_eval: Option<(usize, Option<u64>)> = None;
         let (class_name, grades, students, periods) = self
             .current()
             .map(|c| {
@@ -155,13 +171,34 @@ impl ClasseFacileApp {
             ui.label(RichText::new(&self.csv_export_message).color(GREEN));
         }
         ui.add_space(8.0);
-        if Self::primary(ui, "+  Nouvelle évaluation") {
-            self.new_grade = !self.new_grade;
-            self.grade_title.clear();
-            self.grade_date.clear();
-            self.grade_max = "20".into();
-            self.grade_coefficient = "1".into();
-            self.grade_scores = vec![String::new(); students.len()];
+        ui.horizontal(|ui| {
+            if Self::accent_button(ui, "+  Nouvelle évaluation") {
+                self.new_grade = !self.new_grade;
+                self.grade_title.clear();
+                self.grade_date.clear();
+                self.grade_max = "20".into();
+                self.grade_coefficient = "1".into();
+                self.grade_scores = vec![String::new(); students.len()];
+                self.grade_rubric = None;
+            }
+            if ui
+                .add(
+                    egui::Button::new("Grilles d’évaluation…")
+                        .selected(self.show_rubrics)
+                        .min_size(Vec2::new(0.0, 40.0)),
+                )
+                .on_hover_text("Créer ou modifier les grilles de critères (récitation, oral…)")
+                .clicked()
+            {
+                self.show_rubrics = !self.show_rubrics;
+                if !self.show_rubrics {
+                    self.rubric_editor = None;
+                }
+            }
+        });
+        if self.show_rubrics {
+            ui.add_space(10.0);
+            self.rubric_library_card(ui);
         }
         if self.new_grade {
             ui.add_space(10.0);
@@ -183,14 +220,16 @@ impl ClasseFacileApp {
                         ui.label("Nom de l’évaluation");
                         ui.add(
                             egui::TextEdit::singleline(&mut self.grade_title)
-                                .hint_text("Ex. Contrôle chapitre 1"),
+                                .hint_text("Ex. Contrôle chapitre 1")
+                                .desired_width(240.0),
                         );
                     });
                     ui.vertical(|ui| {
                         ui.label("Date");
                         ui.add(
                             egui::TextEdit::singleline(&mut self.grade_date)
-                                .hint_text("JJ/MM/AAAA"),
+                                .hint_text("JJ/MM/AAAA")
+                                .desired_width(110.0),
                         );
                     });
                     ui.vertical(|ui| {
@@ -216,39 +255,107 @@ impl ClasseFacileApp {
                     });
                 });
                 ui.add_space(8.0);
-                egui::ScrollArea::vertical()
-                    .max_height(200.0)
-                    .show(ui, |ui| {
-                        for (i, (_id, first, last, _photo)) in students.iter().enumerate() {
-                            if i < self.grade_scores.len() {
-                                ui.horizontal(|ui| {
-                                    ui.label(format!("{first} {last}"));
-                                    ui.add(
-                                        egui::TextEdit::singleline(&mut self.grade_scores[i])
-                                            .hint_text("Note ou vide")
-                                            .desired_width(120.0),
-                                    );
-                                });
+                if self
+                    .grade_rubric
+                    .is_some_and(|i| i >= self.data.rubrics.len())
+                {
+                    self.grade_rubric = None;
+                }
+                ui.horizontal(|ui| {
+                    ui.label("Notation");
+                    egui::ComboBox::from_id_salt("new_grade_rubric")
+                        .width(260.0)
+                        .selected_text(match self.grade_rubric {
+                            Some(i) => format!("Grille : {}", self.data.rubrics[i].name),
+                            None => "Saisie des notes".into(),
+                        })
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut self.grade_rubric, None, "Saisie des notes");
+                            for (i, rubric) in self.data.rubrics.iter().enumerate() {
+                                ui.selectable_value(
+                                    &mut self.grade_rubric,
+                                    Some(i),
+                                    format!("Grille : {}", rubric.name),
+                                );
                             }
-                        }
-                    });
+                        });
+                    if self.data.rubrics.is_empty()
+                        && ui.small_button("Créer une grille…").clicked()
+                    {
+                        self.show_rubrics = true;
+                    }
+                });
+                if let Some(i) = self.grade_rubric {
+                    let rubric = &self.data.rubrics[i];
+                    ui.label(
+                        RichText::new(format!(
+                            "{} critères : {}. La note de chaque élève se calcule en cochant la grille.",
+                            rubric.criteria.len(),
+                            rubric
+                                .criteria
+                                .iter()
+                                .enumerate()
+                                .map(|(r, c)| format!("{} ({:.0} %)", c.name, rubric.weight_percent(r)))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        ))
+                        .size(12.0)
+                        .color(MUTED),
+                    );
+                }
+                ui.add_space(8.0);
+                if self.grade_rubric.is_none() {
+                    egui::ScrollArea::vertical()
+                        .max_height(200.0)
+                        .show(ui, |ui| {
+                            for (i, (_id, first, last, _photo)) in students.iter().enumerate() {
+                                if i < self.grade_scores.len() {
+                                    ui.horizontal(|ui| {
+                                        ui.label(format!("{first} {last}"));
+                                        ui.add(
+                                            egui::TextEdit::singleline(&mut self.grade_scores[i])
+                                                .hint_text("Note ou vide")
+                                                .desired_width(120.0),
+                                        );
+                                    });
+                                }
+                            }
+                        });
+                }
                 ui.add_space(10.0);
                 if ui
                     .add(
                         egui::Button::new(
-                            RichText::new("Enregistrer les notes")
-                                .family(theme::bold())
-                                .color(Color32::WHITE),
+                            RichText::new(if self.grade_rubric.is_some() {
+                                "Créer et évaluer avec la grille"
+                            } else {
+                                "Enregistrer les notes"
+                            })
+                            .family(theme::bold())
+                            .color(Color32::WHITE),
                         )
                         .fill(ACCENT)
                         .corner_radius(10),
                     )
                     .clicked()
                 {
-                    let title = self.grade_title.trim().to_owned();
+                    let rubric = self
+                        .grade_rubric
+                        .and_then(|i| self.data.rubrics.get(i))
+                        .cloned();
+                    let mut title = self.grade_title.trim().to_owned();
+                    if title.is_empty() {
+                        if let Some(rubric) = &rubric {
+                            title = rubric.name.clone();
+                        }
+                    }
                     let max = parse_decimal(&self.grade_max).unwrap_or(0.0);
                     let coefficient = parse_decimal(&self.grade_coefficient).unwrap_or(0.0);
-                    let scores = parse_scores(&self.grade_scores, max);
+                    let scores = if rubric.is_some() {
+                        Ok(vec![None; students.len()])
+                    } else {
+                        parse_scores(&self.grade_scores, max)
+                    };
                     if title.is_empty() || max <= 0.0 || coefficient <= 0.0 {
                         self.grade_message =
                             "Indiquez un titre, une note maximale et un coefficient positif."
@@ -272,15 +379,25 @@ impl ClasseFacileApp {
                                 max,
                                 coefficient,
                                 period: grade_period,
+                                rubric: rubric.clone(),
                                 ..Grade::default()
                             };
-                            grade.set_scores(&c.students, &scores);
+                            if rubric.is_none() {
+                                grade.set_scores(&c.students, &scores);
+                            }
                             c.grades.push(grade);
                         }
                         save(&self.data);
                         self.new_grade = false;
                         self.grade_message.clear();
-                        self.toast("Évaluation enregistrée.");
+                        if rubric.is_some() {
+                            let index = self
+                                .current()
+                                .map_or(0, |c| c.grades.len().saturating_sub(1));
+                            requested_eval = Some((index, None));
+                        } else {
+                            self.toast("Évaluation enregistrée.");
+                        }
                     }
                 }
                 if !self.grade_message.is_empty() {
@@ -476,7 +593,15 @@ impl ClasseFacileApp {
                                     students.iter().enumerate()
                                 {
                                     ui.label(format!("{first} {last}"));
-                                    if let Some(score) =
+                                    if rubric_grades.contains(&real_index) {
+                                        ui.label(
+                                            self.edit_grade_scores
+                                                .get(student_index)
+                                                .filter(|s| !s.is_empty())
+                                                .cloned()
+                                                .unwrap_or_else(|| "—".into()),
+                                        );
+                                    } else if let Some(score) =
                                         self.edit_grade_scores.get_mut(student_index)
                                     {
                                         ui.add(
@@ -524,6 +649,7 @@ impl ClasseFacileApp {
                                         grade.period = period;
                                         grade.coefficient = coefficient;
                                         grade.set_scores(&class.students, &scores);
+                                        grade.refresh_rubric_scores();
                                     }
                                 }
                                 save(&self.data);
@@ -577,7 +703,7 @@ impl ClasseFacileApp {
             ui.label(RichText::new("Chaque colonne représente une évaluation. Cliquez sur ✏ pour modifier ou 🗑 pour supprimer.").size(12.0).color(MUTED));
             ui.add_space(8.0);
             Self::card(ui, |ui| {
-                egui::ScrollArea::both()
+                egui::ScrollArea::horizontal()
                     .id_salt("gradebook_matrix")
                     .show(ui, |ui| {
                         egui::Grid::new("gradebook_visual_matrix")
@@ -609,6 +735,16 @@ impl ClasseFacileApp {
                                             .color(MUTED),
                                         );
                                         ui.horizontal(|ui| {
+                                            if rubric_grades.contains(real_grade_index)
+                                                && ui
+                                                    .small_button("Grille")
+                                                    .on_hover_text(
+                                                        "Évaluer les élèves avec la grille",
+                                                    )
+                                                    .clicked()
+                                            {
+                                                requested_eval = Some((*real_grade_index, None));
+                                            }
                                             if ui
                                                 .small_button("✏")
                                                 .on_hover_text("Modifier cette évaluation")
@@ -630,7 +766,7 @@ impl ClasseFacileApp {
                                     RichText::new("MOYENNE").family(theme::bold()).color(ACCENT),
                                 );
                                 ui.end_row();
-                                for (student_index, (_student_id, first, last, photo)) in
+                                for (student_index, (student_id, first, last, photo)) in
                                     students.iter().enumerate()
                                 {
                                     ui.horizontal(|ui| {
@@ -671,12 +807,15 @@ impl ClasseFacileApp {
                                         let fill = value
                                             .map(|_| score_color(percent))
                                             .unwrap_or(Color32::from_rgb(246, 248, 252));
-                                        egui::Frame::new()
+                                        let is_rubric = rubric_grades.contains(real_grade_index);
+                                        let cell = egui::Frame::new()
                                             .fill(fill)
                                             .corner_radius(8)
                                             .inner_margin(egui::Margin::symmetric(5, 4))
                                             .show(ui, |ui| {
-                                                if self.edit_grade == Some(*real_grade_index) {
+                                                if self.edit_grade == Some(*real_grade_index)
+                                                    && !is_rubric
+                                                {
                                                     if let Some(score) = self
                                                         .edit_grade_scores
                                                         .get_mut(student_index)
@@ -713,10 +852,27 @@ impl ClasseFacileApp {
                                                                     .size(9.0)
                                                                     .color(INK),
                                                             );
+                                                        } else if is_rubric {
+                                                            ui.label(
+                                                                RichText::new("Évaluer")
+                                                                    .size(9.0)
+                                                                    .color(ACCENT),
+                                                            );
                                                         }
                                                     });
                                                 }
                                             });
+                                        if is_rubric
+                                            && cell
+                                                .response
+                                                .interact(egui::Sense::click())
+                                                .on_hover_text("Ouvrir la grille de cet élève")
+                                                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                                                .clicked()
+                                        {
+                                            requested_eval =
+                                                Some((*real_grade_index, Some(*student_id)));
+                                        }
                                     }
                                     ui.label(
                                         RichText::new(
@@ -910,6 +1066,11 @@ impl ClasseFacileApp {
                                     {
                                         requested_edit = Some(*grade_index);
                                     }
+                                    if rubric_grades.contains(grade_index)
+                                        && ui.small_button("Évaluer avec la grille").clicked()
+                                    {
+                                        requested_eval = Some((*grade_index, None));
+                                    }
                                     let graded = scores.iter().filter(|s| s.is_some()).count();
                                     ui.label(
                                         RichText::new(format!("{graded}/{} notés", students.len()))
@@ -944,6 +1105,9 @@ impl ClasseFacileApp {
         }
         if let Some(index) = requested_edit {
             self.begin_edit_grade(index);
+        }
+        if let Some((index, student)) = requested_eval {
+            self.open_rubric_eval(index, student);
         }
         if let Some(index) = self.delete_grade_pending {
             let title = grades

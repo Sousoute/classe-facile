@@ -20,6 +20,7 @@ mod portal_ui;
 mod quiz;
 mod quiz_media;
 mod roulette;
+mod rubrics;
 mod seating;
 mod students;
 
@@ -192,6 +193,12 @@ pub(crate) struct ClasseFacileApp {
     book_draft: Option<library::BookDraft>,
     lend_class: usize,
     lend_student: Option<u64>,
+    /// Évaluation par grille ouverte : (évaluation, élève).
+    rubric_eval: Option<(usize, u64)>,
+    rubric_editor: Option<rubrics::RubricEditor>,
+    show_rubrics: bool,
+    /// Grille choisie pour la nouvelle évaluation (None : saisie des notes).
+    grade_rubric: Option<usize>,
     /// Salle en colonnes : (colonnes de tables doubles, rangs).
     seating_grid: (u8, u8),
     /// Champ « Nom de ce plan » : (plan concerné, texte en cours de saisie).
@@ -311,6 +318,10 @@ impl Default for ClasseFacileApp {
             book_draft: None,
             lend_class: usize::MAX,
             lend_student: None,
+            rubric_eval: None,
+            rubric_editor: None,
+            show_rubrics: false,
+            grade_rubric: None,
             seating_grid: (3, 5),
             seating_rename: None,
             plan_name: String::new(),

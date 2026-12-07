@@ -22,6 +22,9 @@ pub(crate) struct Data {
     /// Bibliothèque commune à toutes les classes : livres et prêts.
     #[serde(default)]
     pub(crate) library: crate::library::Library,
+    /// Modèles de grilles d'évaluation, communs à toutes les classes.
+    #[serde(default = "crate::rubric::default_rubrics")]
+    pub(crate) rubrics: Vec<crate::rubric::Rubric>,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Classroom {
@@ -116,6 +119,12 @@ pub(crate) struct Grade {
     /// Colonne alimentée automatiquement par les réponses au portail QCM.
     #[serde(default)]
     pub(crate) quiz_id: Option<u64>,
+    /// Évaluation par grille : copie de la grille au moment de la création
+    /// (modifier le modèle ensuite ne change pas les notes déjà données).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) rubric: Option<crate::rubric::Rubric>,
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    pub(crate) rubric_choices: std::collections::HashMap<u64, crate::rubric::Choices>,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct SeatingPlan {
@@ -163,6 +172,50 @@ impl Grade {
             .copied()
             .flatten()
     }
+    /// Coche (ou décoche, si déjà coché) un niveau pour un critère, puis
+    /// recalcule la note de l'élève.
+    pub(crate) fn toggle_rubric_level(&mut self, student_id: u64, criterion: usize, level: usize) {
+        let Some(rubric) = &self.rubric else { return };
+        if criterion >= rubric.criteria.len() || level >= rubric.levels.len() {
+            return;
+        }
+        let choices = self.rubric_choices.entry(student_id).or_default();
+        if choices.len() < rubric.criteria.len() {
+            choices.resize(rubric.criteria.len(), None);
+        }
+        choices[criterion] = if choices[criterion] == Some(level) {
+            None
+        } else {
+            Some(level)
+        };
+        self.refresh_rubric_score(student_id);
+    }
+    pub(crate) fn clear_rubric(&mut self, student_id: u64) {
+        self.rubric_choices.remove(&student_id);
+        self.scores_by_student_id.remove(&student_id);
+    }
+    pub(crate) fn rubric_choices_of(&self, student_id: u64) -> &[Option<usize>] {
+        self.rubric_choices
+            .get(&student_id)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
+    }
+    fn refresh_rubric_score(&mut self, student_id: u64) {
+        let Some(rubric) = &self.rubric else { return };
+        let score = rubric.score(self.rubric_choices_of(student_id), self.max);
+        if score.is_none() {
+            self.rubric_choices.remove(&student_id);
+        }
+        self.scores_by_student_id.insert(student_id, score);
+    }
+    /// Après un changement de barème ou de grille : toutes les notes issues
+    /// de la grille sont recalculées.
+    pub(crate) fn refresh_rubric_scores(&mut self) {
+        let ids = self.rubric_choices.keys().copied().collect::<Vec<_>>();
+        for id in ids {
+            self.refresh_rubric_score(id);
+        }
+    }
     /// Associe `scores[i]` à `students[i]`, en écrasant les notes précédentes.
     pub(crate) fn set_scores(&mut self, students: &[Student], scores: &[Option<f32>]) {
         self.scores_by_student_id = students
@@ -191,6 +244,7 @@ impl Default for Data {
             voice_enabled: true,
             welcome_text: default_welcome(),
             library: Default::default(),
+            rubrics: crate::rubric::default_rubrics(),
         }
     }
 }
@@ -562,6 +616,7 @@ pub(crate) fn remove_student_records(
     let student_name = format!("{} {}", removed.first, removed.last);
     for grade in &mut class.grades {
         grade.scores_by_student_id.remove(&student_id);
+        grade.rubric_choices.remove(&student_id);
     }
     for quiz in &mut class.quizzes {
         quiz.attempts
@@ -999,6 +1054,39 @@ mod tests {
         migrate_data(&mut reloaded);
         let alan = reloaded.classes[0].students[1].id;
         assert_eq!(reloaded.classes[0].grades[0].score_for(alan), Some(14.5));
+    }
+
+    #[test]
+    fn rubric_grade_scores_follow_clicks_and_scale() {
+        let mut grade = Grade {
+            title: "Récitation".into(),
+            max: 20.0,
+            rubric: Some(crate::rubric::default_rubrics().remove(0)),
+            ..Grade::default()
+        };
+        for (criterion, level) in [(0, 0), (1, 1), (2, 0), (3, 1), (4, 1)] {
+            grade.toggle_rubric_level(7, criterion, level);
+        }
+        assert_eq!(grade.score_for(7), Some(15.5));
+        // Recliquer sur la même case la décoche.
+        grade.toggle_rubric_level(7, 4, 1);
+        assert_eq!(grade.rubric_choices_of(7)[4], None);
+        grade.toggle_rubric_level(7, 4, 1);
+        grade.max = 10.0;
+        grade.refresh_rubric_scores();
+        assert_eq!(grade.score_for(7), Some(7.75));
+        // Hors grille : ignoré.
+        grade.toggle_rubric_level(7, 9, 0);
+        grade.toggle_rubric_level(7, 0, 9);
+        assert_eq!(grade.score_for(7), Some(7.75));
+        grade.clear_rubric(7);
+        assert_eq!(grade.score_for(7), None);
+        // Un ancien fichier sans grilles reçoit les modèles proposés.
+        let data: Data = serde_json::from_str(r#"{"classes":[],"active_class":0}"#).unwrap();
+        assert_eq!(data.rubrics.len(), 2);
+        let empty: Data =
+            serde_json::from_str(r#"{"classes":[],"active_class":0,"rubrics":[]}"#).unwrap();
+        assert!(empty.rubrics.is_empty());
     }
 
     #[test]

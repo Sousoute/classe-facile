@@ -14,6 +14,7 @@ mod media;
 mod model;
 mod plan;
 mod portal;
+mod rubric;
 mod server;
 mod stats;
 mod storage;
