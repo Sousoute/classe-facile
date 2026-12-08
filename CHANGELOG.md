@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.14.0] - 2026-12-08
+
 ### Modifié
 
 - **Carnet de notes en tableau**, sur le modèle d'un tableur :
@@ -322,6 +324,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.14.0]: https://github.com/Sousoute/classe-facile/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/Sousoute/classe-facile/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/Sousoute/classe-facile/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/Sousoute/classe-facile/compare/v1.10.2...v1.11.0
