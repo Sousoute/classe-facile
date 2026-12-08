@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.18.0] - 2026-12-08
+
 ### Ajouté
 
 - **Trier les élèves par nom ou par prénom** (page Élèves, « Trier par » :
@@ -412,6 +414,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.18.0]: https://github.com/Sousoute/classe-facile/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/Sousoute/classe-facile/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/Sousoute/classe-facile/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/Sousoute/classe-facile/compare/v1.15.1...v1.16.0
