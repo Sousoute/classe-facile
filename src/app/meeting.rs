@@ -50,6 +50,7 @@ struct Series {
 impl ClasseFacileApp {
     pub(crate) fn meeting_page(&mut self, ui: &mut egui::Ui) {
         let dark = ui.visuals().dark_mode;
+        let order = self.data.student_order;
         let Some(class) = self.current() else {
             return;
         };
@@ -60,7 +61,7 @@ impl ClasseFacileApp {
             .map(|s| {
                 (
                     s.id,
-                    format!("{} {}", s.first, s.last),
+                    s.display_name(order),
                     s.photo.clone(),
                     s.bulletins.clone(),
                     s.comment.clone(),

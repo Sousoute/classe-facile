@@ -7,6 +7,16 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- **Trier les élèves par nom ou par prénom** (page Élèves, « Trier par » :
+  Nom, Prénom, Ordre d'ajout). L'ordre vaut pour toutes les classes et tous
+  les écrans : carnet de notes, réunion parents, grilles d'évaluation, prêts
+  de la bibliothèque. Par nom, les élèves s'affichent « MARTIN Léa », comme
+  dans Pronote. Accents et majuscules sont ignorés dans le tri ; un élève
+  ajouté ou renommé prend sa place. Les notes restent attachées à chaque
+  élève ; « Ordre d'ajout » retrouve l'ordre initial.
+
 ## [1.17.1] - 2026-12-08
 
 ### Corrigé

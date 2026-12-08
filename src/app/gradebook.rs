@@ -271,6 +271,7 @@ impl ClasseFacileApp {
         let dark = ui.visuals().dark_mode;
         let mut requests = SheetRequests::default();
         let tab = self.selected_period.clone();
+        let order = self.data.student_order;
         let Some(class) = self.current() else {
             return requests;
         };
@@ -281,7 +282,7 @@ impl ClasseFacileApp {
             .map(|(i, s)| Row {
                 id: s.id,
                 number: i + 1,
-                name: format!("{} {}", s.first, s.last),
+                name: s.display_name(order),
                 photo: s.photo.clone(),
             })
             .collect::<Vec<_>>();
