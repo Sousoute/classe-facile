@@ -7,6 +7,15 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- Thème sombre : les noms des élèves, les chiffres de l'accueil et les textes secondaires restent lisibles sur fond sombre (Élèves, Accueil, Notes, QCM, Roulette, Réunion, portail).
+- Thème sombre : les boutons d'accès rapide de l'accueil prennent une teinte sombre.
+
+### Modifié
+
+- Le choix du thème sombre est mémorisé d'une ouverture à l'autre.
+
 ## [1.18.0] - 2026-12-08
 
 ### Ajouté

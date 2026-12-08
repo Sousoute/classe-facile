@@ -2,7 +2,7 @@ use crate::icons::{self, Icon};
 use crate::model::*;
 use crate::stats::*;
 use crate::storage::*;
-use crate::theme::{self, ACCENT, ACCENT_WASH, BACKGROUND, GREEN, INK, MUTED};
+use crate::theme::{self, ACCENT, ACCENT_WASH, BACKGROUND, GREEN, INK};
 use crate::{server, voice, wheel};
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, RichText, Stroke, Vec2};
 use std::{
@@ -364,6 +364,8 @@ impl Default for ClasseFacileApp {
             voice: voice::Voice::start(),
             recording: None,
         };
+        // Le thème choisi est gardé d'une séance à l'autre.
+        app.dark_theme = app.data.dark_theme;
         if app.data.portal_enabled {
             app.start_portal();
         }

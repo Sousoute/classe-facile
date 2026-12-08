@@ -28,6 +28,9 @@ pub(crate) struct Data {
     /// Ordre des élèves dans toutes les classes.
     #[serde(default)]
     pub(crate) student_order: StudentOrder,
+    /// Thème sombre, gardé d'une séance à l'autre.
+    #[serde(default)]
+    pub(crate) dark_theme: bool,
 }
 
 /// Ordre des élèves : par nom de famille, par prénom, ou dans l'ordre où ils
@@ -434,6 +437,7 @@ impl Default for Data {
             library: Default::default(),
             rubrics: crate::rubric::default_rubrics(),
             student_order: StudentOrder::Added,
+            dark_theme: false,
         }
     }
 }
