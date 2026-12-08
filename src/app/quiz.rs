@@ -85,7 +85,7 @@ impl ClasseFacileApp {
                     RichText::new("Créer un QCM")
                         .size(18.0)
                         .family(theme::bold())
-                        .color(INK),
+                        .color(theme::text(ui.visuals().dark_mode)),
                 );
                 ui.add_space(8.0);
                 ui.label("Titre du questionnaire");
@@ -622,9 +622,9 @@ impl ClasseFacileApp {
             ui.label(
                 RichText::new("QCM en réseau — démarrage rapide")
                     .family(theme::bold())
-                    .color(INK),
+                    .color(theme::text(ui.visuals().dark_mode)),
             );
-            ui.label(RichText::new("1. Cliquez sur « Nouveau QCM ».  2. Ajoutez vos questions et enregistrez.  3. Démarrez le QCM en réseau et communiquez l’adresse et le code aux élèves.").size(12.0).color(MUTED));
+            ui.label(RichText::new("1. Cliquez sur « Nouveau QCM ».  2. Ajoutez vos questions et enregistrez.  3. Démarrez le QCM en réseau et communiquez l’adresse et le code aux élèves.").size(12.0).color(theme::muted(ui.visuals().dark_mode)));
             let active = self.server.is_some();
             if !self.server_error.as_deref().unwrap_or("").is_empty() {
                 ui.colored_label(
@@ -684,7 +684,11 @@ impl ClasseFacileApp {
                     "○ Aucune session en cours"
                 })
                 .family(theme::bold())
-                .color(if active { GREEN } else { MUTED }),
+                .color(if active {
+                    GREEN
+                } else {
+                    theme::muted(ui.visuals().dark_mode)
+                }),
             );
             if self.server.is_some() {
                 if let Some(results) = self
@@ -726,7 +730,7 @@ impl ClasseFacileApp {
                 ui.label(
                     RichText::new(format!("Adresse réseau de ce poste : {}", self.lan_ip))
                         .size(11.0)
-                        .color(MUTED),
+                        .color(theme::muted(ui.visuals().dark_mode)),
                 );
             }
         });
@@ -1240,9 +1244,9 @@ impl ClasseFacileApp {
                 if quiz.sessions.iter().any(|s|s.active) {
                     ui.separator();
                     ui.label(RichText::new("Session en classe active").family(theme::bold()).color(GREEN));
-                    ui.label(RichText::new(format!("À communiquer à la classe : {}", self.server_address.as_deref().unwrap_or("URL locale indisponible"))).size(13.0).color(INK));
+                    ui.label(RichText::new(format!("À communiquer à la classe : {}", self.server_address.as_deref().unwrap_or("URL locale indisponible"))).size(13.0).color(theme::text(ui.visuals().dark_mode)));
                     ui.label(RichText::new(format!("Code d’accès : {}", quiz.sessions.iter().find(|s|s.active).map(|s|s.code.as_str()).unwrap_or("—"))).size(18.0).family(theme::bold()).color(ACCENT));
-                    ui.label(RichText::new("Les élèves ouvrent l’adresse dans leur navigateur, sur le même réseau que cet ordinateur.").size(12.0).color(MUTED));
+                    ui.label(RichText::new("Les élèves ouvrent l’adresse dans leur navigateur, sur le même réseau que cet ordinateur.").size(12.0).color(theme::muted(ui.visuals().dark_mode)));
                 }
                 if self.selected_quiz == Some(i) {
                     ui.separator();
@@ -1267,7 +1271,7 @@ impl ClasseFacileApp {
                             ))
                             .color(ACCENT),
                         );
-                        ui.label(RichText::new(&q.prompt).size(16.0).family(theme::bold()).color(INK));
+                        ui.label(RichText::new(&q.prompt).size(16.0).family(theme::bold()).color(theme::text(ui.visuals().dark_mode)));
                         for (choice, text) in q.choices.iter().enumerate() {
                             if q.correct_answers.len()>1 {let mut selected=self.quiz_preview_answers.get(self.quiz_answer).cloned().unwrap_or_default();let mut value=selected.contains(&choice);if ui.checkbox(&mut value,text).changed(){if value{selected.push(choice);}else{selected.retain(|n|*n!=choice);}if self.quiz_preview_answers.len()<=self.quiz_answer{self.quiz_preview_answers.resize(self.quiz_answer+1,vec![]);}self.quiz_preview_answers[self.quiz_answer]=selected;}}
                             else {ui.radio_value(&mut self.quiz_selected_answer,Some(choice),text);}

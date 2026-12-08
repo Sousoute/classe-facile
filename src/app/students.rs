@@ -95,7 +95,7 @@ impl ClasseFacileApp {
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Trier par").color(MUTED));
+            ui.label(RichText::new("Trier par").color(theme::muted(ui.visuals().dark_mode)));
             let current = self.data.student_order;
             let mut chosen = current;
             for (order, label, hint) in [
@@ -134,7 +134,7 @@ impl ClasseFacileApp {
                     })
                     .size(18.0)
                     .family(theme::bold())
-                    .color(INK),
+                    .color(theme::text(ui.visuals().dark_mode)),
                 );
                 ui.add_space(12.0);
                 ui.vertical(|ui| {
@@ -177,7 +177,7 @@ impl ClasseFacileApp {
                             "Si la voix écorche le prénom, écrivez-le ici tel qu’il se prononce. Ce n’est jamais affiché.",
                         )
                         .size(12.0)
-                        .color(MUTED),
+                        .color(theme::muted(ui.visuals().dark_mode)),
                     );
                 });
                 ui.add_space(14.0);
@@ -188,12 +188,12 @@ impl ClasseFacileApp {
                         ui.label(
                             RichText::new("Photo de l’élève")
                                 .family(theme::bold())
-                                .color(INK),
+                                .color(theme::text(ui.visuals().dark_mode)),
                         );
                         ui.label(
                             RichText::new("Stockée sur cet ordinateur.")
                                 .size(12.0)
-                                .color(MUTED),
+                                .color(theme::muted(ui.visuals().dark_mode)),
                         );
                         if ui.button("📷 Choisir une photo…").clicked() {
                             if let Some(path) = rfd::FileDialog::new()
@@ -316,11 +316,12 @@ impl ClasseFacileApp {
                         })
                         .size(18.0)
                         .family(theme::bold())
-                        .color(INK),
+                        .color(theme::text(ui.visuals().dark_mode)),
                     );
                     ui.add_space(5.0);
                     ui.label(
-                        RichText::new("Ajoutez votre premier élève pour commencer.").color(MUTED),
+                        RichText::new("Ajoutez votre premier élève pour commencer.")
+                            .color(theme::muted(ui.visuals().dark_mode)),
                     );
                 });
             });
@@ -353,14 +354,16 @@ impl ClasseFacileApp {
                                 RichText::new(&display)
                                     .size(16.0)
                                     .family(theme::bold())
-                                    .color(INK),
+                                    .color(theme::text(ui.visuals().dark_mode)),
                             );
                             let note = comment.lines().find(|l| !l.trim().is_empty());
                             match note {
                                 Some(line) => {
                                     ui.add(
                                         egui::Label::new(
-                                            RichText::new(line.trim()).size(12.5).color(MUTED),
+                                            RichText::new(line.trim())
+                                                .size(12.5)
+                                                .color(theme::muted(ui.visuals().dark_mode)),
                                         )
                                         .truncate(),
                                     )
@@ -368,7 +371,9 @@ impl ClasseFacileApp {
                                 }
                                 None => {
                                     ui.label(
-                                        RichText::new("Pas de commentaire").size(12.0).color(MUTED),
+                                        RichText::new("Pas de commentaire")
+                                            .size(12.0)
+                                            .color(theme::muted(ui.visuals().dark_mode)),
                                     );
                                 }
                             }
@@ -487,7 +492,7 @@ impl ClasseFacileApp {
         ui.label(
             RichText::new("Commentaire")
                 .family(theme::bold())
-                .color(INK),
+                .color(theme::text(ui.visuals().dark_mode)),
         );
         ui.add(
             egui::TextEdit::multiline(&mut self.draft.comment)
@@ -498,18 +503,18 @@ impl ClasseFacileApp {
         ui.label(
             RichText::new("Visible seulement ici, jamais sur le portail des élèves.")
                 .size(12.0)
-                .color(MUTED),
+                .color(theme::muted(ui.visuals().dark_mode)),
         );
         ui.add_space(14.0);
         ui.label(
             RichText::new("Livret scolaire (LSU)")
                 .family(theme::bold())
-                .color(INK),
+                .color(theme::text(ui.visuals().dark_mode)),
         );
         ui.label(
             RichText::new("Le dossier de tous ses bilans depuis le CP, en un seul PDF.")
                 .size(12.0)
-                .color(MUTED),
+                .color(theme::muted(ui.visuals().dark_mode)),
         );
         let mut remove = None;
         for (index, file) in self.draft.lsu.iter().enumerate() {
@@ -571,7 +576,7 @@ impl ClasseFacileApp {
                 "Le PDF est recopié dans le dossier de Classe Facile : vous pouvez supprimer ou déplacer l’original.",
             )
             .size(12.0)
-            .color(MUTED),
+            .color(theme::muted(ui.visuals().dark_mode)),
         );
         ui.add_space(14.0);
         self.student_bulletins(ui);
@@ -584,14 +589,14 @@ impl ClasseFacileApp {
         ui.label(
             RichText::new("Bulletins de l’année")
                 .family(theme::bold())
-                .color(INK),
+                .color(theme::text(ui.visuals().dark_mode)),
         );
         ui.label(
             RichText::new(
                 "Les moyennes de chaque matière sont lues dans le PDF pour le graphique de la page « Réunion parents ».",
             )
             .size(12.0)
-            .color(MUTED),
+            .color(theme::muted(ui.visuals().dark_mode)),
         );
         let student_id = self
             .edit_student
@@ -637,7 +642,9 @@ impl ClasseFacileApp {
                             });
                         }
                         None => {
-                            ui.label(RichText::new("—").color(MUTED));
+                            ui.label(
+                                RichText::new("—").color(theme::muted(ui.visuals().dark_mode)),
+                            );
                             if ui.button("Joindre le bulletin (PDF)…").clicked() {
                                 pick = Some(period);
                             }

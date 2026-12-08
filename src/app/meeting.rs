@@ -738,7 +738,7 @@ impl ClasseFacileApp {
                     "Vérifiez avec le PDF. Case vide : pas de moyenne (absent, non noté).",
                 )
                 .size(12.0)
-                .color(MUTED),
+                .color(theme::muted(ui.visuals().dark_mode)),
             );
             ui.add_space(6.0);
             let mut remove = None;

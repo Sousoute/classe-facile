@@ -15,14 +15,14 @@ impl ClasseFacileApp {
                         RichText::new("Commençons par créer votre classe")
                             .size(20.0)
                             .family(theme::bold())
-                            .color(INK),
+                            .color(theme::text(ui.visuals().dark_mode)),
                     );
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(
                             "Ajoutez vos élèves, gérez les notes et dessinez votre plan de classe.",
                         )
-                        .color(MUTED),
+                        .color(theme::muted(ui.visuals().dark_mode)),
                     );
                     ui.add_space(18.0);
                     ui.horizontal(|ui| {
@@ -113,16 +113,24 @@ impl ClasseFacileApp {
                         let (rect, _) =
                             ui.allocate_exact_size(Vec2::splat(22.0), egui::Sense::hover());
                         icons::paint(ui.painter(), rect, *icon, *color);
-                        ui.label(RichText::new(*title).size(14.0).color(MUTED));
+                        ui.label(
+                            RichText::new(*title)
+                                .size(14.0)
+                                .color(theme::muted(ui.visuals().dark_mode)),
+                        );
                     });
                     ui.add_space(8.0);
                     ui.label(
                         RichText::new(value)
                             .size(32.0)
                             .family(theme::bold())
-                            .color(INK),
+                            .color(theme::text(ui.visuals().dark_mode)),
                     );
-                    ui.label(RichText::new(*desc).size(12.0).color(MUTED));
+                    ui.label(
+                        RichText::new(*desc)
+                            .size(12.0)
+                            .color(theme::muted(ui.visuals().dark_mode)),
+                    );
                 });
             }
         });
@@ -132,7 +140,7 @@ impl ClasseFacileApp {
                 RichText::new("Accès rapide")
                     .size(17.0)
                     .family(theme::bold())
-                    .color(INK),
+                    .color(theme::text(ui.visuals().dark_mode)),
             );
             ui.add_space(12.0);
             ui.horizontal_wrapped(|ui| {
@@ -145,7 +153,7 @@ impl ClasseFacileApp {
                     if ui
                         .add(
                             egui::Button::new(text)
-                                .fill(ACCENT_WASH)
+                                .fill(theme::selected_fill(ui.visuals().dark_mode))
                                 .corner_radius(10)
                                 .min_size(Vec2::new(210.0, 46.0)),
                         )
@@ -161,9 +169,9 @@ impl ClasseFacileApp {
             ui.label(
                 RichText::new("Vos données restent chez vous")
                     .family(theme::bold())
-                    .color(INK),
+                    .color(theme::text(ui.visuals().dark_mode)),
             );
-            ui.label(RichText::new("Le carnet est enregistré sur cet ordinateur. Pensez à conserver une copie de sauvegarde.").size(13.0).color(MUTED));
+            ui.label(RichText::new("Le carnet est enregistré sur cet ordinateur. Pensez à conserver une copie de sauvegarde.").size(13.0).color(theme::muted(ui.visuals().dark_mode)));
         });
     }
 }

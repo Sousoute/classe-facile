@@ -332,7 +332,7 @@ impl ClasseFacileApp {
                             }
                         }
                         None => {
-                            ui.label(RichText::new("—").color(MUTED));
+                            ui.label(RichText::new("—").color(theme::muted(ui.visuals().dark_mode)));
                             ui.label("");
                         }
                     }

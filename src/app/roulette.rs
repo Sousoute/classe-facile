@@ -335,7 +335,7 @@ impl ClasseFacileApp {
                 RichText::new(
                     "La voix est livrée avec l’AppImage ; elle n’est pas disponible dans cette version.",
                 )
-                .color(MUTED),
+                .color(theme::muted(ui.visuals().dark_mode)),
             );
             return;
         }
@@ -365,7 +365,7 @@ impl ClasseFacileApp {
                     "La voix est synthétisée sur cet ordinateur : aucun nom ne part sur Internet.",
                 )
                 .size(12.0)
-                .color(MUTED),
+                .color(theme::muted(ui.visuals().dark_mode)),
             );
         });
         if changed {

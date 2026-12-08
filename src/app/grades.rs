@@ -176,7 +176,7 @@ impl ClasseFacileApp {
                     RichText::new("Créer une évaluation")
                         .size(17.0)
                         .family(theme::bold())
-                        .color(INK),
+                        .color(theme::text(ui.visuals().dark_mode)),
                 );
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
@@ -264,7 +264,7 @@ impl ClasseFacileApp {
                                 .join(", ")
                         ))
                         .size(12.0)
-                        .color(MUTED),
+                        .color(theme::muted(ui.visuals().dark_mode)),
                     );
                 }
                 ui.add_space(8.0);
@@ -387,7 +387,7 @@ impl ClasseFacileApp {
                     } else {
                         "Aucune évaluation pour cette période."
                     })
-                    .color(MUTED),
+                    .color(theme::muted(ui.visuals().dark_mode)),
                 );
             });
         }
@@ -398,7 +398,7 @@ impl ClasseFacileApp {
                         RichText::new("Modifier l’évaluation")
                             .size(16.0)
                             .family(theme::bold())
-                            .color(INK),
+                            .color(theme::text(ui.visuals().dark_mode)),
                     );
                     ui.add_space(6.0);
                     ui.horizontal_wrapped(|ui| {
@@ -545,7 +545,7 @@ impl ClasseFacileApp {
                      En-tête : clic pour modifier, clic droit pour trier ou supprimer.",
                 )
                 .size(11.0)
-                .color(MUTED),
+                .color(theme::muted(ui.visuals().dark_mode)),
             );
         }
         ui.add_space(10.0);
@@ -584,7 +584,7 @@ impl ClasseFacileApp {
                         ui.label(
                             RichText::new("Statistiques de l’onglet — notes ramenées sur 20")
                                 .family(theme::bold())
-                                .color(INK),
+                                .color(theme::text(ui.visuals().dark_mode)),
                         );
                         ui.horizontal_wrapped(|ui| {
                             for label in [
@@ -601,7 +601,7 @@ impl ClasseFacileApp {
                         ui.label(
                             RichText::new("Histogramme (0–4, 4–8, …, 16–20)")
                                 .size(11.0)
-                                .color(MUTED),
+                                .color(theme::muted(ui.visuals().dark_mode)),
                         );
                         ui.horizontal(|ui| {
                             for (i, count) in bins.iter().enumerate() {
@@ -632,7 +632,7 @@ impl ClasseFacileApp {
             ui.label(
                 RichText::new("Appréciations de période")
                     .family(theme::bold())
-                    .color(INK),
+                    .color(theme::text(ui.visuals().dark_mode)),
             );
             let previous_appreciation_period = self.appreciation_period.clone();
             ui.horizontal(|ui| {
@@ -748,7 +748,7 @@ impl ClasseFacileApp {
                                     RichText::new(title)
                                         .size(17.0)
                                         .family(theme::bold())
-                                        .color(INK),
+                                        .color(theme::text(ui.visuals().dark_mode)),
                                 );
                                 ui.label(
                                     RichText::new(format!(
@@ -757,7 +757,7 @@ impl ClasseFacileApp {
                                         if date.is_empty() { "Sans date" } else { date }
                                     ))
                                     .size(12.0)
-                                    .color(MUTED),
+                                    .color(theme::muted(ui.visuals().dark_mode)),
                                 );
                             });
                             ui.with_layout(
@@ -802,7 +802,11 @@ impl ClasseFacileApp {
                                         .flatten()
                                         .map(|n| format!("{n} / {max}"))
                                         .unwrap_or_else(|| "—".into());
-                                    ui.label(RichText::new(score).family(theme::bold()).color(INK));
+                                    ui.label(
+                                        RichText::new(score)
+                                            .family(theme::bold())
+                                            .color(theme::text(ui.visuals().dark_mode)),
+                                    );
                                     ui.end_row();
                                 }
                             });
