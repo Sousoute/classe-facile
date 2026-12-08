@@ -7,6 +7,21 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- **Bibliothèque : deux jeux d'un même livre.** En mode « Sélectionner »,
+  « Créer un second jeu… » dédouble les livres cochés : chaque fiche devient
+  « Titre — Jeu A » (avec ses prêts en cours), une fiche « Titre — Jeu B » est
+  créée avec la même couverture, le même auteur et le même nombre
+  d'exemplaires. Étiquettes « Jeu A » et « Jeu B » posées ; les étiquettes de
+  classe ne passent pas sur le second jeu, dont les fiches restent cochées
+  pour recevoir leurs classes. L'import du rallye reconnaît les deux jeux.
+
+### Corrigé
+
+- Bibliothèque : les fiches passent à la ligne au lieu de déborder à droite
+  quand la liste est longue.
+
 ## [1.16.0] - 2026-12-08
 
 ### Ajouté

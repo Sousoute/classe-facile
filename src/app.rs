@@ -199,6 +199,8 @@ pub(crate) struct ClasseFacileApp {
     library_bulk_tag: String,
     /// Étiquette en cours de renommage : (ancien nom, nouveau nom).
     tag_rename: Option<(String, String)>,
+    /// « Créer un second jeu » en cours : noms des deux jeux.
+    set_split: Option<(String, String)>,
     book_draft: Option<library::BookDraft>,
     lend_class: usize,
     lend_student: Option<u64>,
@@ -338,6 +340,7 @@ impl Default for ClasseFacileApp {
             library_selection: None,
             library_bulk_tag: String::new(),
             tag_rename: None,
+            set_split: None,
             book_draft: None,
             lend_class: usize::MAX,
             lend_student: None,

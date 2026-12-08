@@ -71,6 +71,15 @@ impl Book {
     }
 }
 
+/// Le titre sans l'indication de jeu : « Le Petit Prince — Jeu A » donne
+/// « Le Petit Prince ».
+pub(crate) fn base_title(title: &str) -> &str {
+    title
+        .split_once(" — ")
+        .map_or(title, |(base, _)| base)
+        .trim()
+}
+
 /// Une étiquette propre : espaces réduits, 30 caractères au plus.
 pub(crate) fn clean_tag(tag: &str) -> String {
     tag.split_whitespace()
@@ -189,6 +198,55 @@ impl Library {
         }
     }
 
+    /// Dédouble les livres en deux jeux séparés : la fiche existante devient
+    /// « Titre — Jeu A » (avec ses prêts), une copie « Titre — Jeu B » est créée
+    /// avec la même couverture, le même auteur, le même nombre d'exemplaires.
+    /// Chaque fiche reçoit l'étiquette de son jeu. Les étiquettes pour
+    /// lesquelles `drop_on_copy` répond oui (les classes) ne passent pas sur la
+    /// copie : le second jeu va à d'autres classes. Un livre déjà dédoublé est
+    /// laissé tel quel. Rend les identifiants des fiches créées.
+    pub(crate) fn split_sets(
+        &mut self,
+        ids: &[u64],
+        first: &str,
+        second: &str,
+        drop_on_copy: impl Fn(&str) -> bool,
+    ) -> Vec<u64> {
+        let (first, second) = (clean_tag(first), clean_tag(second));
+        if normalize(&first).is_empty()
+            || normalize(&second).is_empty()
+            || normalize(&first) == normalize(&second)
+        {
+            return vec![];
+        }
+        let mut created = Vec::new();
+        for id in ids {
+            let Some(book) = self.book(*id).cloned() else {
+                continue;
+            };
+            let base = base_title(&book.title).to_owned();
+            let second_title = format!("{base} — {second}");
+            if self
+                .books
+                .iter()
+                .any(|b| normalize(&b.title) == normalize(&second_title))
+            {
+                continue;
+            }
+            let mut copy = book.clone();
+            copy.title = second_title;
+            copy.tags
+                .retain(|t| !drop_on_copy(t) && normalize(t) != normalize(&first));
+            add_tag(&mut copy.tags, &second);
+            if let Some(original) = self.books.iter_mut().find(|b| b.id == *id) {
+                original.title = format!("{base} — {first}");
+                add_tag(&mut original.tags, &first);
+            }
+            created.push(self.add_book(copy));
+        }
+        created
+    }
+
     pub(crate) fn remove_tag(&mut self, tag: &str) {
         let key = normalize(tag);
         for book in &mut self.books {
@@ -292,12 +350,21 @@ impl Library {
             if title.is_empty() {
                 continue;
             }
+            // « Le Petit Prince — Jeu A » et « — Jeu B » sont ce livre-là.
             let key = normalize(title);
-            if let Some(book) = self.books.iter_mut().find(|b| normalize(&b.title) == key) {
+            let mut found = false;
+            for book in self
+                .books
+                .iter_mut()
+                .filter(|b| normalize(base_title(&b.title)) == key)
+            {
+                found = true;
                 book.rally = true;
                 if book.cover.is_none() {
                     book.cover = cover.map(str::to_owned);
                 }
+            }
+            if found {
                 continue;
             }
             self.add_book(Book {
@@ -522,5 +589,56 @@ mod tests {
         assert!(!add_tag(&mut tags, "   "));
         assert!(add_tag(&mut tags, "Rallye   6e"));
         assert_eq!(tags, ["Rallye 6e"]);
+    }
+
+    #[test]
+    fn two_separate_sets() {
+        let mut lib = Library::default();
+        let prince = lib.add_book(Book {
+            title: "Le Petit Prince".into(),
+            author: "Saint-Exupéry".into(),
+            cover: Some("/c.png".into()),
+            copies: 15,
+            tags: vec!["6e1".into(), "Rallye".into()],
+            ..Default::default()
+        });
+        let horla = lib.add_book(Book {
+            title: "Le Horla".into(),
+            copies: 12,
+            ..Default::default()
+        });
+        let student = Borrower {
+            id: 9,
+            name: "Léa".into(),
+            class_name: "6e1",
+        };
+        lib.lend(prince, &student, "2026-12-01").unwrap();
+        let created = lib.split_sets(&[prince, horla], "Jeu A", "Jeu B", |t| t == "6e1");
+        assert_eq!(created.len(), 2);
+        let a = lib.book(prince).unwrap().clone();
+        let b = lib.book(created[0]).unwrap().clone();
+        assert_eq!(a.title, "Le Petit Prince — Jeu A");
+        assert_eq!(a.tags, ["6e1", "Rallye", "Jeu A"]);
+        assert_eq!(b.title, "Le Petit Prince — Jeu B");
+        // La copie garde couverture, auteur, exemplaires ; pas la classe.
+        assert_eq!((b.author.as_str(), b.copies), ("Saint-Exupéry", 15));
+        assert_eq!(b.cover.as_deref(), Some("/c.png"));
+        assert_eq!(b.tags, ["Rallye", "Jeu B"]);
+        // Le prêt reste sur le jeu A ; le jeu B est entièrement disponible.
+        assert_eq!(lib.available(prince), 14);
+        assert_eq!(lib.available(created[0]), 15);
+        // Recommencer ne crée rien de plus.
+        assert!(
+            lib.split_sets(&[prince, created[0]], "Jeu A", "Jeu B", |_| false)
+                .is_empty()
+        );
+        assert_eq!(lib.books.len(), 4);
+        // L'import du rallye reconnaît les deux jeux : pas de troisième fiche.
+        assert_eq!(lib.import_rally([("Le petit prince", None)]), 0);
+        assert!(lib.book(created[0]).unwrap().rally);
+        assert!(
+            lib.split_sets(&[horla], "Jeu A", "jeu a", |_| false)
+                .is_empty()
+        );
     }
 }

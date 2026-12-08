@@ -561,10 +561,24 @@ impl ClasseFacileApp {
                         ));
                     }
                 }
+                ui.separator();
+                if ui
+                    .add_enabled(count > 0, egui::Button::new("Créer un second jeu…"))
+                    .on_hover_text(
+                        "Pour deux lots d’exemplaires séparés : chaque livre coché devient « — Jeu A », \
+                         et une fiche « — Jeu B » est créée (même couverture, même nombre d’exemplaires).",
+                    )
+                    .on_disabled_hover_text("Cochez d’abord les livres à dédoubler.")
+                    .clicked()
+                {
+                    self.set_split = Some(("Jeu A".into(), "Jeu B".into()));
+                }
                 if Self::accent_button(ui, "Terminer") {
                     self.library_selection = None;
+                    self.set_split = None;
                 }
             });
+
             // Les étiquettes existantes et les classes, en un clic.
             let suggestions = self.tag_suggestions(tags.iter().map(|(t, _)| t.as_str()));
             if !suggestions.is_empty() {
@@ -580,7 +594,89 @@ impl ClasseFacileApp {
                     }
                 });
             }
+            if self.set_split.is_some() {
+                self.set_split_form(ui, count);
+            }
         });
+    }
+
+    /// Noms des deux jeux, puis dédoublement des livres cochés.
+    fn set_split_form(&mut self, ui: &mut egui::Ui, count: usize) {
+        let dark = ui.visuals().dark_mode;
+        let Some((mut first, mut second)) = self.set_split.take() else {
+            return;
+        };
+        let mut keep = true;
+        ui.add_space(8.0);
+        ui.separator();
+        ui.label(
+            RichText::new(format!(
+                "Dédoubler {count} livre{} en deux jeux",
+                plural(count)
+            ))
+            .family(theme::bold())
+            .color(theme::text(dark)),
+        );
+        ui.label(
+            RichText::new(
+                "Les fiches cochées deviennent le premier jeu et gardent leurs prêts en cours. \
+                 Le second jeu reçoit la même couverture, le même auteur et le même nombre \
+                 d’exemplaires, mais pas les étiquettes de classe : posez-les ensuite.",
+            )
+            .size(12.5)
+            .color(theme::muted(dark)),
+        );
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Premier jeu");
+            ui.add(egui::TextEdit::singleline(&mut first).desired_width(110.0));
+            ui.label("Second jeu");
+            ui.add(egui::TextEdit::singleline(&mut second).desired_width(110.0));
+            let valid = !library::clean_tag(&first).is_empty()
+                && !library::clean_tag(&second).is_empty()
+                && library::normalize(&first) != library::normalize(&second);
+            if ui
+                .add_enabled(valid, egui::Button::new("Créer le second jeu"))
+                .on_disabled_hover_text("Deux noms différents, par exemple Jeu A et Jeu B.")
+                .clicked()
+            {
+                let ids = self.library_selection.clone().unwrap_or_default();
+                let classes: Vec<String> = self
+                    .data
+                    .classes
+                    .iter()
+                    .map(|c| library::normalize(&c.name))
+                    .collect();
+                let mut created = Vec::new();
+                self.edit_library(|lib| {
+                    created = lib.split_sets(&ids, &first, &second, |tag| {
+                        classes.contains(&library::normalize(tag))
+                    });
+                });
+                let (a, b) = (library::clean_tag(&first), library::clean_tag(&second));
+                if created.is_empty() {
+                    self.undo_stack.pop();
+                    self.toast("Ces livres ont déjà leurs deux jeux.");
+                } else {
+                    let n = created.len();
+                    self.toast(format!(
+                        "{n} livre{} dédoublé{} : « {a} » et « {b} ». Les fiches « {b} » sont \
+                         cochées : posez-leur l’étiquette de leurs classes.",
+                        plural(n),
+                        plural(n)
+                    ));
+                    // Le second jeu, coché, prêt à recevoir ses classes.
+                    self.library_selection = Some(created);
+                    self.library_filter = TagFilter::All;
+                }
+                keep = false;
+            }
+            if ui.button("Annuler").clicked() {
+                keep = false;
+            }
+        });
+        if keep {
+            self.set_split = Some((first, second));
+        }
     }
 
     /// Étiquettes existantes, puis noms des classes qui n'en sont pas encore.
@@ -600,116 +696,125 @@ impl ClasseFacileApp {
     fn book_grid(&mut self, ui: &mut egui::Ui, lib: &Library, books: &[&Book]) {
         let dark = ui.visuals().dark_mode;
         let selection = self.library_selection.clone();
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = Vec2::new(14.0, 14.0);
-            for &book in books {
-                let available = lib.available(book.id);
-                let checked = selection.as_ref().is_some_and(|s| s.contains(&book.id));
-                let selected =
-                    checked || (selection.is_none() && self.library_book == Some(book.id));
-                let inner = egui::Frame::new()
-                    .fill(if selected {
-                        theme::selected_fill(dark)
-                    } else {
-                        theme::card_fill(dark)
-                    })
-                    .stroke(Stroke::new(
-                        if selected { 2.0 } else { 1.0 },
-                        if selected {
-                            theme::accent(dark)
+        // Rangées calculées à la main : le retour à la ligne automatique
+        // d'egui ne se fait pas avec ces fiches.
+        const GAP: f32 = 14.0;
+        let per_row = (((ui.available_width() + GAP) / (CARD_W + GAP)) as usize).max(1);
+        for (r, row) in books.chunks(per_row).enumerate() {
+            if r > 0 {
+                ui.add_space(GAP);
+            }
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(GAP, GAP);
+                for &book in row {
+                    let available = lib.available(book.id);
+                    let checked = selection.as_ref().is_some_and(|s| s.contains(&book.id));
+                    let selected =
+                        checked || (selection.is_none() && self.library_book == Some(book.id));
+                    let inner = egui::Frame::new()
+                        .fill(if selected {
+                            theme::selected_fill(dark)
                         } else {
-                            theme::border(dark)
-                        },
-                    ))
-                    .corner_radius(CornerRadius::same(12))
-                    .inner_margin(egui::Margin::same(10))
-                    .show(ui, |ui| {
-                        ui.set_width(CARD_W - 20.0);
-                        // L'espacement de la grille ne vaut pas à l'intérieur des fiches.
-                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
-                        ui.vertical_centered(|ui| {
-                            let cover = self.paint_cover(ui, book, COVER);
-                            if selection.is_some() {
-                                paint_check(ui, cover.rect, checked, theme::accent(dark));
-                            }
-                            ui.add_space(6.0);
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(&book.title)
-                                        .family(theme::bold())
-                                        .color(theme::text(dark)),
-                                )
-                                .truncate(),
-                            )
-                            .on_hover_text(&book.title);
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(if book.author.is_empty() {
-                                        "—"
-                                    } else {
-                                        book.author.as_str()
-                                    })
-                                    .size(12.0)
-                                    .color(theme::muted(dark)),
-                                )
-                                .truncate(),
-                            );
-                            let (text, color) = if available == 0 {
-                                ("Tout est prêté".to_owned(), theme::warn_text(dark))
-                            } else {
-                                (
-                                    format!(
-                                        "{available} / {} disponible{}",
-                                        book.copies,
-                                        plural(available as usize)
-                                    ),
-                                    theme::accent_text(dark),
-                                )
-                            };
-                            ui.label(RichText::new(text).size(12.0).color(color));
-                            if !book.tags.is_empty() {
-                                ui.horizontal_wrapped(|ui| {
-                                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
-                                    let mut sorted = book.tags.clone();
-                                    sorted.sort_by(|a, b| library::tag_order(a, b));
-                                    for tag in sorted.iter().take(3) {
-                                        tag_label(ui, tag);
-                                    }
-                                    if book.tags.len() > 3 {
-                                        ui.label(
-                                            RichText::new(format!("+{}", book.tags.len() - 3))
-                                                .size(11.0)
-                                                .color(theme::muted(dark)),
-                                        );
-                                    }
-                                });
-                            }
-                            cover
+                            theme::card_fill(dark)
                         })
-                        .inner
-                    });
-                let card = inner.response.interact(egui::Sense::click());
-                if card.clicked() || inner.inner.clicked() {
-                    match self.library_selection.as_mut() {
-                        Some(chosen) => {
-                            if checked {
-                                chosen.retain(|id| *id != book.id);
+                        .stroke(Stroke::new(
+                            if selected { 2.0 } else { 1.0 },
+                            if selected {
+                                theme::accent(dark)
                             } else {
-                                chosen.push(book.id);
+                                theme::border(dark)
+                            },
+                        ))
+                        .corner_radius(CornerRadius::same(12))
+                        .inner_margin(egui::Margin::same(10))
+                        .show(ui, |ui| {
+                            ui.set_width(CARD_W - 20.0);
+                            // L'espacement de la grille ne vaut pas à l'intérieur des fiches.
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
+                            ui.vertical_centered(|ui| {
+                                let cover = self.paint_cover(ui, book, COVER);
+                                if selection.is_some() {
+                                    paint_check(ui, cover.rect, checked, theme::accent(dark));
+                                }
+                                ui.add_space(6.0);
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(&book.title)
+                                            .family(theme::bold())
+                                            .color(theme::text(dark)),
+                                    )
+                                    .truncate(),
+                                )
+                                .on_hover_text(&book.title);
+                                ui.add(
+                                    egui::Label::new(
+                                        RichText::new(if book.author.is_empty() {
+                                            "—"
+                                        } else {
+                                            book.author.as_str()
+                                        })
+                                        .size(12.0)
+                                        .color(theme::muted(dark)),
+                                    )
+                                    .truncate(),
+                                );
+                                let (text, color) = if available == 0 {
+                                    ("Tout est prêté".to_owned(), theme::warn_text(dark))
+                                } else {
+                                    (
+                                        format!(
+                                            "{available} / {} disponible{}",
+                                            book.copies,
+                                            plural(available as usize)
+                                        ),
+                                        theme::accent_text(dark),
+                                    )
+                                };
+                                ui.label(RichText::new(text).size(12.0).color(color));
+                                if !book.tags.is_empty() {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                                        let mut sorted = book.tags.clone();
+                                        sorted.sort_by(|a, b| library::tag_order(a, b));
+                                        for tag in sorted.iter().take(3) {
+                                            tag_label(ui, tag);
+                                        }
+                                        if book.tags.len() > 3 {
+                                            ui.label(
+                                                RichText::new(format!("+{}", book.tags.len() - 3))
+                                                    .size(11.0)
+                                                    .color(theme::muted(dark)),
+                                            );
+                                        }
+                                    });
+                                }
+                                cover
+                            })
+                            .inner
+                        });
+                    let card = inner.response.interact(egui::Sense::click());
+                    if card.clicked() || inner.inner.clicked() {
+                        match self.library_selection.as_mut() {
+                            Some(chosen) => {
+                                if checked {
+                                    chosen.retain(|id| *id != book.id);
+                                } else {
+                                    chosen.push(book.id);
+                                }
                             }
-                        }
-                        None => {
-                            let open = self.library_book == Some(book.id);
-                            self.library_book = if open { None } else { Some(book.id) };
-                            self.lend_student = None;
+                            None => {
+                                let open = self.library_book == Some(book.id);
+                                self.library_book = if open { None } else { Some(book.id) };
+                                self.lend_student = None;
+                            }
                         }
                     }
+                    if card.hovered() || inner.inner.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    }
                 }
-                if card.hovered() || inner.inner.hovered() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                }
-            }
-        });
+            });
+        }
     }
 
     fn book_detail(&mut self, ui: &mut egui::Ui, lib: &Library, book: &Book, today: &str) {
