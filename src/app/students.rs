@@ -147,6 +147,7 @@ impl ClasseFacileApp {
                             let spoken = self.draft.spoken.trim().to_owned();
                             let comment = self.draft.comment.trim().to_owned();
                             let lsu = self.draft.lsu.clone();
+                            let bulletins = self.draft.bulletins.clone();
                             let edit_index = self.edit_student;
                             let new_id = self.data.next_student_id;
                             self.data.next_student_id = self.data.next_student_id.saturating_add(1);
@@ -159,6 +160,7 @@ impl ClasseFacileApp {
                                     student.spoken = spoken;
                                     student.comment = comment;
                                     student.lsu = lsu;
+                                    student.bulletins = bulletins;
                                 } else {
                                     c.students.push(Student {
                                         id: new_id,
@@ -169,6 +171,7 @@ impl ClasseFacileApp {
                                         spoken,
                                         comment,
                                         lsu,
+                                        bulletins,
                                     });
                                 }
                             }
@@ -242,6 +245,7 @@ impl ClasseFacileApp {
                     spoken,
                     comment,
                     lsu,
+                    bulletins,
                     ..
                 } = student;
                 Self::card(ui, |ui| {
@@ -286,6 +290,7 @@ impl ClasseFacileApp {
                                     spoken: spoken.clone(),
                                     comment: comment.clone(),
                                     lsu: lsu.clone(),
+                                    bulletins: bulletins.clone(),
                                 };
                                 self.edit_student = Some(id);
                                 self.student_form_edit = true;
@@ -476,5 +481,133 @@ impl ClasseFacileApp {
             .size(12.0)
             .color(MUTED),
         );
+        ui.add_space(14.0);
+        self.student_bulletins(ui);
+    }
+
+    /// Les trois bulletins de l'année, dont les moyennes sont lues pour la
+    /// page « Réunion parents ».
+    fn student_bulletins(&mut self, ui: &mut egui::Ui) {
+        let dark = ui.visuals().dark_mode;
+        ui.label(
+            RichText::new("Bulletins de l’année")
+                .family(theme::bold())
+                .color(INK),
+        );
+        ui.label(
+            RichText::new(
+                "Les moyennes de chaque matière sont lues dans le PDF pour le graphique de la page « Réunion parents ».",
+            )
+            .size(12.0)
+            .color(MUTED),
+        );
+        let student_id = self
+            .edit_student
+            .and_then(|i| self.current().and_then(|c| c.students.get(i)))
+            .map_or(self.data.next_student_id, |s| s.id);
+        let mut remove = None;
+        let mut pick = None;
+        egui::Grid::new("student_bulletins")
+            .num_columns(4)
+            .spacing([10.0, 6.0])
+            .show(ui, |ui| {
+                for period in crate::bulletin::PERIODS {
+                    ui.label(RichText::new(period).family(theme::bold()));
+                    match crate::bulletin::find(&self.draft.bulletins, period) {
+                        Some(b) => {
+                            ui.label(
+                                RichText::new(format!(
+                                    "{} — {} matière{} lue{}",
+                                    b.name,
+                                    b.subjects.len(),
+                                    if b.subjects.len() > 1 { "s" } else { "" },
+                                    if b.subjects.len() > 1 { "s" } else { "" },
+                                ))
+                                .color(theme::text(dark)),
+                            );
+                            ui.horizontal(|ui| {
+                                let exists = Path::new(&b.path).is_file();
+                                if ui
+                                    .add_enabled(exists, egui::Button::new("Ouvrir"))
+                                    .on_disabled_hover_text(
+                                        "Fichier introuvable sur cet ordinateur.",
+                                    )
+                                    .clicked()
+                                {
+                                    crate::desktop::open_with_system(&b.path);
+                                }
+                                if ui.button("Remplacer…").clicked() {
+                                    pick = Some(period);
+                                }
+                                if ui.button("Retirer").clicked() {
+                                    remove = Some(period);
+                                }
+                            });
+                        }
+                        None => {
+                            ui.label(RichText::new("—").color(MUTED));
+                            if ui.button("Joindre le bulletin (PDF)…").clicked() {
+                                pick = Some(period);
+                            }
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+        if let Some(period) = remove {
+            self.draft.bulletins.retain(|b| b.period != period);
+        }
+        if let Some(period) = pick
+            && let Some(path) = rfd::FileDialog::new()
+                .add_filter("PDF", &["pdf", "PDF"])
+                .pick_file()
+        {
+            match self.read_bulletin(&path, student_id, period) {
+                Ok(bulletin) => {
+                    self.toast(bulletin_summary(&bulletin));
+                    crate::bulletin::attach(&mut self.draft.bulletins, bulletin);
+                }
+                Err(error) => self.toast(format!("PDF refusé : {error}.")),
+            }
+        }
+    }
+
+    /// Recopie le PDF et lit ses moyennes. Un PDF sans texte est gardé quand
+    /// même : les moyennes se saisissent alors à la main.
+    pub(crate) fn read_bulletin(
+        &mut self,
+        path: &Path,
+        student_id: u64,
+        period: &str,
+    ) -> Result<crate::bulletin::Bulletin, String> {
+        let stored = crate::media::store_bulletin(path, student_id)?;
+        let parsed = crate::bulletin::read_pdf(path).unwrap_or_default();
+        Ok(crate::bulletin::Bulletin {
+            period: period.to_owned(),
+            path: stored,
+            name: path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "bulletin.pdf".into()),
+            subjects: parsed.subjects,
+            general: parsed.general,
+            class_general: parsed.class_general,
+        })
+    }
+}
+
+pub(crate) fn bulletin_summary(b: &crate::bulletin::Bulletin) -> String {
+    match b.subjects.len() {
+        0 => format!(
+            "{} joint, mais aucune moyenne n’a pu y être lue (bulletin scanné ?) : saisissez-les dans « Réunion parents ».",
+            b.period
+        ),
+        n => format!(
+            "{} joint : {n} matières lues{}. Vérifiez-les dans « Réunion parents ».",
+            b.period,
+            b.general
+                .map(|g| format!(", moyenne générale {}", crate::model::format_score(g)))
+                .unwrap_or_default()
+        ),
     }
 }

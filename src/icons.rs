@@ -12,6 +12,7 @@ pub enum Icon {
     Wheel,
     Book,
     Library,
+    Radar,
     Settings,
     Undo,
     Redo,
@@ -103,6 +104,18 @@ pub fn paint(painter: &egui::Painter, rect: Rect, which: Icon, color: Color32) {
                 (13.5, 6.5),
             ]);
             line(&[(2.5, 21.0), (21.5, 21.0)]);
+        }
+        Icon::Radar => {
+            // Toile d'araignée à cinq branches et le profil d'un élève.
+            let at = |k: usize, r: f32| {
+                let a = -PI / 2.0 + k as f32 * TAU / 5.0;
+                (12.0 + r * a.cos(), 12.5 + r * a.sin())
+            };
+            closed(&(0..5).map(|k| at(k, 9.5)).collect::<Vec<_>>());
+            for k in 0..5 {
+                line(&[(12.0, 12.5), at(k, 9.5)]);
+            }
+            closed(&[at(0, 7.0), at(1, 4.5), at(2, 7.5), at(3, 3.5), at(4, 6.0)]);
         }
         Icon::Settings => {
             circle(12.0, 12.0, 3.0);

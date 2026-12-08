@@ -6,6 +6,7 @@
 )]
 
 mod app;
+mod bulletin;
 mod desktop;
 mod export;
 mod icons;

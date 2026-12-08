@@ -1,0 +1,439 @@
+//! Bulletins trimestriels joints en PDF : lecture des moyennes par matière
+//! (élève et classe) pour les réunions parents-professeurs.
+//!
+//! La lecture est volontairement prudente : on cherche les noms de matières
+//! connus du collège, puis les deux premières moyennes qui les suivent
+//! (« 14,50 » élève, « 11,82 » classe). L'enseignant vérifie et corrige
+//! toujours le résultat : un bulletin scanné (image) ne contient pas de texte.
+
+use serde::{Deserialize, Serialize};
+
+pub(crate) const PERIODS: [&str; 3] = ["Trimestre 1", "Trimestre 2", "Trimestre 3"];
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub(crate) struct Bulletin {
+    /// « Trimestre 1 », « Trimestre 2 » ou « Trimestre 3 ».
+    pub(crate) period: String,
+    /// Copie du PDF gardée par l'application.
+    pub(crate) path: String,
+    /// Nom du fichier d'origine.
+    pub(crate) name: String,
+    #[serde(default)]
+    pub(crate) subjects: Vec<SubjectAverage>,
+    #[serde(default)]
+    pub(crate) general: Option<f32>,
+    #[serde(default)]
+    pub(crate) class_general: Option<f32>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub(crate) struct SubjectAverage {
+    pub(crate) name: String,
+    /// `None` : absent, non noté, dispensé.
+    pub(crate) student: Option<f32>,
+    pub(crate) class: Option<f32>,
+}
+
+#[derive(Debug, PartialEq, Default)]
+pub(crate) struct Parsed {
+    pub(crate) subjects: Vec<SubjectAverage>,
+    pub(crate) general: Option<f32>,
+    pub(crate) class_general: Option<f32>,
+}
+
+/// Matières du collège : nom affiché, puis formes reconnues (lettres seules,
+/// majuscules, sans accents). Les plus longues d'abord.
+const SUBJECTS: &[(&str, &[&str])] = &[
+    ("Français", &["FRANCAIS"]),
+    ("Mathématiques", &["MATHEMATIQUES", "MATHS"]),
+    (
+        "Histoire-Géo-EMC",
+        &["HISTOIREGEOGRAPHIE", "HISTOIREGEO", "HISTGEO", "HISTOIRE"],
+    ),
+    ("Anglais", &["ANGLAIS"]),
+    ("Espagnol", &["ESPAGNOL"]),
+    ("Allemand", &["ALLEMAND"]),
+    ("Italien", &["ITALIEN"]),
+    ("Portugais", &["PORTUGAIS"]),
+    ("Arabe", &["ARABE"]),
+    ("Chinois", &["CHINOIS"]),
+    (
+        "Latin",
+        &["LATIN", "LANGUESETCULTURESDELANTIQUITE", "LCALATIN"],
+    ),
+    ("Grec", &["GREC"]),
+    (
+        "Sciences et technologie",
+        &["SCIENCESETTECHNOLOGIE", "SCIENCESTECHNOLOGIE"],
+    ),
+    (
+        "Physique-Chimie",
+        &["PHYSIQUECHIMIE", "SCIENCESPHYSIQUES", "PHYSIQUE"],
+    ),
+    (
+        "SVT",
+        &[
+            "SCIENCESDELAVIEETDELATERRE",
+            "SCIENCESVIEETTERRE",
+            "SCIENCESVIE",
+            "SVT",
+        ],
+    ),
+    ("Technologie", &["TECHNOLOGIE"]),
+    ("Arts plastiques", &["ARTSPLASTIQUES"]),
+    ("Éducation musicale", &["EDUCATIONMUSICALE", "MUSIQUE"]),
+    (
+        "EPS",
+        &["EDUCATIONPHYSIQUEETSPORTIVE", "EDUCATIONPHYSIQUE", "EPS"],
+    ),
+];
+
+/// Formes courtes : acceptées seulement comme mot entier.
+const SHORT: usize = 4;
+
+fn fold(c: char) -> Option<char> {
+    let c = match c {
+        'à' | 'â' | 'ä' | 'À' | 'Â' | 'Ä' => 'A',
+        'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'E',
+        'î' | 'ï' | 'Î' | 'Ï' => 'I',
+        'ô' | 'ö' | 'Ô' | 'Ö' => 'O',
+        'ù' | 'û' | 'ü' | 'Ù' | 'Û' | 'Ü' => 'U',
+        'ç' | 'Ç' => 'C',
+        'œ' | 'Œ' => 'O',
+        c if c.is_ascii_alphabetic() => c.to_ascii_uppercase(),
+        _ => return None,
+    };
+    Some(c)
+}
+
+/// Une moyenne : « 14,50 », « 9.75 », « 8,5 » entre 0 et 20.
+fn average(token: &str) -> Option<f32> {
+    let token = token.trim_matches(|c: char| !c.is_ascii_digit());
+    let (int, dec) = token.split_once([',', '.'])?;
+    if int.is_empty() || int.len() > 2 || dec.is_empty() || dec.len() > 2 {
+        return None;
+    }
+    if !int.chars().chain(dec.chars()).all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let value: f32 = format!("{int}.{dec}").parse().ok()?;
+    (0.0..=20.0).contains(&value).then_some(value)
+}
+
+/// « Abs », « N.Not », « Disp », « NN » : une case sans moyenne.
+fn missing(token: &str) -> bool {
+    let letters = token.chars().filter_map(fold).collect::<String>();
+    matches!(
+        letters.as_str(),
+        "ABS" | "NNOT" | "NN" | "NNOTE" | "DISP" | "NE" | "NR" | "NC"
+    ) && token.chars().any(|c| c.is_alphabetic())
+}
+
+/// Lit les moyennes dans le texte d'un bulletin.
+pub(crate) fn parse_text(text: &str) -> Parsed {
+    let tokens = text.split_whitespace().collect::<Vec<_>>();
+    // Les lettres de tous les mots mis bout à bout, et où commence chaque mot.
+    let mut letters = String::new();
+    let mut starts = Vec::with_capacity(tokens.len());
+    for token in &tokens {
+        starts.push(letters.len());
+        letters.extend(token.chars().filter_map(fold));
+    }
+    let token_at = |offset: usize| match starts.binary_search(&offset) {
+        Ok(mut i) => {
+            // Des mots sans lettres partagent le même début : le premier qui en a.
+            while i + 1 < starts.len() && starts[i + 1] == offset {
+                i += 1;
+            }
+            i
+        }
+        Err(i) => i - 1,
+    };
+
+    // Toutes les mentions de matières, en début de mot.
+    struct Hit {
+        token: usize,
+        subject: usize,
+        upper: bool,
+    }
+    let mut hits: Vec<Hit> = Vec::new();
+    let mut next_free = 0;
+    for (t, &start) in starts.iter().enumerate() {
+        if start < next_free || tokens[t].chars().filter_map(fold).next().is_none() {
+            continue;
+        }
+        let rest = &letters[start..];
+        let found = SUBJECTS
+            .iter()
+            .enumerate()
+            .flat_map(|(s, (_, forms))| forms.iter().map(move |f| (s, *f)))
+            .filter(|(_, form)| rest.starts_with(form))
+            .filter(|(_, form)| {
+                // Une forme courte doit être un mot entier (« EPS », pas « EPSILON »).
+                form.len() > SHORT || tokens[t].chars().filter_map(fold).count() == form.len()
+            })
+            .max_by_key(|(_, form)| form.len());
+        if let Some((subject, form)) = found {
+            let last = token_at(start + form.len() - 1);
+            let upper = tokens[t..=last]
+                .iter()
+                .flat_map(|w| w.chars())
+                .filter(|c| c.is_alphabetic())
+                .all(|c| !c.is_lowercase());
+            hits.push(Hit {
+                token: t,
+                subject,
+                upper,
+            });
+            next_free = start + form.len();
+        }
+    }
+    // Les intitulés de matières sont en capitales ; les appréciations, non.
+    if hits.iter().filter(|h| h.upper).count() >= 3 {
+        hits.retain(|h| h.upper);
+    }
+
+    let general_at = (0..tokens.len()).find(|&t| {
+        letters[starts[t]..].starts_with("MOYENNEGENERALE")
+            || letters[starts[t]..].starts_with("MOYGENERALE")
+    });
+
+    let mut parsed = Parsed::default();
+    let mut seen = Vec::new();
+    for (h, hit) in hits.iter().enumerate() {
+        let end = hits
+            .get(h + 1)
+            .map(|next| next.token)
+            .unwrap_or(tokens.len())
+            .min(
+                general_at
+                    .filter(|&g| g > hit.token)
+                    .unwrap_or(tokens.len()),
+            );
+        let values = tokens[hit.token + 1..end]
+            .iter()
+            .filter_map(|token| {
+                if let Some(value) = average(token) {
+                    Some(Some(value))
+                } else if missing(token) {
+                    Some(None)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        // Une mention sans aucune moyenne derrière : un intitulé de colonne,
+        // une appréciation… On l'ignore, comme un doublon.
+        if values.is_empty() || seen.contains(&hit.subject) {
+            continue;
+        }
+        seen.push(hit.subject);
+        parsed.subjects.push(SubjectAverage {
+            name: SUBJECTS[hit.subject].0.to_owned(),
+            student: values[0],
+            class: values.get(1).copied().flatten(),
+        });
+    }
+    if let Some(g) = general_at {
+        let values = tokens[g + 1..]
+            .iter()
+            .take(12)
+            .filter_map(|t| average(t))
+            .collect::<Vec<_>>();
+        parsed.general = values.first().copied();
+        parsed.class_general = values.get(1).copied();
+    }
+    parsed
+}
+
+/// Lit un bulletin PDF. Erreur si le fichier n'a pas de texte (scan).
+pub(crate) fn read_pdf(path: &std::path::Path) -> Result<Parsed, String> {
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    // La bibliothèque PDF peut paniquer sur un fichier mal formé.
+    let text = std::panic::catch_unwind(|| pdf_extract::extract_text_from_mem(&bytes))
+        .map_err(|_| "PDF illisible".to_owned())?
+        .map_err(|e| format!("PDF illisible ({e})"))?;
+    if text.split_whitespace().count() < 10 {
+        return Err("ce PDF ne contient pas de texte (bulletin scanné ?)".into());
+    }
+    Ok(parse_text(&text))
+}
+
+/// Moyenne d'une matière, pour une période, chez un élève.
+pub(crate) fn find<'a>(bulletins: &'a [Bulletin], period: &str) -> Option<&'a Bulletin> {
+    bulletins.iter().find(|b| b.period == period)
+}
+
+/// Matières de tous les bulletins, dans l'ordre du premier où elles paraissent.
+pub(crate) fn subject_names(bulletins: &[Bulletin]) -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    for period in PERIODS {
+        if let Some(b) = find(bulletins, period) {
+            for s in &b.subjects {
+                if !names.contains(&s.name) {
+                    names.push(s.name.clone());
+                }
+            }
+        }
+    }
+    names
+}
+
+/// Joint (ou remplace) le bulletin d'une période.
+pub(crate) fn attach(bulletins: &mut Vec<Bulletin>, bulletin: Bulletin) {
+    bulletins.retain(|b| b.period != bulletin.period);
+    bulletins.push(bulletin);
+    bulletins.sort_by_key(|b| PERIODS.iter().position(|p| *p == b.period));
+}
+
+/// Période citée dans le nom du fichier ou le texte (« 2e trimestre », « T3 »).
+pub(crate) fn guess_period(name: &str) -> Option<&'static str> {
+    let folded = name
+        .chars()
+        .map(|c| fold(c).unwrap_or(if c.is_ascii_digit() { c } else { ' ' }))
+        .collect::<String>();
+    let words = folded.split_whitespace().collect::<Vec<_>>();
+    for (i, w) in words.iter().enumerate() {
+        let n = match *w {
+            "T1" | "TRIM1" => Some(0),
+            "T2" | "TRIM2" => Some(1),
+            "T3" | "TRIM3" => Some(2),
+            "TRIMESTRE" => words
+                .get(i + 1)
+                .and_then(|n| n.parse::<usize>().ok())
+                .or_else(|| {
+                    i.checked_sub(1).and_then(|j| {
+                        words[j]
+                            .trim_end_matches(|c: char| c.is_alphabetic())
+                            .parse()
+                            .ok()
+                    })
+                })
+                .and_then(|n: usize| n.checked_sub(1)),
+            _ => None,
+        };
+        if let Some(n) = n.filter(|n| *n < 3) {
+            return Some(PERIODS[n]);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Texte tel que l'extrait la bibliothèque PDF d'un bulletin Pronote.
+    const PRONOTE: &str = "Collège Jean Moulin — Bulletin du 1er trimestre
+Élève : Léa MARTIN — Classe : 5e B — Née le 12/03/2013
+Matières Moy.
+élève Moy.
+classe Min Max Appréciations
+FRANÇAIS
+Mme BERBRA 14,50 11,82 4,00 18,50 Bon trimestre, 3 évaluations réussies sur 4.
+MATHÉMATIQUES
+M. DURAND 9,75 10,40 2,50 17,00 Des difficultés en calcul littéral, revoir le français des énoncés.
+HISTOIRE-GÉOGRAP
+HIE-EMC
+M. PETIT 12,00 11,95 5,00 17,50 Ensemble correct.
+ANGLAIS LV1
+Mme SMITH 16,25 12,30 6,00 19,00 Excellente participation.
+SCIENCES VIE &
+TERRE
+Mme BLANC 13,00 12,10 6,00 18,00 Bien.
+ARTS PLASTIQUES
+Mme NOIR Abs 13,50 9,00 18,00
+ÉDUCATION
+PHYSIQUE ET
+SPORTIVE
+M. BRUN
+ 17,00 14,20 9,00 19,50 Très investie.
+Moyenne générale 13,15 12,28
+Appréciation générale : Trimestre sérieux. Absences : 2 demi-journées.";
+
+    #[test]
+    fn reads_a_pronote_like_bulletin() {
+        let parsed = parse_text(PRONOTE);
+        let names = parsed
+            .subjects
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            [
+                "Français",
+                "Mathématiques",
+                "Histoire-Géo-EMC",
+                "Anglais",
+                "SVT",
+                "Arts plastiques",
+                "EPS"
+            ]
+        );
+        let get = |n: &str| parsed.subjects.iter().find(|s| s.name == n).unwrap();
+        assert_eq!(get("Français").student, Some(14.5));
+        assert_eq!(get("Français").class, Some(11.82));
+        // « français » dans une appréciation n'est pas une matière.
+        assert_eq!(get("Mathématiques").student, Some(9.75));
+        assert_eq!(get("Histoire-Géo-EMC").class, Some(11.95));
+        assert_eq!(get("Arts plastiques").student, None);
+        assert_eq!(get("Arts plastiques").class, Some(13.5));
+        assert_eq!(get("EPS").student, Some(17.0));
+        assert_eq!(parsed.general, Some(13.15));
+        assert_eq!(parsed.class_general, Some(12.28));
+    }
+
+    #[test]
+    fn tokens_and_periods() {
+        assert_eq!(average("14,50"), Some(14.5));
+        assert_eq!(average("8.5"), Some(8.5));
+        assert_eq!(average("21,00"), None);
+        assert_eq!(average("12/03/2013"), None);
+        assert_eq!(average("4"), None);
+        assert!(missing("Abs"));
+        assert!(missing("N.Not"));
+        assert!(!missing("12,0"));
+        assert_eq!(
+            guess_period("Bulletin 2e trimestre Léa.pdf"),
+            Some("Trimestre 2")
+        );
+        assert_eq!(guess_period("MARTIN_Lea_T3.pdf"), Some("Trimestre 3"));
+        assert_eq!(guess_period("Trimestre 1 - 5e B"), Some("Trimestre 1"));
+        assert_eq!(guess_period("bulletin.pdf"), None);
+        let text = "rien à lire ici";
+        assert_eq!(parse_text(text), Parsed::default());
+    }
+
+    /// Un vrai PDF (bulletin fictif) lu de bout en bout.
+    #[test]
+    fn reads_a_real_pdf() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/bulletin-fictif-t1.pdf");
+        let parsed = read_pdf(&path).unwrap();
+        assert_eq!(parsed.subjects.len(), 11);
+        assert_eq!(parsed.subjects[0].name, "Français");
+        assert_eq!(parsed.subjects[0].student, Some(14.5));
+        assert_eq!(parsed.general, Some(13.15));
+        // Un fichier qui n'est pas un PDF : une erreur, pas un plantage.
+        let not_pdf = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        assert!(read_pdf(&not_pdf).is_err());
+    }
+
+    #[test]
+    fn one_bulletin_per_period_in_order() {
+        let b = |p: &str, path: &str| Bulletin {
+            period: p.into(),
+            path: path.into(),
+            ..Bulletin::default()
+        };
+        let mut list = vec![];
+        attach(&mut list, b("Trimestre 3", "/c"));
+        attach(&mut list, b("Trimestre 1", "/a"));
+        attach(&mut list, b("Trimestre 3", "/d"));
+        assert_eq!(
+            list.iter().map(|b| b.path.as_str()).collect::<Vec<_>>(),
+            ["/a", "/d"]
+        );
+    }
+}

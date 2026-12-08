@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.15.0" date="2026-12-08">
+      <description><p>Réunion parents : bulletins trimestriels en PDF dans la fiche élève, moyennes lues automatiquement, graphique en araignée et évolution par matière.</p></description>
+    </release>
     <release version="1.14.0" date="2026-12-08">
       <description><p>Carnet de notes en tableau : onglets colorés, moyenne figée, cases colorées, saisie directe, ABS/DISP/NR. LSU : un livret scolaire par élève.</p></description>
     </release>
