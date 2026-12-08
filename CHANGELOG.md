@@ -7,6 +7,21 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- **Images refusées à tort (« image illisible »).** Le format était déduit du
+  nom du fichier : une couverture téléchargée nommée « .jpg » mais qui est en
+  réalité un WebP ou un PNG (fréquent sur les sites de libraires) était
+  refusée. L'image est maintenant reconnue d'après son contenu.
+- Les photos d'élèves prises au téléphone ne sont plus de travers : la
+  rotation enregistrée par l'appareil (EXIF) est appliquée. Elles sont
+  recopiées réduites, comme les couvertures.
+- Formats non lus, avec une explication et la marche à suivre au lieu de
+  « image illisible » : HEIC (photos d'iPhone), AVIF, TIFF, PDF, SVG, page
+  web enregistrée à la place de l'image. Une photo HEIC d'élève n'est plus
+  acceptée en silence pour s'afficher ensuite en silhouette.
+- La fenêtre de choix montre aussi les fichiers en majuscules (« .JPG »).
+
 ## [1.17.0] - 2026-12-08
 
 ### Ajouté
