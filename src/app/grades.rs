@@ -60,6 +60,7 @@ impl ClasseFacileApp {
             self.rubric_eval_page(ui);
             return;
         }
+        let order = self.data.student_order;
         let rubric_grades = self
             .current()
             .map(|c| {
@@ -97,7 +98,10 @@ impl ClasseFacileApp {
                         .collect::<Vec<_>>(),
                     c.students
                         .iter()
-                        .map(|s| (s.id, s.first.clone(), s.last.clone(), s.photo.clone()))
+                        .map(|s| {
+                            let (a, b) = s.name_parts(order);
+                            (s.id, a, b, s.photo.clone())
+                        })
                         .collect::<Vec<_>>(),
                     c.periods.clone(),
                 )

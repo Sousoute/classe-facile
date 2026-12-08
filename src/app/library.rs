@@ -996,12 +996,13 @@ impl ClasseFacileApp {
                 self.lend_student = None;
             }
         }
-        let mut students: Vec<(u64, String)> = self.data.classes[self.lend_class]
+        // Dans l'ordre de la classe, celui choisi dans « Élèves ».
+        let order = self.data.student_order;
+        let students: Vec<(u64, String)> = self.data.classes[self.lend_class]
             .students
             .iter()
-            .map(|s| (s.id, format!("{} {}", s.first.trim(), s.last.trim())))
+            .map(|s| (s.id, s.display_name(order)))
             .collect();
-        students.sort_by_key(|(_, name)| library::normalize(name));
         let has_it: Vec<u64> = lib.open_loans(book.id).map(|l| l.student_id).collect();
         ui.horizontal_wrapped(|ui| {
             let before = self.lend_class;

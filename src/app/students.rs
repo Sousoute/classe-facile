@@ -2,6 +2,60 @@ use super::*;
 use std::path::Path;
 
 impl ClasseFacileApp {
+    /// Change l'ordre des élèves (toutes les classes) et l'enregistre.
+    pub(crate) fn set_student_order(&mut self, order: StudentOrder) {
+        self.push_undo_snapshot();
+        self.data.student_order = order;
+        self.resort_students();
+        save(&self.data);
+    }
+
+    /// Range les élèves selon l'ordre choisi. Les saisies en cours, rangées
+    /// par position (notes d'une évaluation, appréciations), suivent leur
+    /// élève ; les choix par position (fiche ouverte, suppression) sont
+    /// abandonnés.
+    pub(crate) fn resort_students(&mut self) {
+        let ids = |app: &Self| -> Vec<u64> {
+            app.current()
+                .map(|c| c.students.iter().map(|s| s.id).collect())
+                .unwrap_or_default()
+        };
+        let before = ids(self);
+        self.data.sort_students();
+        let after = ids(self);
+        if before == after {
+            return;
+        }
+        let follow = |buffer: &mut Vec<String>| {
+            if buffer.len() == before.len() {
+                let old = std::mem::take(buffer);
+                *buffer = after
+                    .iter()
+                    .map(|id| {
+                        before
+                            .iter()
+                            .position(|b| b == id)
+                            .map(|i| old[i].clone())
+                            .unwrap_or_default()
+                    })
+                    .collect();
+            }
+        };
+        follow(&mut self.grade_scores);
+        follow(&mut self.edit_grade_scores);
+        follow(&mut self.appreciation_texts);
+        self.appreciation_student = before
+            .get(self.appreciation_student)
+            .and_then(|id| after.iter().position(|a| a == id))
+            .unwrap_or(0);
+        self.edit_student = None;
+        self.student_delete_pending = None;
+        self.erase_student_pending = None;
+        if self.selected_student != Some(usize::MAX) {
+            self.selected_student = None;
+        }
+    }
+
     pub(crate) fn students_page(&mut self, ui: &mut egui::Ui) {
         let (class_name, count) = self
             .current()
@@ -37,6 +91,36 @@ impl ClasseFacileApp {
                 self.student_form_edit = false;
                 self.grade_message.clear();
                 self.selected_student = Some(usize::MAX);
+            }
+        });
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            ui.label(RichText::new("Trier par").color(MUTED));
+            let current = self.data.student_order;
+            let mut chosen = current;
+            for (order, label, hint) in [
+                (
+                    StudentOrder::LastName,
+                    "Nom",
+                    "Par nom de famille : MARTIN Léa, comme dans Pronote",
+                ),
+                (StudentOrder::FirstName, "Prénom", "Par prénom : Léa Martin"),
+                (
+                    StudentOrder::Added,
+                    "Ordre d’ajout",
+                    "Dans l’ordre où les élèves ont été ajoutés",
+                ),
+            ] {
+                if ui
+                    .selectable_label(current == order, label)
+                    .on_hover_text(hint)
+                    .clicked()
+                {
+                    chosen = order;
+                }
+            }
+            if chosen != current {
+                self.set_student_order(chosen);
             }
         });
         ui.add_space(12.0);
@@ -179,6 +263,8 @@ impl ClasseFacileApp {
                                     });
                                 }
                             }
+                            // Un élève ajouté ou renommé prend sa place dans l'ordre choisi.
+                            self.resort_students();
                             save(&self.data);
                             self.selected_student = None;
                             self.edit_student = None;
@@ -239,9 +325,11 @@ impl ClasseFacileApp {
                 });
             });
         }
+        let order = self.data.student_order;
         egui::ScrollArea::vertical().show(ui, |ui| {
             for (id, student) in students {
                 let student_id = student.id;
+                let display = student.display_name(order);
                 let Student {
                     first,
                     last,
@@ -262,7 +350,7 @@ impl ClasseFacileApp {
                         ui.vertical(|ui| {
                             ui.set_max_width(text_width);
                             ui.label(
-                                RichText::new(format!("{first} {last}"))
+                                RichText::new(&display)
                                     .size(16.0)
                                     .family(theme::bold())
                                     .color(INK),

@@ -25,6 +25,29 @@ pub(crate) struct Data {
     /// Modèles de grilles d'évaluation, communs à toutes les classes.
     #[serde(default = "crate::rubric::default_rubrics")]
     pub(crate) rubrics: Vec<crate::rubric::Rubric>,
+    /// Ordre des élèves dans toutes les classes.
+    #[serde(default)]
+    pub(crate) student_order: StudentOrder,
+}
+
+/// Ordre des élèves : par nom de famille, par prénom, ou dans l'ordre où ils
+/// ont été ajoutés.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub(crate) enum StudentOrder {
+    #[default]
+    Added,
+    LastName,
+    FirstName,
+}
+
+impl Data {
+    /// Range les élèves de toutes les classes selon `student_order`.
+    pub(crate) fn sort_students(&mut self) {
+        let order = self.student_order;
+        for class in &mut self.classes {
+            class.sort_students(order);
+        }
+    }
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Classroom {
@@ -325,7 +348,40 @@ pub(crate) fn format_score(score: f32) -> String {
     text.replace('.', ",")
 }
 
+impl Student {
+    /// Nom affiché : « MARTIN Léa » quand la classe est rangée par nom de
+    /// famille (comme dans Pronote), « Léa Martin » sinon. Les deux parties
+    /// sont rendues à part pour les écrans qui les affichent séparément.
+    pub(crate) fn name_parts(&self, order: StudentOrder) -> (String, String) {
+        let (first, last) = (self.first.trim(), self.last.trim());
+        match order {
+            StudentOrder::LastName => (last.to_uppercase(), first.to_owned()),
+            _ => (first.to_owned(), last.to_owned()),
+        }
+    }
+
+    pub(crate) fn display_name(&self, order: StudentOrder) -> String {
+        let (a, b) = self.name_parts(order);
+        format!("{a} {b}").trim().to_owned()
+    }
+}
+
 impl Classroom {
+    /// Range les élèves. Tri stable, sans tenir compte des accents ni des
+    /// majuscules ; « Ordre d'ajout » retrouve l'ordre de création.
+    pub(crate) fn sort_students(&mut self, order: StudentOrder) {
+        let key = |s: &str| crate::library::normalize(s);
+        match order {
+            StudentOrder::Added => self.students.sort_by_key(|s| s.id),
+            StudentOrder::LastName => self
+                .students
+                .sort_by_cached_key(|s| (key(&s.last), key(&s.first), s.id)),
+            StudentOrder::FirstName => self
+                .students
+                .sort_by_cached_key(|s| (key(&s.first), key(&s.last), s.id)),
+        }
+    }
+
     /// Renomme un onglet (période) partout : évaluations et appréciations.
     pub(crate) fn rename_period(&mut self, old: &str, new: &str) -> bool {
         let new = new.trim();
@@ -377,6 +433,7 @@ impl Default for Data {
             welcome_text: default_welcome(),
             library: Default::default(),
             rubrics: crate::rubric::default_rubrics(),
+            student_order: StudentOrder::Added,
         }
     }
 }
@@ -976,6 +1033,9 @@ fn migrate_records(data: &mut Data) {
             }
         }
     }
+    // Après la migration (les références par position sont alors des
+    // identifiants) : les élèves dans l'ordre choisi.
+    data.sort_students();
 }
 
 #[cfg(test)]
@@ -1539,5 +1599,37 @@ mod tests {
         let quiz = &parse_quiz_file(minimal).unwrap()[0];
         assert_eq!(quiz.questions[0].correct, 0);
         assert!(parse_quiz_file("pas du json").is_err());
+    }
+
+    #[test]
+    fn students_sorted_by_last_or_first_name() {
+        let student = |id: u64, first: &str, last: &str| Student {
+            id,
+            first: first.into(),
+            last: last.into(),
+            ..Default::default()
+        };
+        let mut class = Classroom {
+            students: vec![
+                student(1, "Zoé", "Abadie"),
+                student(2, "Émile", "Martin"),
+                student(3, "Léa", "Ébert"),
+                student(4, "Adam", "martin"),
+            ],
+            ..Default::default()
+        };
+        let names = |c: &Classroom| c.students.iter().map(|s| s.id).collect::<Vec<_>>();
+        // Accents et majuscules ignorés : Ébert avant Martin ; deux Martin
+        // départagés par le prénom.
+        class.sort_students(StudentOrder::LastName);
+        assert_eq!(names(&class), [1, 3, 4, 2]);
+        class.sort_students(StudentOrder::FirstName);
+        assert_eq!(names(&class), [4, 2, 3, 1]);
+        class.sort_students(StudentOrder::Added);
+        assert_eq!(names(&class), [1, 2, 3, 4]);
+        let lea = &class.students[2];
+        assert_eq!(lea.display_name(StudentOrder::LastName), "ÉBERT Léa");
+        assert_eq!(lea.display_name(StudentOrder::FirstName), "Léa Ébert");
+        assert_eq!(lea.display_name(StudentOrder::Added), "Léa Ébert");
     }
 }

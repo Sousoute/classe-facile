@@ -87,12 +87,13 @@ impl ClasseFacileApp {
             return;
         };
         let dark = ui.visuals().dark_mode;
+        let order = self.data.student_order;
         let found = self.current().and_then(|class| {
             let grade = class.grades.get(grade_index)?;
             let students = class
                 .students
                 .iter()
-                .map(|s| (s.id, format!("{} {}", s.first, s.last), s.photo.clone()))
+                .map(|s| (s.id, s.display_name(order), s.photo.clone()))
                 .collect::<Vec<_>>();
             let done = class
                 .students
