@@ -7,6 +7,12 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- **Lecture des bulletins Pronote** : l'EPS écrite « ED.PHYSIQUE & SPORT. »
+  est reconnue ; « Moyennes générales » au pluriel aussi. Une matière sans
+  note (ex. Technologie) ne prend plus, à tort, les moyennes générales.
+
 ## [1.15.0] - 2026-12-08
 
 ### Ajouté
