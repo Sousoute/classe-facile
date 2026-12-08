@@ -7,6 +7,27 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.17.0] - 2026-12-08
+
+### Ajouté
+
+- **Bibliothèque : deux jeux d'un même livre.** En mode « Sélectionner »,
+  « Créer un second jeu… » dédouble les livres cochés : chaque fiche devient
+  « Titre — Jeu A » (avec ses prêts en cours), une fiche « Titre — Jeu B » est
+  créée avec la même couverture, le même auteur et le même nombre
+  d'exemplaires. Étiquettes « Jeu A » et « Jeu B » posées ; les étiquettes de
+  classe ne passent pas sur le second jeu, dont les fiches restent cochées
+  pour recevoir leurs classes. L'import du rallye reconnaît les deux jeux.
+- **Prêt : la classe du jeu d'abord.** Sur la fiche d'un livre étiqueté
+  d'une classe (« 6e C »), « Prêter ce livre » propose d'emblée cette classe.
+  Choisir un élève d'une autre classe reste possible, avec un avertissement :
+  « Ce livre est du jeu de la 6e C ».
+
+### Corrigé
+
+- Bibliothèque : les fiches passent à la ligne au lieu de déborder à droite
+  quand la liste est longue.
+
 ## [1.16.0] - 2026-12-08
 
 ### Ajouté
@@ -364,6 +385,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.17.0]: https://github.com/Sousoute/classe-facile/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/Sousoute/classe-facile/compare/v1.15.1...v1.16.0
 [1.15.1]: https://github.com/Sousoute/classe-facile/compare/v1.15.0...v1.15.1
 [1.15.0]: https://github.com/Sousoute/classe-facile/compare/v1.14.0...v1.15.0

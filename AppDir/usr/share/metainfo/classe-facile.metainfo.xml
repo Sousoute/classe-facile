@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.17.0" date="2026-12-08">
+      <description><p>Bibliothèque : créer un second jeu d’un même livre (Jeu A / Jeu B), prêt qui propose la classe du jeu et avertit sinon, fiches qui passent à la ligne.</p></description>
+    </release>
     <release version="1.16.0" date="2026-12-08">
       <description><p>Synthèse du trimestre (appréciation globale, mention, assiduité) sous le graphique de la réunion parents. Étiquettes de classe dans la bibliothèque : filtre, rayons par classe, étiquetage de plusieurs livres.</p></description>
     </release>

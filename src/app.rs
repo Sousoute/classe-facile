@@ -199,9 +199,13 @@ pub(crate) struct ClasseFacileApp {
     library_bulk_tag: String,
     /// Étiquette en cours de renommage : (ancien nom, nouveau nom).
     tag_rename: Option<(String, String)>,
+    /// « Créer un second jeu » en cours : noms des deux jeux.
+    set_split: Option<(String, String)>,
     book_draft: Option<library::BookDraft>,
     lend_class: usize,
     lend_student: Option<u64>,
+    /// Livre pour lequel la classe du prêt a été choisie d'après ses étiquettes.
+    lend_for: Option<u64>,
     /// Évaluation par grille ouverte : (évaluation, élève).
     rubric_eval: Option<(usize, u64)>,
     /// Réunion parents : élève affiché, trimestres tracés, moyenne de classe,
@@ -338,9 +342,11 @@ impl Default for ClasseFacileApp {
             library_selection: None,
             library_bulk_tag: String::new(),
             tag_rename: None,
+            set_split: None,
             book_draft: None,
             lend_class: usize::MAX,
             lend_student: None,
+            lend_for: None,
             rubric_eval: None,
             meeting_student: None,
             meeting_shown: [true; 3],
