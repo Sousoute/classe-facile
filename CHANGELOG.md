@@ -24,6 +24,10 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
   - tri par nom, par moyenne ou par une évaluation.
 - Statistiques repliées sous le tableau ; la carte « Moyenne pondérée »
   disparaît (la colonne Moyenne la remplace).
+- **LSU** : ce n'est plus un PDF par trimestre mais le livret scolaire de
+  l'élève (tous ses bilans depuis le CP), un seul PDF par fiche ; bouton
+  « LSU » dans la liste. Les PDF déjà joints par trimestre restent
+  accessibles. Taille maximale portée à 60 Mo pour les livrets numérisés.
 
 ### Ajouté
 

@@ -71,34 +71,26 @@ pub(crate) struct Student {
     /// Commentaire libre de l'enseignant (jamais montré aux élèves).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) comment: String,
-    /// Livrets scolaires (LSU) joints en PDF, au plus un par période.
+    /// Livret scolaire (LSU) en PDF : le dossier de tous les bilans de
+    /// l'élève depuis le CP. Un seul en principe ; les fichiers joints par
+    /// période dans les versions 1.11 à 1.14 restent listés.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) lsu: Vec<LsuFile>,
 }
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
 pub(crate) struct LsuFile {
-    /// Période du bilan (« Trimestre 1 »…).
+    /// Hérité (1.11 à 1.14 : un LSU par période). Toujours écrit, vide,
+    /// pour qu'une version antérieure relise le fichier.
+    #[serde(default)]
     pub(crate) period: String,
     /// Copie du PDF gardée par l'application.
     pub(crate) path: String,
     /// Nom du fichier d'origine, pour l'afficher.
     pub(crate) name: String,
 }
-impl LsuFile {
-    /// « Trimestre 2 » → « T2 », « Semestre 1 » → « S1 » ; sinon la période entière.
-    pub(crate) fn short_period(&self) -> String {
-        let mut words = self.period.split_whitespace();
-        match (words.next(), words.next(), words.next()) {
-            (Some(kind), Some(n), None) if n.chars().all(|c| c.is_ascii_digit()) => {
-                format!("{}{n}", kind.chars().next().unwrap_or('P').to_uppercase())
-            }
-            _ => self.period.clone(),
-        }
-    }
-}
-/// Joint (ou remplace) le LSU d'une période.
+/// Joint le LSU de l'élève : il remplace le(s) précédent(s).
 pub(crate) fn attach_lsu(files: &mut Vec<LsuFile>, file: LsuFile) {
-    files.retain(|existing| existing.period != file.period);
+    files.clear();
     files.push(file);
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -1015,23 +1007,25 @@ mod tests {
     }
 
     #[test]
-    fn lsu_one_pdf_per_period_and_old_files_still_load() {
+    fn lsu_is_one_file_per_student_and_old_files_still_load() {
         let file = |period: &str, path: &str| LsuFile {
             period: period.into(),
             path: path.into(),
-            name: "bilan.pdf".into(),
+            name: "lsu.pdf".into(),
         };
-        let mut files = vec![];
-        attach_lsu(&mut files, file("Trimestre 1", "/a.pdf"));
-        attach_lsu(&mut files, file("Trimestre 2", "/b.pdf"));
-        attach_lsu(&mut files, file("Trimestre 1", "/c.pdf"));
-        assert_eq!(files.len(), 2);
-        assert!(files.iter().any(|f| f.path == "/c.pdf"));
-        assert_eq!(file("Trimestre 2", "").short_period(), "T2");
-        assert_eq!(file("Semestre 1", "").short_period(), "S1");
-        assert_eq!(
-            file("Bilan de fin d’année", "").short_period(),
-            "Bilan de fin d’année"
+        let mut files = vec![file("Trimestre 1", "/a.pdf"), file("Trimestre 2", "/b.pdf")];
+        attach_lsu(&mut files, file("", "/c.pdf"));
+        assert_eq!(files, vec![file("", "/c.pdf")]);
+        // Un LSU des versions 1.11 à 1.14 (avec période) se relit…
+        let old: LsuFile =
+            serde_json::from_str(r#"{"period":"Trimestre 1","path":"/a.pdf","name":"a.pdf"}"#)
+                .unwrap();
+        assert_eq!(old.path, "/a.pdf");
+        // … et la période reste écrite, pour qu'elles relisent le nouveau.
+        assert!(
+            serde_json::to_string(&file("", "/c.pdf"))
+                .unwrap()
+                .contains("\"period\"")
         );
         // Fichier des versions précédentes : ni commentaire ni LSU.
         let old: Student =

@@ -113,7 +113,6 @@ pub(crate) struct ClasseFacileApp {
     edit_student: Option<usize>,
     student_form_edit: bool,
     /// Période choisie pour le prochain LSU joint.
-    lsu_period: String,
     student_delete_pending: Option<usize>,
     delete_student_confirmed: bool,
     delete_quiz: Option<usize>,
@@ -243,7 +242,6 @@ impl Default for ClasseFacileApp {
             lan_ip: discover_lan_ip(),
             edit_student: None,
             student_form_edit: false,
-            lsu_period: String::new(),
             student_delete_pending: None,
             delete_student_confirmed: false,
             delete_quiz: None,
