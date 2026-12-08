@@ -113,12 +113,16 @@ impl ClasseFacileApp {
                         );
                         if ui.button("📷 Choisir une photo…").clicked() {
                             if let Some(path) = rfd::FileDialog::new()
-                                .add_filter("Images", &["png", "jpg", "jpeg", "webp", "bmp", "gif"])
+                                .add_filter("Images", &crate::media::IMAGE_EXTENSIONS)
                                 .pick_file()
                             {
-                                let original = path.to_string_lossy().into_owned();
-                                self.draft.photo = copy_student_photo(&original).or(Some(original));
-                                self.textures.clear();
+                                match crate::media::store_photo(&path) {
+                                    Ok(stored) => {
+                                        self.draft.photo = Some(stored);
+                                        self.textures.clear();
+                                    }
+                                    Err(error) => self.toast(format!("Photo refusée : {error}.")),
+                                }
                             }
                         }
                     });

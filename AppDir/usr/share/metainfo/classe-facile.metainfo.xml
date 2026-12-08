@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.17.1" date="2026-12-08">
+      <description><p>Images reconnues d’après leur contenu (couvertures WebP ou PNG nommées .jpg), rotation des photos de téléphone, explication pour les formats non lus (HEIC, AVIF…).</p></description>
+    </release>
     <release version="1.17.0" date="2026-12-08">
       <description><p>Bibliothèque : créer un second jeu d’un même livre (Jeu A / Jeu B), prêt qui propose la classe du jeu et avertit sinon, fiches qui passent à la ligne.</p></description>
     </release>

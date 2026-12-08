@@ -56,26 +56,6 @@ pub(crate) fn draw_qr(ctx: &egui::Context, text: &str) -> Option<egui::TextureHa
     };
     Some(ctx.load_texture("session_qr", image, Default::default()))
 }
-pub(crate) fn copy_student_photo(source: &str) -> Option<String> {
-    let source = PathBuf::from(source);
-    let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("img");
-    let folder = directories::BaseDirs::new()
-        .map(|dirs| dirs.data_dir().join("classe-facile/photos"))
-        .unwrap_or_else(|| PathBuf::from("classe-facile/photos"));
-    fs::create_dir_all(&folder).ok()?;
-    let name = format!(
-        "photo-{}.{}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .ok()?
-            .as_nanos(),
-        ext
-    );
-    let destination = folder.join(name);
-    fs::copy(source, destination.clone()).ok()?;
-    Some(destination.to_string_lossy().into_owned())
-}
-
 /// Filtre du tableau des livres du rallye.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum QuizFilter {

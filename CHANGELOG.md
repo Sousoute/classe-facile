@@ -7,6 +7,23 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.17.1] - 2026-12-08
+
+### Corrigé
+
+- **Images refusées à tort (« image illisible »).** Le format était déduit du
+  nom du fichier : une couverture téléchargée nommée « .jpg » mais qui est en
+  réalité un WebP ou un PNG (fréquent sur les sites de libraires) était
+  refusée. L'image est maintenant reconnue d'après son contenu.
+- Les photos d'élèves prises au téléphone ne sont plus de travers : la
+  rotation enregistrée par l'appareil (EXIF) est appliquée. Elles sont
+  recopiées réduites, comme les couvertures.
+- Formats non lus, avec une explication et la marche à suivre au lieu de
+  « image illisible » : HEIC (photos d'iPhone), AVIF, TIFF, PDF, SVG, page
+  web enregistrée à la place de l'image. Une photo HEIC d'élève n'est plus
+  acceptée en silence pour s'afficher ensuite en silhouette.
+- La fenêtre de choix montre aussi les fichiers en majuscules (« .JPG »).
+
 ## [1.17.0] - 2026-12-08
 
 ### Ajouté
@@ -385,6 +402,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.17.1]: https://github.com/Sousoute/classe-facile/compare/v1.17.0...v1.17.1
 [1.17.0]: https://github.com/Sousoute/classe-facile/compare/v1.16.0...v1.17.0
 [1.16.0]: https://github.com/Sousoute/classe-facile/compare/v1.15.1...v1.16.0
 [1.15.1]: https://github.com/Sousoute/classe-facile/compare/v1.15.0...v1.15.1

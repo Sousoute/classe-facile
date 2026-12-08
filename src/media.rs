@@ -12,7 +12,15 @@ use std::process::{Child, Command, Stdio};
 
 /// Formats acceptés : lus par les navigateurs des téléphones et des ordinateurs.
 pub(crate) const AUDIO_EXTENSIONS: [&str; 5] = ["mp3", "m4a", "wav", "ogg", "opus"];
-pub(crate) const IMAGE_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "webp", "gif"];
+/// Extensions proposées dans la fenêtre de choix, en minuscules et en
+/// majuscules (les appareils photo écrivent « .JPG »). HEIC et AVIF y sont
+/// pour que l'enseignant voie ses fichiers et reçoive une explication.
+pub(crate) const IMAGE_EXTENSIONS: [&str; 18] = [
+    "png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "heif", "avif", "PNG", "JPG", "JPEG",
+    "WEBP", "GIF", "BMP", "HEIC", "HEIF", "AVIF",
+];
+/// Côté le plus long d'une photo d'élève recopiée.
+const PHOTO_SIZE: u32 = 512;
 const MAX_AUDIO_BYTES: u64 = 20 * 1024 * 1024;
 /// Côté le plus long de la couverture recopiée : nette sur téléphone, légère sur le réseau.
 const COVER_SIZE: u32 = 600;
@@ -38,17 +46,108 @@ pub(crate) fn extension(path: &Path) -> String {
         .to_lowercase()
 }
 
-/// Recopie la couverture, réduite à 600 px de haut et enregistrée en JPEG.
-pub(crate) fn store_cover(source: &Path) -> Result<String, String> {
-    let image = image::open(source).map_err(|_| "image illisible".to_owned())?;
-    let image = image.thumbnail(COVER_SIZE, COVER_SIZE).to_rgb8();
-    let folder = media_dir();
-    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    let target = folder.join(unique_name("couverture", "jpg"));
+/// Formats qu'on sait reconnaître sans savoir les lire : un message clair
+/// plutôt que « image illisible ».
+fn unsupported(bytes: &[u8]) -> Option<String> {
+    let brand = bytes
+        .get(4..8)
+        .filter(|b| *b == b"ftyp")
+        .and(bytes.get(8..12));
+    match brand {
+        Some(b"heic" | b"heix" | b"hevc" | b"hevx" | b"mif1" | b"msf1" | b"heim" | b"heis") => {
+            return Some(
+                "photo au format HEIC (iPhone), que l’application ne sait pas lire : \
+                 enregistrez-la en JPEG (sur Mac, Aperçu › Fichier › Exporter… › JPEG ; \
+                 sur l’iPhone, Réglages › Appareil photo › Formats › « Le plus compatible »)"
+                    .into(),
+            );
+        }
+        Some(b"avif" | b"avis") => {
+            return Some(
+                "image au format AVIF, que l’application ne sait pas lire : \
+                 enregistrez-la en JPEG ou en PNG"
+                    .into(),
+            );
+        }
+        _ => {}
+    }
+    if bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*") {
+        return Some("image au format TIFF : enregistrez-la en JPEG ou en PNG".into());
+    }
+    if bytes.starts_with(b"%PDF") {
+        return Some("c’est un PDF, pas une image : faites une capture de la couverture".into());
+    }
+    let start = String::from_utf8_lossy(&bytes[..bytes.len().min(256)]).to_lowercase();
+    if start.contains("<svg") {
+        return Some("image SVG (dessin vectoriel) : enregistrez-la en PNG".into());
+    }
+    if start.contains("<html") || start.contains("<!doctype") {
+        return Some(
+            "c’est une page web enregistrée, pas une image : sur la page, \
+             clic droit sur l’image › « Enregistrer l’image sous… »"
+                .into(),
+        );
+    }
+    None
+}
+
+/// Ouvre une image d'après son contenu, pas d'après son extension : une
+/// couverture téléchargée nommée « .jpg » est souvent un WebP ou un PNG. La
+/// rotation des photos de téléphone (EXIF) est appliquée.
+pub(crate) fn read_image(source: &Path) -> Result<image::DynamicImage, String> {
+    let bytes = fs::read(source).map_err(|e| format!("fichier inaccessible ({e})"))?;
+    decode_image(&bytes)
+}
+
+fn decode_image(bytes: &[u8]) -> Result<image::DynamicImage, String> {
+    use image::ImageDecoder;
+    if let Some(reason) = unsupported(bytes) {
+        return Err(reason);
+    }
+    let unreadable = || {
+        "image endommagée ou d’un format inconnu (formats lus : JPEG, PNG, WebP, GIF, BMP)"
+            .to_owned()
+    };
+    let mut decoder = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|_| unreadable())?
+        .into_decoder()
+        .map_err(|_| unreadable())?;
+    let orientation = decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut image = image::DynamicImage::from_decoder(decoder).map_err(|_| unreadable())?;
+    image.apply_orientation(orientation);
+    Ok(image)
+}
+
+/// Enregistre l'image réduite, en JPEG, dans `folder`.
+fn store_jpeg(
+    image: image::DynamicImage,
+    size: u32,
+    folder: &Path,
+    prefix: &str,
+) -> Result<String, String> {
+    let image = image.thumbnail(size, size).to_rgb8();
+    fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let target = folder.join(unique_name(prefix, "jpg"));
     image
         .save_with_format(&target, image::ImageFormat::Jpeg)
         .map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().into_owned())
+}
+
+/// Recopie la couverture, réduite à 600 px de haut et enregistrée en JPEG.
+pub(crate) fn store_cover(source: &Path) -> Result<String, String> {
+    store_jpeg(read_image(source)?, COVER_SIZE, &media_dir(), "couverture")
+}
+
+/// Recopie la photo d'un élève, réduite et enregistrée en JPEG.
+pub(crate) fn store_photo(source: &Path) -> Result<String, String> {
+    let folder = directories::BaseDirs::new()
+        .map(|dirs| dirs.data_dir().join("classe-facile/photos"))
+        .unwrap_or_else(|| PathBuf::from("classe-facile/photos"));
+    store_jpeg(read_image(source)?, PHOTO_SIZE, &folder, "photo")
 }
 
 /// Recopie un enregistrement et renvoie (chemin, durée en secondes si connue).
@@ -468,5 +567,43 @@ mod tests {
     fn extra_time_is_rounded_up() {
         assert_eq!(extra_seconds(Some(7.2)), 8);
         assert_eq!(extra_seconds(None), 0);
+    }
+
+    #[test]
+    fn images_are_read_by_content_not_by_name() {
+        let mut png = Vec::new();
+        image::DynamicImage::new_rgb8(30, 40)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let mut webp = Vec::new();
+        image::DynamicImage::new_rgba8(30, 40)
+            .write_to(
+                &mut std::io::Cursor::new(&mut webp),
+                image::ImageFormat::WebP,
+            )
+            .unwrap();
+        // Un PNG ou un WebP nommé « .jpg » : lu quand même.
+        let dir = std::env::temp_dir().join(format!("cf-images-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, bytes) in [("png.jpg", &png), ("webp.jpg", &webp)] {
+            let path = dir.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            let image = read_image(&path).unwrap();
+            assert_eq!((image.width(), image.height()), (30, 40));
+        }
+        std::fs::remove_dir_all(&dir).ok();
+        // Des formats reconnus mais non lus : une explication, pas « illisible ».
+        let heic = b"\0\0\0\x18ftypheic\0\0\0\0mif1heic";
+        assert!(decode_image(heic).unwrap_err().contains("HEIC"));
+        let avif = b"\0\0\0\x1cftypavif\0\0\0\0avifmif1";
+        assert!(decode_image(avif).unwrap_err().contains("AVIF"));
+        let html = b"<!DOCTYPE html><html><body><img src=x></body></html>";
+        assert!(decode_image(html).unwrap_err().contains("page web"));
+        assert!(decode_image(b"%PDF-1.7").unwrap_err().contains("PDF"));
+        assert!(
+            decode_image(b"pas une image")
+                .unwrap_err()
+                .contains("endommagée")
+        );
     }
 }
