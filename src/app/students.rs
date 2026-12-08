@@ -592,6 +592,9 @@ impl ClasseFacileApp {
             subjects: parsed.subjects,
             general: parsed.general,
             class_general: parsed.class_general,
+            summary: parsed.summary,
+            mention: parsed.mention,
+            attendance: parsed.attendance,
         })
     }
 }

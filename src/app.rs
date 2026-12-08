@@ -191,6 +191,14 @@ pub(crate) struct ClasseFacileApp {
     library_search: String,
     /// Livre dont la fiche est ouverte.
     library_book: Option<u64>,
+    /// Étiquette (classe) dont on affiche les livres.
+    library_filter: library::TagFilter,
+    library_group: bool,
+    /// Mode sélection : les livres cochés, pour leur poser une étiquette.
+    library_selection: Option<Vec<u64>>,
+    library_bulk_tag: String,
+    /// Étiquette en cours de renommage : (ancien nom, nouveau nom).
+    tag_rename: Option<(String, String)>,
     book_draft: Option<library::BookDraft>,
     lend_class: usize,
     lend_student: Option<u64>,
@@ -325,6 +333,11 @@ impl Default for ClasseFacileApp {
             library_tab: Default::default(),
             library_search: String::new(),
             library_book: None,
+            library_filter: Default::default(),
+            library_group: true,
+            library_selection: None,
+            library_bulk_tag: String::new(),
+            tag_rename: None,
             book_draft: None,
             lend_class: usize::MAX,
             lend_student: None,

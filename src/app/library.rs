@@ -10,6 +10,57 @@ pub(crate) enum LibraryTab {
     History,
 }
 
+/// Livres affichés : tous, ceux d'une étiquette, ou ceux sans étiquette.
+#[derive(Clone, PartialEq, Eq, Default)]
+pub(crate) enum TagFilter {
+    #[default]
+    All,
+    Untagged,
+    Tag(String),
+}
+
+/// Couleur stable d'une étiquette, tirée de son nom.
+fn tag_color(tag: &str) -> Color32 {
+    const PALETTE: [Color32; 8] = [
+        Color32::from_rgb(52, 120, 220),
+        Color32::from_rgb(214, 96, 40),
+        Color32::from_rgb(46, 150, 84),
+        Color32::from_rgb(168, 72, 170),
+        Color32::from_rgb(200, 60, 80),
+        Color32::from_rgb(20, 140, 150),
+        Color32::from_rgb(170, 130, 20),
+        Color32::from_rgb(96, 100, 200),
+    ];
+    let hash = library::normalize(tag)
+        .bytes()
+        .fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32));
+    PALETTE[(hash % PALETTE.len() as u32) as usize]
+}
+
+/// Pastille cliquable d'étiquette.
+fn tag_chip(ui: &mut egui::Ui, text: &str, color: Color32, on: bool) -> egui::Response {
+    ui.add(
+        egui::Button::new(
+            RichText::new(text)
+                .size(13.0)
+                .family(theme::bold())
+                .color(if on { Color32::WHITE } else { color }),
+        )
+        .fill(if on {
+            color
+        } else {
+            color.gamma_multiply(0.12)
+        })
+        .stroke(Stroke::new(1.2, color))
+        .corner_radius(12),
+    )
+}
+
+/// Petite étiquette non cliquable, sur les fiches.
+fn tag_label(ui: &mut egui::Ui, tag: &str) {
+    super::meeting::badge(ui, tag, tag_color(tag), false, 11.0);
+}
+
 /// Fiche livre en cours de saisie (ajout ou modification).
 #[derive(Clone, Default)]
 pub(crate) struct BookDraft {
@@ -22,6 +73,8 @@ pub(crate) struct BookDraft {
     copies: u32,
     rally: bool,
     note: String,
+    tags: Vec<String>,
+    tag_input: String,
 }
 
 const COVER: Vec2 = Vec2::new(112.0, 160.0);
@@ -148,8 +201,14 @@ impl ClasseFacileApp {
                     .desired_width(220.0),
             );
             if Self::accent_button(ui, "+ Ajouter un livre") {
+                // Ajouté depuis le filtre « 6C » : déjà étiqueté 6C.
+                let tags = match &self.library_filter {
+                    TagFilter::Tag(tag) => vec![tag.clone()],
+                    _ => vec![],
+                };
                 self.book_draft = Some(BookDraft {
                     copies: 1,
+                    tags,
                     ..Default::default()
                 });
                 self.library_tab = LibraryTab::Books;
@@ -216,8 +275,14 @@ impl ClasseFacileApp {
     fn matches_search(&self, book: &Book) -> bool {
         let q = library::normalize(&self.library_search);
         q.is_empty()
-            || library::normalize(&format!("{} {} {}", book.title, book.author, book.isbn))
-                .contains(&q)
+            || library::normalize(&format!(
+                "{} {} {} {}",
+                book.title,
+                book.author,
+                book.isbn,
+                book.tags.join(" ")
+            ))
+            .contains(&q)
     }
 
     fn library_books(&mut self, ui: &mut egui::Ui, lib: &Library, today: &str) {
@@ -229,12 +294,6 @@ impl ClasseFacileApp {
             self.book_detail(ui, lib, &book, today);
             ui.add_space(12.0);
         }
-        let mut books: Vec<&Book> = lib
-            .books
-            .iter()
-            .filter(|b| self.matches_search(b))
-            .collect();
-        books.sort_by_key(|b| library::normalize(&b.title));
         if lib.books.is_empty() {
             Self::card(ui, |ui| {
                 ui.vertical_centered(|ui| {
@@ -255,11 +314,299 @@ impl ClasseFacileApp {
             });
             return;
         }
+        let tags = lib.tags();
+        if let TagFilter::Tag(tag) = &self.library_filter
+            && !tags
+                .iter()
+                .any(|(t, _)| library::normalize(t) == library::normalize(tag))
+        {
+            self.library_filter = TagFilter::All;
+        }
+        let mut books: Vec<&Book> = lib
+            .books
+            .iter()
+            .filter(|b| self.matches_search(b))
+            .filter(|b| match &self.library_filter {
+                TagFilter::All => true,
+                TagFilter::Untagged => b.tags.is_empty(),
+                TagFilter::Tag(tag) => b.has_tag(tag),
+            })
+            .collect();
+        books.sort_by_key(|b| library::normalize(&b.title));
+        self.tag_bar(ui, lib, &tags);
+        if self.library_selection.is_some() {
+            let visible: Vec<u64> = books.iter().map(|b| b.id).collect();
+            self.selection_bar(ui, &tags, &visible);
+        }
+        ui.add_space(8.0);
+        if books.is_empty() {
+            ui.label(RichText::new("Aucun livre ne correspond.").color(theme::muted(dark)));
+            return;
+        }
+        // En mode sélection, une liste simple : un livre de deux classes
+        // n'apparaît qu'une fois.
+        if self.library_group
+            && self.library_filter == TagFilter::All
+            && self.library_selection.is_none()
+            && !tags.is_empty()
+        {
+            // Un rayon par classe ; un livre de plusieurs classes est dans chacun.
+            for (tag, _) in &tags {
+                let shelf: Vec<&Book> = books.iter().copied().filter(|b| b.has_tag(tag)).collect();
+                if !shelf.is_empty() {
+                    self.shelf_heading(ui, tag, tag_color(tag), shelf.len());
+                    self.book_grid(ui, lib, &shelf);
+                }
+            }
+            let rest: Vec<&Book> = books
+                .iter()
+                .copied()
+                .filter(|b| b.tags.is_empty())
+                .collect();
+            if !rest.is_empty() {
+                self.shelf_heading(ui, "Sans étiquette", theme::muted(dark), rest.len());
+                self.book_grid(ui, lib, &rest);
+            }
+        } else {
+            self.book_grid(ui, lib, &books);
+        }
+    }
+
+    fn shelf_heading(&self, ui: &mut egui::Ui, title: &str, color: Color32, count: usize) {
+        ui.add_space(10.0);
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(6.0, 22.0), egui::Sense::hover());
+            ui.painter().rect_filled(rect, 3.0, color);
+            ui.label(
+                RichText::new(title)
+                    .size(17.0)
+                    .family(theme::bold())
+                    .color(color),
+            );
+            ui.label(
+                RichText::new(format!("{count} livre{}", plural(count)))
+                    .color(theme::muted(ui.visuals().dark_mode)),
+            );
+        });
+        ui.add_space(6.0);
+    }
+
+    /// Les étiquettes : un clic filtre, un clic droit renomme ou supprime.
+    fn tag_bar(&mut self, ui: &mut egui::Ui, lib: &Library, tags: &[(String, usize)]) {
+        let dark = ui.visuals().dark_mode;
+        let untagged = lib.books.iter().filter(|b| b.tags.is_empty()).count();
+        let mut action: Option<(String, bool)> = None;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+            let all = self.library_filter == TagFilter::All;
+            if tag_chip(
+                ui,
+                &format!("Tous ({})", lib.books.len()),
+                theme::accent(dark),
+                all,
+            )
+            .clicked()
+            {
+                self.library_filter = TagFilter::All;
+            }
+            for (tag, count) in tags {
+                let on = matches!(&self.library_filter, TagFilter::Tag(t) if t == tag);
+                let chip = tag_chip(ui, &format!("{tag} ({count})"), tag_color(tag), on)
+                    .on_hover_text("Clic droit : renommer ou supprimer l’étiquette");
+                if chip.clicked() {
+                    self.library_filter = if on {
+                        TagFilter::All
+                    } else {
+                        TagFilter::Tag(tag.clone())
+                    };
+                }
+                chip.context_menu(|ui| {
+                    if ui.button("Renommer…").clicked() {
+                        action = Some((tag.clone(), false));
+                        ui.close();
+                    }
+                    if ui.button("Supprimer l’étiquette").clicked() {
+                        action = Some((tag.clone(), true));
+                        ui.close();
+                    }
+                });
+            }
+            if !tags.is_empty() && untagged > 0 {
+                let on = self.library_filter == TagFilter::Untagged;
+                if tag_chip(
+                    ui,
+                    &format!("Sans étiquette ({untagged})"),
+                    theme::muted(dark),
+                    on,
+                )
+                .clicked()
+                {
+                    self.library_filter = if on {
+                        TagFilter::All
+                    } else {
+                        TagFilter::Untagged
+                    };
+                }
+            }
+            ui.separator();
+            if !tags.is_empty() {
+                ui.checkbox(&mut self.library_group, "Ranger par étiquette");
+            }
+            let selecting = self.library_selection.is_some();
+            if ui
+                .selectable_label(selecting, "Sélectionner")
+                .on_hover_text("Cocher plusieurs livres pour leur poser une étiquette d’un coup")
+                .clicked()
+            {
+                self.library_selection = if selecting { None } else { Some(vec![]) };
+                self.library_book = None;
+            }
+        });
+        match action {
+            Some((tag, true)) => {
+                let tag2 = tag.clone();
+                self.edit_library(|lib| lib.remove_tag(&tag2));
+                self.toast(format!(
+                    "Étiquette « {tag} » retirée de tous les livres (« Annuler » pour la retrouver)."
+                ));
+            }
+            Some((tag, false)) => self.tag_rename = Some((tag.clone(), tag)),
+            None => {}
+        }
+        if let Some((old, mut new)) = self.tag_rename.take() {
+            let mut keep = true;
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.label(format!("Renommer « {old} » en"));
+                // Lue avant le champ, qui garde la touche pour lui.
+                let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let edit = ui.add(egui::TextEdit::singleline(&mut new).desired_width(140.0));
+                if ui.memory(|m| m.focused().is_none()) {
+                    edit.request_focus();
+                }
+                let enter = enter_pressed && (edit.has_focus() || edit.lost_focus());
+                if Self::accent_button(ui, "Renommer") || enter {
+                    let (old2, new2) = (old.clone(), new.clone());
+                    if library::clean_tag(&new).is_empty() {
+                        self.toast("Donnez un nom à l’étiquette.");
+                    } else {
+                        self.edit_library(|lib| lib.rename_tag(&old2, &new2));
+                        if matches!(&self.library_filter, TagFilter::Tag(t) if *t == old) {
+                            self.library_filter = TagFilter::Tag(library::clean_tag(&new));
+                        }
+                        self.toast(format!(
+                            "« {old} » s’appelle maintenant « {} ».",
+                            library::clean_tag(&new)
+                        ));
+                        keep = false;
+                    }
+                }
+                if ui.button("Annuler").clicked() || ui.input(|i| i.key_pressed(egui::Key::Escape))
+                {
+                    keep = false;
+                }
+            });
+            if keep {
+                self.tag_rename = Some((old, new));
+            }
+        }
+    }
+
+    /// Barre du mode sélection : poser ou retirer une étiquette sur les livres cochés.
+    fn selection_bar(&mut self, ui: &mut egui::Ui, tags: &[(String, usize)], visible: &[u64]) {
+        let dark = ui.visuals().dark_mode;
+        let count = self.library_selection.as_ref().map_or(0, Vec::len);
+        ui.add_space(8.0);
+        Self::card(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!(
+                        "{count} livre{} sélectionné{}",
+                        plural(count),
+                        plural(count)
+                    ))
+                    .family(theme::bold())
+                    .color(theme::text(dark)),
+                );
+                if ui.button("Tout sélectionner").clicked() {
+                    self.library_selection = Some(visible.to_vec());
+                }
+                if ui.button("Aucun").clicked() {
+                    self.library_selection = Some(vec![]);
+                }
+                ui.separator();
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.library_bulk_tag)
+                        .hint_text("Étiquette, ex. 6C")
+                        .desired_width(130.0),
+                );
+                let tag = library::clean_tag(&self.library_bulk_tag);
+                let ready = count > 0 && !tag.is_empty();
+                for (on, label) in [
+                    (true, "Ajouter l’étiquette"),
+                    (false, "Retirer l’étiquette"),
+                ] {
+                    if ui
+                        .add_enabled(ready, egui::Button::new(label))
+                        .on_disabled_hover_text("Cochez des livres et choisissez l’étiquette.")
+                        .clicked()
+                    {
+                        let ids = self.library_selection.clone().unwrap_or_default();
+                        let mut changed = 0;
+                        self.edit_library(|lib| changed = lib.tag_books(&ids, &tag, on));
+                        self.toast(format!(
+                            "« {tag} » {} {changed} livre{}.",
+                            if on { "posée sur" } else { "retirée de" },
+                            plural(changed)
+                        ));
+                    }
+                }
+                if Self::accent_button(ui, "Terminer") {
+                    self.library_selection = None;
+                }
+            });
+            // Les étiquettes existantes et les classes, en un clic.
+            let suggestions = self.tag_suggestions(tags.iter().map(|(t, _)| t.as_str()));
+            if !suggestions.is_empty() {
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+                    for tag in suggestions {
+                        let on =
+                            library::normalize(&tag) == library::normalize(&self.library_bulk_tag);
+                        if tag_chip(ui, &tag, tag_color(&tag), on).clicked() {
+                            self.library_bulk_tag = tag;
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    /// Étiquettes existantes, puis noms des classes qui n'en sont pas encore.
+    fn tag_suggestions<'a>(&self, existing: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+        let mut all: Vec<String> = Vec::new();
+        for tag in existing
+            .into_iter()
+            .map(str::to_owned)
+            .chain(self.data.classes.iter().map(|c| c.name.clone()))
+        {
+            library::add_tag(&mut all, &tag);
+        }
+        all.sort_by(|a, b| library::tag_order(a, b));
+        all
+    }
+
+    fn book_grid(&mut self, ui: &mut egui::Ui, lib: &Library, books: &[&Book]) {
+        let dark = ui.visuals().dark_mode;
+        let selection = self.library_selection.clone();
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(14.0, 14.0);
-            for book in books {
+            for &book in books {
                 let available = lib.available(book.id);
-                let selected = self.library_book == Some(book.id);
+                let checked = selection.as_ref().is_some_and(|s| s.contains(&book.id));
+                let selected =
+                    checked || (selection.is_none() && self.library_book == Some(book.id));
                 let inner = egui::Frame::new()
                     .fill(if selected {
                         theme::selected_fill(dark)
@@ -278,8 +625,13 @@ impl ClasseFacileApp {
                     .inner_margin(egui::Margin::same(10))
                     .show(ui, |ui| {
                         ui.set_width(CARD_W - 20.0);
+                        // L'espacement de la grille ne vaut pas à l'intérieur des fiches.
+                        ui.spacing_mut().item_spacing = Vec2::new(4.0, 3.0);
                         ui.vertical_centered(|ui| {
                             let cover = self.paint_cover(ui, book, COVER);
+                            if selection.is_some() {
+                                paint_check(ui, cover.rect, checked, theme::accent(dark));
+                            }
                             ui.add_space(6.0);
                             ui.add(
                                 egui::Label::new(
@@ -315,14 +667,43 @@ impl ClasseFacileApp {
                                 )
                             };
                             ui.label(RichText::new(text).size(12.0).color(color));
+                            if !book.tags.is_empty() {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                                    let mut sorted = book.tags.clone();
+                                    sorted.sort_by(|a, b| library::tag_order(a, b));
+                                    for tag in sorted.iter().take(3) {
+                                        tag_label(ui, tag);
+                                    }
+                                    if book.tags.len() > 3 {
+                                        ui.label(
+                                            RichText::new(format!("+{}", book.tags.len() - 3))
+                                                .size(11.0)
+                                                .color(theme::muted(dark)),
+                                        );
+                                    }
+                                });
+                            }
                             cover
                         })
                         .inner
                     });
                 let card = inner.response.interact(egui::Sense::click());
                 if card.clicked() || inner.inner.clicked() {
-                    self.library_book = if selected { None } else { Some(book.id) };
-                    self.lend_student = None;
+                    match self.library_selection.as_mut() {
+                        Some(chosen) => {
+                            if checked {
+                                chosen.retain(|id| *id != book.id);
+                            } else {
+                                chosen.push(book.id);
+                            }
+                        }
+                        None => {
+                            let open = self.library_book == Some(book.id);
+                            self.library_book = if open { None } else { Some(book.id) };
+                            self.lend_student = None;
+                        }
+                    }
                 }
                 if card.hovered() || inner.inner.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -358,6 +739,14 @@ impl ClasseFacileApp {
                     if !book.author.is_empty() {
                         ui.label(RichText::new(&book.author).color(theme::muted(dark)));
                     }
+                    if !book.tags.is_empty() {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.spacing_mut().item_spacing = Vec2::new(4.0, 4.0);
+                            for tag in &book.tags {
+                                tag_label(ui, tag);
+                            }
+                        });
+                    }
                     ui.label(
                         RichText::new(format!(
                             "{} exemplaire{} • {available} disponible{}{}",
@@ -392,6 +781,8 @@ impl ClasseFacileApp {
                                 copies: book.copies,
                                 rally: book.rally,
                                 note: book.note.clone(),
+                                tags: book.tags.clone(),
+                                tag_input: String::new(),
                             });
                         }
                         if ui.button("Supprimer").clicked() {
@@ -789,6 +1180,48 @@ impl ClasseFacileApp {
                         ui.add_space(16.0);
                         ui.checkbox(&mut draft.rally, "Livre du rallye lecture");
                     });
+                    ui.add_space(6.0);
+                    ui.label("Étiquettes (classes)");
+                    let existing: Vec<String> = self
+                        .data
+                        .library
+                        .tags()
+                        .into_iter()
+                        .map(|(t, _)| t)
+                        .collect();
+                    let suggestions = self.tag_suggestions(
+                        existing
+                            .iter()
+                            .map(String::as_str)
+                            .chain(draft.tags.iter().map(String::as_str)),
+                    );
+                    ui.horizontal_wrapped(|ui| {
+                        ui.set_max_width(width);
+                        ui.spacing_mut().item_spacing = Vec2::new(6.0, 6.0);
+                        for tag in &suggestions {
+                            let key = library::normalize(tag);
+                            let on = draft.tags.iter().any(|t| library::normalize(t) == key);
+                            if tag_chip(ui, tag, tag_color(tag), on).clicked() {
+                                if on {
+                                    draft.tags.retain(|t| library::normalize(t) != key);
+                                } else {
+                                    library::add_tag(&mut draft.tags, tag);
+                                }
+                            }
+                        }
+                        let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        let edit = ui.add(
+                            egui::TextEdit::singleline(&mut draft.tag_input)
+                                .hint_text("Autre étiquette")
+                                .desired_width(120.0),
+                        );
+                        let enter = enter_pressed && (edit.has_focus() || edit.lost_focus());
+                        if (ui.button("Ajouter").clicked() || enter)
+                            && library::add_tag(&mut draft.tags, &draft.tag_input)
+                        {
+                            draft.tag_input.clear();
+                        }
+                    });
                     ui.add_space(4.0);
                     ui.label("Note (facultatif)");
                     ui.add(
@@ -817,6 +1250,7 @@ impl ClasseFacileApp {
                                     copies: draft.copies.max(out).max(1),
                                     rally: draft.rally,
                                     note: draft.note.trim().to_owned(),
+                                    tags: draft.tags.clone(),
                                 };
                                 let mut id = book.id;
                                 self.edit_library(|lib| {
@@ -849,4 +1283,28 @@ impl ClasseFacileApp {
 
 fn plural(n: usize) -> &'static str {
     if n > 1 { "s" } else { "" }
+}
+
+/// Case à cocher dessinée sur la couverture, en mode sélection.
+fn paint_check(ui: &egui::Ui, cover: egui::Rect, checked: bool, accent: Color32) {
+    let center = cover.right_top() + Vec2::new(-16.0, 16.0);
+    let painter = ui.painter();
+    if checked {
+        painter.circle_filled(center, 11.0, accent);
+        painter.line(
+            vec![
+                center + Vec2::new(-5.0, 0.0),
+                center + Vec2::new(-1.5, 4.0),
+                center + Vec2::new(5.5, -4.5),
+            ],
+            Stroke::new(2.4, Color32::WHITE),
+        );
+    } else {
+        painter.circle(
+            center,
+            11.0,
+            Color32::from_black_alpha(90),
+            Stroke::new(2.0, Color32::WHITE),
+        );
+    }
 }

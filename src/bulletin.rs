@@ -24,6 +24,21 @@ pub(crate) struct Bulletin {
     pub(crate) general: Option<f32>,
     #[serde(default)]
     pub(crate) class_general: Option<f32>,
+    /// Synthèse du trimestre : appréciation globale du conseil de classe.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) summary: String,
+    /// « Compliments », « Encouragements », « Félicitations »…
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) mention: String,
+    /// « Aucune absence - Aucun retard », « 4 demi-journées d'absence… ».
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) attendance: String,
+}
+
+impl Bulletin {
+    pub(crate) fn has_synthesis(&self) -> bool {
+        !(self.summary.is_empty() && self.mention.is_empty() && self.attendance.is_empty())
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -39,6 +54,9 @@ pub(crate) struct Parsed {
     pub(crate) subjects: Vec<SubjectAverage>,
     pub(crate) general: Option<f32>,
     pub(crate) class_general: Option<f32>,
+    pub(crate) summary: String,
+    pub(crate) mention: String,
+    pub(crate) attendance: String,
 }
 
 /// Matières du collège : nom affiché, puis formes reconnues (lettres seules,
@@ -256,7 +274,136 @@ pub(crate) fn parse_text(text: &str) -> Parsed {
         parsed.general = values.first().copied();
         parsed.class_general = values.get(1).copied();
     }
+    let synthesis = read_synthesis(text);
+    parsed.summary = synthesis.summary;
+    parsed.mention = synthesis.mention;
+    parsed.attendance = synthesis.attendance;
     parsed
+}
+
+/// Le texte réduit à ses lettres (majuscules sans accents), avec, pour chaque
+/// lettre, sa position dans le texte d'origine et si elle commence un mot.
+struct Folded {
+    letters: String,
+    at: Vec<(usize, usize, bool)>,
+}
+
+impl Folded {
+    fn new(text: &str) -> Self {
+        let mut letters = String::new();
+        let mut at = Vec::new();
+        let mut previous_alpha = false;
+        for (i, c) in text.char_indices() {
+            if let Some(f) = fold(c) {
+                letters.push(f);
+                at.push((i, i + c.len_utf8(), !previous_alpha));
+            }
+            previous_alpha = c.is_alphanumeric();
+        }
+        Self { letters, at }
+    }
+
+    /// Première occurrence, en début de mot, d'une des formes, après l'octet
+    /// `from` du texte : (début, fin) dans le texte d'origine.
+    fn find(&self, forms: &[&str], from: usize) -> Option<(usize, usize)> {
+        let first = self.at.partition_point(|&(start, _, _)| start < from);
+        (first..self.at.len())
+            .filter(|&i| self.at[i].2)
+            .find_map(|i| {
+                let form = forms
+                    .iter()
+                    .find(|form| self.letters[i..].starts_with(**form))?;
+                Some((self.at[i].0, self.at[i + form.len() - 1].1))
+            })
+    }
+}
+
+/// Espaces et retours à la ligne réduits, deux-points de tête retirés.
+fn clean(text: &str) -> String {
+    text.trim_start_matches(|c: char| c == ':' || c.is_whitespace())
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+const SUMMARY_TITLES: &[&str] = &[
+    "APPRECIATIONGLOBALE",
+    "APPRECIATIONGENERALE",
+    "APPRECIATIONDUCONSEILDECLASSE",
+    "AVISDUCONSEILDECLASSE",
+    "SYNTHESE",
+];
+const MENTION_TITLES: &[&str] = &["MENTIONS", "MENTION"];
+/// Ce qui suit la synthèse au bas du bulletin.
+const FOOTER: &[&str] = &[
+    "LECHEFDETABLISSEMENT",
+    "LACHEFFEDETABLISSEMENT",
+    "LEPRINCIPAL",
+    "LAPRINCIPALE",
+    "INDEXEDUCATION",
+    "SIGNATURE",
+    "VISA",
+];
+
+struct Synthesis {
+    summary: String,
+    mention: String,
+    attendance: String,
+}
+
+/// Appréciation globale, mention et assiduité, au bas du bulletin.
+fn read_synthesis(text: &str) -> Synthesis {
+    let folded = Folded::new(text);
+    let footer = |from: usize| {
+        let stop = folded.find(FOOTER, from).map_or(text.len(), |(s, _)| s);
+        text[from..].find('©').map_or(stop, |i| stop.min(from + i))
+    };
+    // La fin du tableau des moyennes : tout ce qui précède est par matière.
+    let table_end = folded
+        .find(&["MOYENNEGENERALE", "MOYENNESGENERALE", "MOYGENERALE"], 0)
+        .map_or(0, |(_, end)| end);
+
+    let mut summary = String::new();
+    let mut mention_from = table_end;
+    if let Some((_, mut start)) = folded.find(SUMMARY_TITLES, table_end) {
+        // « Appréciation générale du conseil de classe : » : la fin du titre.
+        if let Some(colon) = text[start..].find(':')
+            && colon <= 40
+            && !text[start..start + colon].contains(['.', '\n'])
+        {
+            start += colon + 1;
+        }
+        let end = footer(start).min(
+            folded
+                .find(MENTION_TITLES, start)
+                .map_or(text.len(), |(s, _)| s),
+        );
+        summary = clean(&text[start..end]);
+        mention_from = end;
+    }
+    let mention = folded
+        .find(MENTION_TITLES, mention_from)
+        .map(|(_, start)| {
+            let line = text[start..].lines().next().unwrap_or_default();
+            clean(&line[..line.len().min(footer(start) - start)])
+        })
+        .unwrap_or_default();
+    let attendance = text[table_end..]
+        .lines()
+        .map(str::trim)
+        .find(|line| {
+            let letters = line.chars().filter_map(fold).collect::<String>();
+            line.len() <= 160
+                && (letters.contains("ABSENCE") || letters.contains("DEMIJOURNEE"))
+                && (letters.contains("RETARD") || line.chars().any(|c| c.is_ascii_digit()))
+        })
+        .map(clean)
+        .unwrap_or_default();
+    Synthesis {
+        summary,
+        mention,
+        attendance,
+    }
 }
 
 /// Lit un bulletin PDF. Erreur si le fichier n'a pas de texte (scan).
@@ -421,7 +568,14 @@ TECHNOLOGIE
 M. LAURENT
 C'est un bon trimestre.
 Moyennes générales 14,10 12,93
-Appréciation globale : étendez les efforts en Histoire-géographie.";
+
+Aucune absence - Aucun retard
+
+Appréciation globale :  Un début satisfaisant. Élève  sérieuse et impliquée. Poursuivez ainsi et étendez  les efforts en Histoire-géographie.
+Mentions :  Compliments
+ Le chef d'établissement
+
+© Index Education 2026";
 
     #[test]
     fn reads_a_real_pronote_layout() {
@@ -445,6 +599,39 @@ Appréciation globale : étendez les efforts en Histoire-géographie.";
         // La technologie, sans note, ne prend pas les moyennes générales.
         assert_eq!(parsed.general, Some(14.1));
         assert_eq!(parsed.class_general, Some(12.93));
+        // La synthèse du trimestre, au bas du bulletin.
+        assert_eq!(
+            parsed.summary,
+            "Un début satisfaisant. Élève sérieuse et impliquée. Poursuivez ainsi \
+             et étendez les efforts en Histoire-géographie."
+        );
+        assert_eq!(parsed.mention, "Compliments");
+        assert_eq!(parsed.attendance, "Aucune absence - Aucun retard");
+    }
+
+    #[test]
+    fn synthesis_variants() {
+        let s = read_synthesis(
+            "FRANCAIS 12,00 11,00\nMoyenne générale 12,00 11,00\n\
+             Absences : 4 demi-journées dont 1 non justifiée - Retards : 2\n\
+             Appréciation générale du conseil : trimestre fragile, \
+             commentaire à reprendre. Mention : Encouragements Le principal",
+        );
+        assert_eq!(
+            s.attendance,
+            "Absences : 4 demi-journées dont 1 non justifiée - Retards : 2"
+        );
+        // « commentaire » ne coupe pas l'appréciation ; « Mention » oui.
+        assert_eq!(s.summary, "trimestre fragile, commentaire à reprendre.");
+        assert_eq!(s.mention, "Encouragements");
+        // Rien de tout cela : des champs vides, pas d'invention.
+        let none = read_synthesis("FRANCAIS 12,00 11,00 Moyenne générale 12,00");
+        assert!(none.summary.is_empty() && none.mention.is_empty());
+        assert!(none.attendance.is_empty());
+        // « absence » dans une appréciation de matière ne compte pas.
+        let s =
+            read_synthesis("FRANCAIS 12,00 11,00 Une absence de travail.\nMoyenne générale 12,00");
+        assert!(s.attendance.is_empty());
     }
 
     #[test]
