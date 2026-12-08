@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.15.1" date="2026-12-08">
+      <description><p>Bulletins Pronote : l'EPS abrégée et « Moyennes générales » sont reconnues ; une matière sans note ne prend plus les moyennes générales.</p></description>
+    </release>
     <release version="1.15.0" date="2026-12-08">
       <description><p>Réunion parents : bulletins trimestriels en PDF dans la fiche élève, moyennes lues automatiquement, graphique en araignée et évolution par matière.</p></description>
     </release>
