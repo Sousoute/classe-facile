@@ -978,6 +978,24 @@ impl ClasseFacileApp {
         if self.lend_class >= classes.len() {
             self.lend_class = self.data.active_class.min(classes.len() - 1);
         }
+        // Les classes dont le livre porte l'étiquette : son jeu leur est réservé.
+        let own: Vec<usize> = classes
+            .iter()
+            .enumerate()
+            .filter(|(_, name)| book.has_tag(name))
+            .map(|(i, _)| i)
+            .collect();
+        // À l'ouverture d'une fiche, on propose sa classe ; ensuite, le choix
+        // de l'enseignant est respecté.
+        if self.lend_for != Some(book.id) {
+            self.lend_for = Some(book.id);
+            if let Some(&first) = own.first()
+                && !own.contains(&self.lend_class)
+            {
+                self.lend_class = first;
+                self.lend_student = None;
+            }
+        }
         let mut students: Vec<(u64, String)> = self.data.classes[self.lend_class]
             .students
             .iter()
@@ -1023,6 +1041,22 @@ impl ClasseFacileApp {
             } else {
                 button.on_disabled_hover_text("Choisissez l’élève.")
             };
+            if !own.is_empty() && !own.contains(&self.lend_class) {
+                let names = own
+                    .iter()
+                    .map(|&i| classes[i].as_str())
+                    .collect::<Vec<_>>()
+                    .join(" / ");
+                ui.end_row();
+                ui.label(
+                    RichText::new(format!(
+                        "⚠ Ce livre est du jeu de la {names} : vérifiez l’exemplaire avant de le prêter à un élève de {}.",
+                        classes[self.lend_class]
+                    ))
+                    .size(12.5)
+                    .color(theme::warn_text(dark)),
+                );
+            }
             if button.clicked()
                 && let Some(student_id) = self.lend_student
                 && let Some((_, name)) = students.iter().find(|(id, _)| *id == student_id)

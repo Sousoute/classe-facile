@@ -16,6 +16,10 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
   d'exemplaires. Étiquettes « Jeu A » et « Jeu B » posées ; les étiquettes de
   classe ne passent pas sur le second jeu, dont les fiches restent cochées
   pour recevoir leurs classes. L'import du rallye reconnaît les deux jeux.
+- **Prêt : la classe du jeu d'abord.** Sur la fiche d'un livre étiqueté
+  d'une classe (« 6e C »), « Prêter ce livre » propose d'emblée cette classe.
+  Choisir un élève d'une autre classe reste possible, avec un avertissement :
+  « Ce livre est du jeu de la 6e C ».
 
 ### Corrigé
 

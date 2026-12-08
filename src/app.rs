@@ -204,6 +204,8 @@ pub(crate) struct ClasseFacileApp {
     book_draft: Option<library::BookDraft>,
     lend_class: usize,
     lend_student: Option<u64>,
+    /// Livre pour lequel la classe du prêt a été choisie d'après ses étiquettes.
+    lend_for: Option<u64>,
     /// Évaluation par grille ouverte : (évaluation, élève).
     rubric_eval: Option<(usize, u64)>,
     /// Réunion parents : élève affiché, trimestres tracés, moyenne de classe,
@@ -344,6 +346,7 @@ impl Default for ClasseFacileApp {
             book_draft: None,
             lend_class: usize::MAX,
             lend_student: None,
+            lend_for: None,
             rubric_eval: None,
             meeting_student: None,
             meeting_shown: [true; 3],
