@@ -84,7 +84,15 @@ const SUBJECTS: &[(&str, &[&str])] = &[
     ("Éducation musicale", &["EDUCATIONMUSICALE", "MUSIQUE"]),
     (
         "EPS",
-        &["EDUCATIONPHYSIQUEETSPORTIVE", "EDUCATIONPHYSIQUE", "EPS"],
+        &[
+            "EDUCATIONPHYSIQUEETSPORTIVE",
+            "EDUCATIONPHYSIQUE",
+            "EDPHYSIQUEETSPORT",
+            "EDPHYSIQUESPORT",
+            "EDUCPHYSIQUE",
+            "EDPHYSIQUE",
+            "EPS",
+        ],
     ),
 ];
 
@@ -193,9 +201,14 @@ pub(crate) fn parse_text(text: &str) -> Parsed {
         hits.retain(|h| h.upper);
     }
 
+    // « Moyenne générale », « Moyennes générales », « Moy. générale » : la fin
+    // du tableau des matières. Sans ce repère, une matière sans note
+    // prendrait les moyennes générales qui la suivent.
     let general_at = (0..tokens.len()).find(|&t| {
-        letters[starts[t]..].starts_with("MOYENNEGENERALE")
-            || letters[starts[t]..].starts_with("MOYGENERALE")
+        let rest = &letters[starts[t]..];
+        ["MOYENNEGENERALE", "MOYENNESGENERALE", "MOYGENERALE"]
+            .iter()
+            .any(|form| rest.starts_with(form))
     });
 
     let mut parsed = Parsed::default();
@@ -382,6 +395,56 @@ Appréciation générale : Trimestre sérieux. Absences : 2 demi-journées.";
         assert_eq!(get("EPS").student, Some(17.0));
         assert_eq!(parsed.general, Some(13.15));
         assert_eq!(parsed.class_general, Some(12.28));
+    }
+
+    /// Mise en page d'un vrai bulletin Pronote (noms et notes inventés) :
+    /// « ED.PHYSIQUE & SPORT. » collé au nom du professeur et à la note,
+    /// une matière sans note, « Moyennes générales » au pluriel.
+    const PRONOTE_REEL: &str = "Matières Moyennes Élève Moyennes Clas. \
+Éléments du programme travaillés durant la période Appréciations ARTS PLASTIQUES
+M. MARTIN
+15,00 12,50 les compétences sont maîtrisées
+ED.PHYSIQUE & SPORT. M. DURAND12,50 14,50 - Adapter son engagement physique
+Un trimestre correct. ANGLAIS LV1
+Mme PETIT
+15,75 12,95 - Se présenter Bon trimestre.
+FRANCAIS
+M. LEROY
+13,00 12,58 - Comprendre un texte et l'interpréter
+Des résultats satisfaisants. HISTOIRE-GEOGRAPHIE
+M. MOREAU
+11,75 10,50 - Extraire des informations d'un document Un manque d'implication.
+PHYSIQUE-CHIMIE
+Mme SIMON
+14,25 11,36 De très bons résultats, compliment de physique-chimie.
+TECHNOLOGIE
+M. LAURENT
+C'est un bon trimestre.
+Moyennes générales 14,10 12,93
+Appréciation globale : étendez les efforts en Histoire-géographie.";
+
+    #[test]
+    fn reads_a_real_pronote_layout() {
+        let parsed = parse_text(PRONOTE_REEL);
+        let read = parsed
+            .subjects
+            .iter()
+            .map(|s| (s.name.as_str(), s.student, s.class))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            read,
+            [
+                ("Arts plastiques", Some(15.0), Some(12.5)),
+                ("EPS", Some(12.5), Some(14.5)),
+                ("Anglais", Some(15.75), Some(12.95)),
+                ("Français", Some(13.0), Some(12.58)),
+                ("Histoire-Géo-EMC", Some(11.75), Some(10.5)),
+                ("Physique-Chimie", Some(14.25), Some(11.36)),
+            ]
+        );
+        // La technologie, sans note, ne prend pas les moyennes générales.
+        assert_eq!(parsed.general, Some(14.1));
+        assert_eq!(parsed.class_general, Some(12.93));
     }
 
     #[test]

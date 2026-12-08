@@ -7,6 +7,14 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.15.1] - 2026-12-08
+
+### Corrigé
+
+- **Lecture des bulletins Pronote** : l'EPS écrite « ED.PHYSIQUE & SPORT. »
+  est reconnue ; « Moyennes générales » au pluriel aussi. Une matière sans
+  note (ex. Technologie) ne prend plus, à tort, les moyennes générales.
+
 ## [1.15.0] - 2026-12-08
 
 ### Ajouté
@@ -340,6 +348,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.15.1]: https://github.com/Sousoute/classe-facile/compare/v1.15.0...v1.15.1
 [1.15.0]: https://github.com/Sousoute/classe-facile/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/Sousoute/classe-facile/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/Sousoute/classe-facile/compare/v1.12.0...v1.13.0
