@@ -112,67 +112,10 @@ impl ClasseFacileApp {
         if !periods.is_empty() && !periods.contains(&self.appreciation_period) {
             self.appreciation_period = periods[0].clone();
         }
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new("Affichage")
-                    .family(theme::bold())
-                    .color(MUTED),
-            );
-            ui.selectable_value(&mut self.gradebook_compact, false, "Tableau visuel");
-            ui.selectable_value(&mut self.gradebook_compact, true, "Vue par évaluation");
-        });
-        ui.horizontal(|ui| {
-            ui.label(RichText::new("Période").family(theme::bold()).color(MUTED));
-            egui::ComboBox::from_id_salt("grade_period_filter")
-                .selected_text(&self.selected_period)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut self.selected_period,
-                        "Tous les trimestres".into(),
-                        "Tous les trimestres",
-                    );
-                    for p in &periods {
-                        ui.selectable_value(&mut self.selected_period, p.clone(), p);
-                    }
-                });
-            if ui.button("📄 Export CSV").clicked() {
-                self.export_grades_csv();
-            }
-            if ui.button("Ajouter une période").clicked() {
-                self.new_period_name.clear();
-                self.show_period_editor = true;
-            }
-            if self.show_period_editor {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.new_period_name)
-                        .hint_text("Nom de la période"),
-                );
-                if ui.button("Enregistrer période").clicked() {
-                    let name = self.new_period_name.trim().to_owned();
-                    if !name.is_empty() {
-                        self.push_undo_snapshot();
-                        if let Some(c) = self.current_mut() {
-                            if !c.periods.contains(&name) {
-                                c.periods.push(name.clone());
-                            }
-                        }
-                        self.grade_period = name.clone();
-                        self.appreciation_period = name.clone();
-                        self.selected_period = name.clone();
-                        save(&self.data);
-                        self.new_period_name.clear();
-                        self.show_period_editor = false;
-                        self.toast(format!("Période « {name} » ajoutée."));
-                    }
-                }
-            }
-        });
-        if !self.csv_export_message.is_empty() {
-            ui.label(RichText::new(&self.csv_export_message).color(GREEN));
-        }
+        self.gradebook_tabs(ui);
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if Self::accent_button(ui, "+  Nouvelle évaluation") {
+            if Self::accent_button(ui, "+  Évaluation") {
                 self.new_grade = !self.new_grade;
                 self.grade_title.clear();
                 self.grade_date.clear();
@@ -180,6 +123,13 @@ impl ClasseFacileApp {
                 self.grade_coefficient = "1".into();
                 self.grade_scores = vec![String::new(); students.len()];
                 self.grade_rubric = None;
+                if periods.contains(&self.selected_period) {
+                    self.grade_period = self.selected_period.clone();
+                } else if !periods.contains(&self.grade_period) {
+                    if let Some(first) = periods.first() {
+                        self.grade_period = first.clone();
+                    }
+                }
             }
             if ui
                 .add(
@@ -195,7 +145,17 @@ impl ClasseFacileApp {
                     self.rubric_editor = None;
                 }
             }
+            ui.separator();
+            ui.selectable_value(&mut self.gradebook_compact, false, "Tableau");
+            ui.selectable_value(&mut self.gradebook_compact, true, "Par évaluation");
+            ui.separator();
+            if ui.button("Export CSV").clicked() {
+                self.export_grades_csv();
+            }
         });
+        if !self.csv_export_message.is_empty() {
+            ui.label(RichText::new(&self.csv_export_message).color(GREEN));
+        }
         if self.show_rubrics {
             ui.add_space(10.0);
             self.rubric_library_card(ui);
@@ -237,12 +197,12 @@ impl ClasseFacileApp {
                         ui.add(egui::TextEdit::singleline(&mut self.grade_max).desired_width(85.0));
                     });
                     ui.vertical(|ui| {
-                        ui.label("Trimestre");
+                        ui.label("Onglet");
                         egui::ComboBox::from_id_salt("new_grade_period")
                             .selected_text(&self.grade_period)
                             .show_ui(ui, |ui| {
-                                for p in ["Trimestre 1", "Trimestre 2", "Trimestre 3"] {
-                                    ui.selectable_value(&mut self.grade_period, p.into(), p);
+                                for p in &periods {
+                                    ui.selectable_value(&mut self.grade_period, p.clone(), p);
                                 }
                             });
                     });
@@ -415,121 +375,7 @@ impl ClasseFacileApp {
             .collect::<Vec<_>>();
         let mut requested_delete_grade = None;
         let mut requested_edit = None;
-        if !self.csv_export_message.is_empty() {
-            ui.label(RichText::new(&self.csv_export_message).color(GREEN));
-        }
-        if !filtered_grades.is_empty() && !students.is_empty() {
-            let normalized = filtered_grades
-                .iter()
-                .flat_map(|g| {
-                    g.3.iter().flatten().filter_map(|score| {
-                        if g.2 > 0.0 {
-                            Some(score / g.2 * 20.0)
-                        } else {
-                            None
-                        }
-                    })
-                })
-                .collect::<Vec<_>>();
-            if let Some((mean, median, stddev, min, max)) = sample_stats(&normalized) {
-                let bins = (0..5)
-                    .map(|b| {
-                        normalized
-                            .iter()
-                            .filter(|n| {
-                                **n >= b as f32 * 4.0 && (**n < (b + 1) as f32 * 4.0 || b == 4)
-                            })
-                            .count()
-                    })
-                    .collect::<Vec<_>>();
-                Self::card(ui, |ui| {
-                    ui.label(
-                        RichText::new("Statistiques de la période — notes ramenées sur 20")
-                            .family(theme::bold())
-                            .color(INK),
-                    );
-                    ui.horizontal_wrapped(|ui| {
-                        for label in [
-                            format!("Moyenne {mean:.2}"),
-                            format!("Médiane {median:.2}"),
-                            format!("Écart-type {stddev:.2}"),
-                            format!("Min {min:.2}"),
-                            format!("Max {max:.2}"),
-                        ] {
-                            ui.label(RichText::new(label).color(ACCENT));
-                        }
-                    });
-                    ui.add_space(6.0);
-                    ui.label(
-                        RichText::new("Histogramme (0–4, 4–8, …, 16–20)")
-                            .size(11.0)
-                            .color(MUTED),
-                    );
-                    ui.horizontal(|ui| {
-                        for (i, count) in bins.iter().enumerate() {
-                            ui.vertical(|ui| {
-                                ui.label(format!("{count}"));
-                                ui.add(
-                                    egui::ProgressBar::new(if normalized.is_empty() {
-                                        0.0
-                                    } else {
-                                        *count as f32 / normalized.len() as f32
-                                    })
-                                    .desired_width(72.0)
-                                    .text(format!(
-                                        "{}–{}",
-                                        i * 4,
-                                        (i + 1) * 4
-                                    )),
-                                );
-                            });
-                        }
-                    });
-                });
-            }
-            let weighted = students
-                .iter()
-                .enumerate()
-                .map(|(student, _)| {
-                    let average =
-                        weighted_average_20(filtered_grades.iter().map(|grade| {
-                            (grade.3.get(student).copied().flatten(), grade.2, grade.4)
-                        }));
-                    (students[student].0, students[student].1.clone(), average)
-                })
-                .collect::<Vec<_>>();
-            Self::card(ui, |ui| {
-                ui.label(
-                    RichText::new("Moyenne pondérée sur 20")
-                        .family(theme::bold())
-                        .color(INK),
-                );
-                ui.label(
-                    RichText::new("Les coefficients sont pris en compte dans le calcul.")
-                        .size(12.0)
-                        .color(MUTED),
-                );
-                ui.add_space(6.0);
-                egui::Grid::new("weighted_grade_means")
-                    .striped(true)
-                    .show(ui, |ui| {
-                        for (first, last, mean) in &weighted {
-                            ui.label(format!("{first} {last}"));
-                            ui.label(
-                                RichText::new(
-                                    mean.map(|n| format!("{n:.2} / 20"))
-                                        .unwrap_or_else(|| "Pas encore noté".into()),
-                                )
-                                .family(theme::bold())
-                                .color(ACCENT),
-                            );
-                            ui.end_row();
-                        }
-                    });
-            });
-            ui.add_space(10.0);
-        }
-        if filtered_grades.is_empty() {
+        if filtered_grades.is_empty() && self.gradebook_compact {
             Self::card(ui, |ui| {
                 ui.label(
                     RichText::new(if grades.is_empty() {
@@ -640,6 +486,7 @@ impl ClasseFacileApp {
                             if let Some(scores) = scores.filter(|_| !title.is_empty() && coefficient > 0.0) {
                                 let date = self.edit_grade_date.trim().to_owned();
                                 let period = self.edit_grade_period.clone();
+                                let compact = self.gradebook_compact;
                                 self.push_undo_snapshot();
                                 if let Some(class) = self.current_mut() {
                                     if let Some(grade) = class.grades.get_mut(real_index) {
@@ -648,7 +495,11 @@ impl ClasseFacileApp {
                                         grade.max = max;
                                         grade.period = period;
                                         grade.coefficient = coefficient;
-                                        grade.set_scores(&class.students, &scores);
+                                        // En vue tableau, les notes se tapent dans les
+                                        // cases : ce formulaire ne touche qu'à l'en-tête.
+                                        if compact {
+                                            grade.set_scores(&class.students, &scores);
+                                        }
                                         grade.refresh_rubric_scores();
                                     }
                                 }
@@ -662,6 +513,14 @@ impl ClasseFacileApp {
                         if ui.button("Annuler").clicked() {
                             self.edit_grade = None;
                         }
+                        if rubric_grades.contains(&real_index)
+                            && ui.button("Évaluer avec la grille").clicked()
+                        {
+                            requested_eval = Some((real_index, None));
+                        }
+                        if ui.button("Supprimer…").clicked() {
+                            requested_delete_grade = Some(real_index);
+                        }
                     });
                 });
                 ui.add_space(10.0);
@@ -669,252 +528,100 @@ impl ClasseFacileApp {
                 self.edit_grade = None;
             }
         }
-        if !self.gradebook_compact && !filtered_grades.is_empty() && students.is_empty() {
-            Self::card(ui, |ui| {
-                ui.label(
-                    RichText::new("Ajoutez des élèves pour saisir leurs notes, ou gérez les évaluations ci-dessous :")
-                        .size(12.0)
-                        .color(MUTED),
-                );
-                ui.add_space(6.0);
-                for (title, date, max, _, coefficient, period, real_grade_index) in &filtered_grades
-                {
-                    ui.horizontal_wrapped(|ui| {
+        if !self.gradebook_compact {
+            let sheet = self.gradebook_sheet(ui);
+            requested_edit = requested_edit.or(sheet.edit);
+            requested_delete_grade = requested_delete_grade.or(sheet.delete);
+            requested_eval = requested_eval.or(sheet.eval);
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(
+                    "Cliquez une case et tapez la note : Entrée descend, Tab passe à droite, Échap annule. \
+                     ABS (absent) et DISP (dispensé) ne comptent pas ; NR (non rendu) compte 0. \
+                     En-tête : clic pour modifier, clic droit pour trier ou supprimer.",
+                )
+                .size(11.0)
+                .color(MUTED),
+            );
+        }
+        ui.add_space(10.0);
+        let show_stats =
+            egui::CollapsingHeader::new(RichText::new("Statistiques").family(theme::bold()))
+                .id_salt("gradebook_stats")
+                .default_open(false)
+                .show(ui, |_| {})
+                .fully_open();
+        if show_stats {
+            if !filtered_grades.is_empty() && !students.is_empty() {
+                let normalized = filtered_grades
+                    .iter()
+                    .flat_map(|g| {
+                        g.3.iter().flatten().filter_map(|score| {
+                            if g.2 > 0.0 {
+                                Some(score / g.2 * 20.0)
+                            } else {
+                                None
+                            }
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                if let Some((mean, median, stddev, min, max)) = sample_stats(&normalized) {
+                    let bins = (0..5)
+                        .map(|b| {
+                            normalized
+                                .iter()
+                                .filter(|n| {
+                                    **n >= b as f32 * 4.0 && (**n < (b + 1) as f32 * 4.0 || b == 4)
+                                })
+                                .count()
+                        })
+                        .collect::<Vec<_>>();
+                    Self::card(ui, |ui| {
                         ui.label(
-                            RichText::new(format!(
-                                "{title} ({period} · {} · /{max} · coef {coefficient})",
-                                if date.is_empty() { "Sans date" } else { date }
-                            ))
-                            .family(theme::bold())
-                            .color(INK),
+                            RichText::new("Statistiques de l’onglet — notes ramenées sur 20")
+                                .family(theme::bold())
+                                .color(INK),
                         );
-                        if ui.small_button("✏ Modifier").clicked() {
-                            requested_edit = Some(*real_grade_index);
-                        }
-                        if ui.small_button("🗑 Supprimer").clicked() {
-                            requested_delete_grade = Some(*real_grade_index);
-                        }
+                        ui.horizontal_wrapped(|ui| {
+                            for label in [
+                                format!("Moyenne {mean:.2}"),
+                                format!("Médiane {median:.2}"),
+                                format!("Écart-type {stddev:.2}"),
+                                format!("Min {min:.2}"),
+                                format!("Max {max:.2}"),
+                            ] {
+                                ui.label(RichText::new(label).color(ACCENT));
+                            }
+                        });
+                        ui.add_space(6.0);
+                        ui.label(
+                            RichText::new("Histogramme (0–4, 4–8, …, 16–20)")
+                                .size(11.0)
+                                .color(MUTED),
+                        );
+                        ui.horizontal(|ui| {
+                            for (i, count) in bins.iter().enumerate() {
+                                ui.vertical(|ui| {
+                                    ui.label(format!("{count}"));
+                                    ui.add(
+                                        egui::ProgressBar::new(if normalized.is_empty() {
+                                            0.0
+                                        } else {
+                                            *count as f32 / normalized.len() as f32
+                                        })
+                                        .desired_width(72.0)
+                                        .text(format!(
+                                            "{}–{}",
+                                            i * 4,
+                                            (i + 1) * 4
+                                        )),
+                                    );
+                                });
+                            }
+                        });
                     });
                 }
-            });
-            ui.add_space(10.0);
-        }
-        if !self.gradebook_compact && !filtered_grades.is_empty() && !students.is_empty() {
-            ui.label(RichText::new("Chaque colonne représente une évaluation. Cliquez sur ✏ pour modifier ou 🗑 pour supprimer.").size(12.0).color(MUTED));
-            ui.add_space(8.0);
-            Self::card(ui, |ui| {
-                egui::ScrollArea::horizontal()
-                    .id_salt("gradebook_matrix")
-                    .show(ui, |ui| {
-                        egui::Grid::new("gradebook_visual_matrix")
-                            .striped(true)
-                            .min_col_width(116.0)
-                            .show(ui, |ui| {
-                                ui.label(
-                                    RichText::new("ÉLÈVES")
-                                        .size(11.0)
-                                        .family(theme::bold())
-                                        .color(MUTED),
-                                );
-                                for (title, date, max, _, coefficient, _period, real_grade_index) in
-                                    &filtered_grades
-                                {
-                                    ui.vertical_centered(|ui| {
-                                        ui.label(
-                                            RichText::new(title).family(theme::bold()).color(INK),
-                                        );
-                                        ui.label(RichText::new(_period).size(10.0).color(ACCENT));
-                                        ui.label(
-                                            RichText::new(format!(
-                                                "{} · /{} · coef {}",
-                                                if date.is_empty() { "Sans date" } else { date },
-                                                max,
-                                                coefficient
-                                            ))
-                                            .size(10.0)
-                                            .color(MUTED),
-                                        );
-                                        ui.horizontal(|ui| {
-                                            if rubric_grades.contains(real_grade_index)
-                                                && ui
-                                                    .small_button("Grille")
-                                                    .on_hover_text(
-                                                        "Évaluer les élèves avec la grille",
-                                                    )
-                                                    .clicked()
-                                            {
-                                                requested_eval = Some((*real_grade_index, None));
-                                            }
-                                            if ui
-                                                .small_button("✏")
-                                                .on_hover_text("Modifier cette évaluation")
-                                                .clicked()
-                                            {
-                                                requested_edit = Some(*real_grade_index);
-                                            }
-                                            if ui
-                                                .small_button("🗑")
-                                                .on_hover_text("Supprimer cette évaluation")
-                                                .clicked()
-                                            {
-                                                requested_delete_grade = Some(*real_grade_index);
-                                            }
-                                        });
-                                    });
-                                }
-                                ui.label(
-                                    RichText::new("MOYENNE").family(theme::bold()).color(ACCENT),
-                                );
-                                ui.end_row();
-                                for (student_index, (student_id, first, last, photo)) in
-                                    students.iter().enumerate()
-                                {
-                                    ui.horizontal(|ui| {
-                                        self.show_photo(ui, photo.as_deref(), 38.0);
-                                        ui.vertical(|ui| {
-                                            ui.label(
-                                                RichText::new(first)
-                                                    .family(theme::bold())
-                                                    .color(INK),
-                                            );
-                                            ui.label(RichText::new(last).size(11.0).color(MUTED));
-                                        });
-                                    });
-                                    let mut entries = Vec::with_capacity(filtered_grades.len());
-                                    for (
-                                        _,
-                                        _,
-                                        max,
-                                        scores,
-                                        coefficient,
-                                        _period,
-                                        real_grade_index,
-                                    ) in &filtered_grades
-                                    {
-                                        let value = if self.edit_grade == Some(*real_grade_index) {
-                                            self.edit_grade_scores
-                                                .get(student_index)
-                                                .and_then(|s| parse_decimal(s))
-                                        } else {
-                                            scores.get(student_index).copied().flatten()
-                                        };
-                                        entries.push((value, *max, *coefficient));
-                                        let percent = value
-                                            .map(
-                                                |n| if *max > 0.0 { n / *max * 100.0 } else { 0.0 },
-                                            )
-                                            .unwrap_or(0.0);
-                                        let fill = value
-                                            .map(|_| score_color(percent))
-                                            .unwrap_or(Color32::from_rgb(246, 248, 252));
-                                        let is_rubric = rubric_grades.contains(real_grade_index);
-                                        let cell = egui::Frame::new()
-                                            .fill(fill)
-                                            .corner_radius(8)
-                                            .inner_margin(egui::Margin::symmetric(5, 4))
-                                            .show(ui, |ui| {
-                                                if self.edit_grade == Some(*real_grade_index)
-                                                    && !is_rubric
-                                                {
-                                                    if let Some(score) = self
-                                                        .edit_grade_scores
-                                                        .get_mut(student_index)
-                                                    {
-                                                        ui.add(
-                                                            egui::TextEdit::singleline(score)
-                                                                .desired_width(62.0)
-                                                                .hint_text("—"),
-                                                        );
-                                                    }
-                                                } else {
-                                                    ui.vertical_centered(|ui| {
-                                                        ui.label(
-                                                            RichText::new(
-                                                                value
-                                                                    .map(|n| format!("{n}"))
-                                                                    .unwrap_or_else(|| "—".into()),
-                                                            )
-                                                            .family(theme::bold())
-                                                            .color(if value.is_some() {
-                                                                INK
-                                                            } else {
-                                                                MUTED
-                                                            }),
-                                                        );
-                                                        ui.label(
-                                                            RichText::new(format!("/ {max}"))
-                                                                .size(10.0)
-                                                                .color(MUTED),
-                                                        );
-                                                        if value.is_some() {
-                                                            ui.label(
-                                                                RichText::new(score_label(percent))
-                                                                    .size(9.0)
-                                                                    .color(INK),
-                                                            );
-                                                        } else if is_rubric {
-                                                            ui.label(
-                                                                RichText::new("Évaluer")
-                                                                    .size(9.0)
-                                                                    .color(ACCENT),
-                                                            );
-                                                        }
-                                                    });
-                                                }
-                                            });
-                                        if is_rubric
-                                            && cell
-                                                .response
-                                                .interact(egui::Sense::click())
-                                                .on_hover_text("Ouvrir la grille de cet élève")
-                                                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                                .clicked()
-                                        {
-                                            requested_eval =
-                                                Some((*real_grade_index, Some(*student_id)));
-                                        }
-                                    }
-                                    ui.label(
-                                        RichText::new(
-                                            weighted_average_20(entries)
-                                                .map(|n| format!("{n:.1}"))
-                                                .unwrap_or_else(|| "—".into()),
-                                        )
-                                        .family(theme::bold())
-                                        .color(ACCENT),
-                                    );
-                                    ui.end_row();
-                                }
-                                ui.label(
-                                    RichText::new("MOYENNE CLASSE")
-                                        .family(theme::bold())
-                                        .color(INK),
-                                );
-                                for (_, _, max, scores, _, _, _) in &filtered_grades {
-                                    let values = scores
-                                        .iter()
-                                        .flatten()
-                                        .filter(|_| *max > 0.0)
-                                        .map(|n| n / *max * 20.0)
-                                        .collect::<Vec<_>>();
-                                    ui.label(
-                                        RichText::new(if values.is_empty() {
-                                            "—".into()
-                                        } else {
-                                            format!(
-                                                "{:.1}/20",
-                                                values.iter().sum::<f32>() / values.len() as f32
-                                            )
-                                        })
-                                        .family(theme::bold())
-                                        .color(GREEN),
-                                    );
-                                }
-                                ui.label(" ");
-                                ui.end_row();
-                            });
-                    });
-            });
+            }
         }
         ui.add_space(12.0);
         Self::card(ui, |ui| {

@@ -73,7 +73,8 @@ pub(crate) fn store_audio(source: &Path) -> Result<(String, Option<f32>), String
 }
 
 /// Taille maximale d'un LSU joint.
-const MAX_PDF_BYTES: u64 = 20 * 1024 * 1024;
+/// Un livret scolaire numérisé depuis le CP peut être lourd.
+const MAX_PDF_BYTES: u64 = 60 * 1024 * 1024;
 
 /// Recopie le LSU (PDF) d'un élève dans le dossier de l'application, sous
 /// `lsu/`, et renvoie le chemin de la copie.
@@ -90,7 +91,7 @@ pub(crate) fn lsu_dir() -> PathBuf {
 fn store_lsu_in(source: &Path, student_id: u64, folder: &Path) -> Result<String, String> {
     let size = fs::metadata(source).map_err(|e| e.to_string())?.len();
     if size > MAX_PDF_BYTES {
-        return Err("fichier trop lourd (20 Mo au maximum)".into());
+        return Err("fichier trop lourd (60 Mo au maximum)".into());
     }
     let mut head = [0u8; 5];
     let read = fs::File::open(source)

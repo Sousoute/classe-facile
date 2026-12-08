@@ -12,6 +12,7 @@ use std::{
     thread,
 };
 
+mod gradebook;
 mod grades;
 mod home;
 mod layout;
@@ -112,7 +113,6 @@ pub(crate) struct ClasseFacileApp {
     edit_student: Option<usize>,
     student_form_edit: bool,
     /// Période choisie pour le prochain LSU joint.
-    lsu_period: String,
     student_delete_pending: Option<usize>,
     delete_student_confirmed: bool,
     delete_quiz: Option<usize>,
@@ -129,8 +129,6 @@ pub(crate) struct ClasseFacileApp {
     grade_title: String,
     grade_date: String,
     grade_period: String,
-    new_period_name: String,
-    show_period_editor: bool,
     grade_max: String,
     grade_coefficient: String,
     grade_scores: Vec<String>,
@@ -195,6 +193,11 @@ pub(crate) struct ClasseFacileApp {
     lend_student: Option<u64>,
     /// Évaluation par grille ouverte : (évaluation, élève).
     rubric_eval: Option<(usize, u64)>,
+    /// Case du carnet en cours de saisie.
+    sheet_edit: Option<gradebook::CellEdit>,
+    sheet_sort: gradebook::SheetSort,
+    /// Onglet en cours de création (None) ou de renommage (Some(ancien nom)).
+    tab_draft: Option<(Option<String>, String)>,
     rubric_editor: Option<rubrics::RubricEditor>,
     show_rubrics: bool,
     /// Grille choisie pour la nouvelle évaluation (None : saisie des notes).
@@ -239,7 +242,6 @@ impl Default for ClasseFacileApp {
             lan_ip: discover_lan_ip(),
             edit_student: None,
             student_form_edit: false,
-            lsu_period: String::new(),
             student_delete_pending: None,
             delete_student_confirmed: false,
             delete_quiz: None,
@@ -256,8 +258,6 @@ impl Default for ClasseFacileApp {
             grade_title: String::new(),
             grade_date: String::new(),
             grade_period: "Trimestre 1".into(),
-            new_period_name: String::new(),
-            show_period_editor: false,
             grade_max: "20".into(),
             grade_coefficient: "1".into(),
             grade_scores: vec![],
@@ -319,6 +319,9 @@ impl Default for ClasseFacileApp {
             lend_class: usize::MAX,
             lend_student: None,
             rubric_eval: None,
+            sheet_edit: None,
+            sheet_sort: Default::default(),
+            tab_draft: None,
             rubric_editor: None,
             show_rubrics: false,
             grade_rubric: None,

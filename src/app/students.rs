@@ -249,7 +249,7 @@ impl ClasseFacileApp {
                         self.show_photo(ui, photo.as_deref(), 58.0);
                         ui.add_space(10.0);
                         // Place gardée à droite pour les boutons (Modifier, Supprimer, LSU).
-                        let buttons = 230.0 + 78.0 * lsu.len() as f32 + 130.0;
+                        let buttons = 230.0 + if lsu.is_empty() { 0.0 } else { 78.0 } + 130.0;
                         let text_width = (ui.available_width() - buttons).max(120.0);
                         ui.vertical(|ui| {
                             ui.set_max_width(text_width);
@@ -331,20 +331,20 @@ impl ClasseFacileApp {
                                 )
                                 .on_hover_text(borrowed.join("\n"));
                             }
-                            for file in lsu.iter().rev() {
+                            if let Some(file) = lsu.last() {
                                 let exists = Path::new(&file.path).is_file();
                                 let button = ui.add_enabled(
                                     exists,
                                     egui::Button::new(
-                                        RichText::new(format!("LSU {}", file.short_period()))
+                                        RichText::new("LSU")
                                             .color(theme::accent_text(ui.visuals().dark_mode)),
                                     )
                                     .fill(theme::selected_fill(ui.visuals().dark_mode)),
                                 );
                                 if button
                                     .on_hover_text(format!(
-                                        "Ouvrir « {} » ({})",
-                                        file.name, file.period
+                                        "Ouvrir le livret scolaire « {} »",
+                                        file.name
                                     ))
                                     .on_disabled_hover_text(
                                         "Fichier introuvable sur cet ordinateur.",
@@ -409,33 +409,14 @@ impl ClasseFacileApp {
                 .family(theme::bold())
                 .color(INK),
         );
-        let periods = self
-            .current()
-            .map(|c| c.periods.clone())
-            .filter(|p| !p.is_empty())
-            .unwrap_or_else(|| {
-                vec![
-                    "Trimestre 1".into(),
-                    "Trimestre 2".into(),
-                    "Trimestre 3".into(),
-                ]
-            });
-        if !periods.contains(&self.lsu_period) {
-            // Par défaut, la première période qui n'a pas encore de LSU.
-            self.lsu_period = periods
-                .iter()
-                .find(|p| !self.draft.lsu.iter().any(|f| &f.period == *p))
-                .unwrap_or(&periods[0])
-                .clone();
-        }
+        ui.label(
+            RichText::new("Le dossier de tous ses bilans depuis le CP, en un seul PDF.")
+                .size(12.0)
+                .color(MUTED),
+        );
         let mut remove = None;
         for (index, file) in self.draft.lsu.iter().enumerate() {
             ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(&file.period)
-                        .family(theme::bold())
-                        .color(theme::accent_text(dark)),
-                );
                 ui.label(RichText::new(&file.name).color(theme::text(dark)));
                 let exists = Path::new(&file.path).is_file();
                 if ui
@@ -454,18 +435,10 @@ impl ClasseFacileApp {
             self.draft.lsu.remove(index);
         }
         ui.horizontal(|ui| {
-            egui::ComboBox::from_id_salt("lsu_period")
-                .selected_text(&self.lsu_period)
-                .show_ui(ui, |ui| {
-                    for period in &periods {
-                        ui.selectable_value(&mut self.lsu_period, period.clone(), period);
-                    }
-                });
-            let replacing = self.draft.lsu.iter().any(|f| f.period == self.lsu_period);
-            let label = if replacing {
-                "Remplacer le PDF…"
+            let label = if self.draft.lsu.is_empty() {
+                "Joindre le LSU (PDF)…"
             } else {
-                "Joindre le PDF…"
+                "Remplacer le LSU…"
             };
             if ui.button(label).clicked()
                 && let Some(path) = rfd::FileDialog::new()
@@ -485,7 +458,7 @@ impl ClasseFacileApp {
                         attach_lsu(
                             &mut self.draft.lsu,
                             LsuFile {
-                                period: self.lsu_period.clone(),
+                                period: String::new(),
                                 path: stored,
                                 name,
                             },

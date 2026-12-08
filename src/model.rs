@@ -71,34 +71,26 @@ pub(crate) struct Student {
     /// Commentaire libre de l'enseignant (jamais montré aux élèves).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) comment: String,
-    /// Livrets scolaires (LSU) joints en PDF, au plus un par période.
+    /// Livret scolaire (LSU) en PDF : le dossier de tous les bilans de
+    /// l'élève depuis le CP. Un seul en principe ; les fichiers joints par
+    /// période dans les versions 1.11 à 1.14 restent listés.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) lsu: Vec<LsuFile>,
 }
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
 pub(crate) struct LsuFile {
-    /// Période du bilan (« Trimestre 1 »…).
+    /// Hérité (1.11 à 1.14 : un LSU par période). Toujours écrit, vide,
+    /// pour qu'une version antérieure relise le fichier.
+    #[serde(default)]
     pub(crate) period: String,
     /// Copie du PDF gardée par l'application.
     pub(crate) path: String,
     /// Nom du fichier d'origine, pour l'afficher.
     pub(crate) name: String,
 }
-impl LsuFile {
-    /// « Trimestre 2 » → « T2 », « Semestre 1 » → « S1 » ; sinon la période entière.
-    pub(crate) fn short_period(&self) -> String {
-        let mut words = self.period.split_whitespace();
-        match (words.next(), words.next(), words.next()) {
-            (Some(kind), Some(n), None) if n.chars().all(|c| c.is_ascii_digit()) => {
-                format!("{}{n}", kind.chars().next().unwrap_or('P').to_uppercase())
-            }
-            _ => self.period.clone(),
-        }
-    }
-}
-/// Joint (ou remplace) le LSU d'une période.
+/// Joint le LSU de l'élève : il remplace le(s) précédent(s).
 pub(crate) fn attach_lsu(files: &mut Vec<LsuFile>, file: LsuFile) {
-    files.retain(|existing| existing.period != file.period);
+    files.clear();
     files.push(file);
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
@@ -125,6 +117,68 @@ pub(crate) struct Grade {
     pub(crate) rubric: Option<crate::rubric::Rubric>,
     #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
     pub(crate) rubric_choices: std::collections::HashMap<u64, crate::rubric::Choices>,
+    /// Absent, dispensé, non rendu. Une version antérieure qui ignore ce champ
+    /// voit une case vide (ABS, DISP) ou un 0 (NR) : la moyenne reste juste.
+    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    pub(crate) marks: std::collections::HashMap<u64, Mark>,
+}
+
+/// Mention à la place d'une note.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Mark {
+    /// Absent : ne compte pas dans la moyenne.
+    Abs,
+    /// Dispensé : ne compte pas dans la moyenne.
+    Disp,
+    /// Non rendu : compte 0.
+    Nr,
+}
+
+impl Mark {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Mark::Abs => "ABS",
+            Mark::Disp => "DISP",
+            Mark::Nr => "NR",
+        }
+    }
+}
+
+/// Ce qu'on peut saisir dans une case du carnet.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum CellValue {
+    Empty,
+    Score(f32),
+    Mark(Mark),
+}
+
+/// Lit une saisie de case : « 12,5 », « 7/10 » (ramené au barème), « abs »,
+/// « disp », « nr » ; vide efface. `None` si la saisie est invalide.
+pub(crate) fn parse_cell(text: &str, max: f32) -> Option<CellValue> {
+    let text = text.trim().to_lowercase();
+    match text.as_str() {
+        "" => return Some(CellValue::Empty),
+        "a" | "abs" | "absent" | "absente" => return Some(CellValue::Mark(Mark::Abs)),
+        "d" | "disp" | "dispense" | "dispensé" | "dispensée" => {
+            return Some(CellValue::Mark(Mark::Disp));
+        }
+        "nr" | "n" | "non rendu" => return Some(CellValue::Mark(Mark::Nr)),
+        _ => {}
+    }
+    let score = match text.split_once('/') {
+        Some((score, scale)) => {
+            let score = crate::stats::parse_decimal(score)?;
+            let scale = crate::stats::parse_decimal(scale)?;
+            if scale <= 0.0 || score > scale {
+                return None;
+            }
+            (score / scale * max * 100.0).round() / 100.0
+        }
+        None => crate::stats::parse_decimal(&text)?,
+    };
+    (0.0..=max)
+        .contains(&score)
+        .then_some(CellValue::Score(score))
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct SeatingPlan {
@@ -171,6 +225,41 @@ impl Grade {
             .get(&student_id)
             .copied()
             .flatten()
+    }
+    /// Mention affichée, seulement si elle est cohérente avec la note
+    /// (une note saisie depuis une ancienne version l'emporte).
+    pub(crate) fn mark_for(&self, student_id: u64) -> Option<Mark> {
+        let mark = *self.marks.get(&student_id)?;
+        let score = self.score_for(student_id);
+        match mark {
+            Mark::Abs | Mark::Disp if score.is_none() => Some(mark),
+            Mark::Nr if score == Some(0.0) => Some(mark),
+            _ => None,
+        }
+    }
+    pub(crate) fn set_cell(&mut self, student_id: u64, value: CellValue) {
+        self.marks.remove(&student_id);
+        match value {
+            CellValue::Empty => {
+                self.scores_by_student_id.remove(&student_id);
+            }
+            CellValue::Score(score) => {
+                self.scores_by_student_id.insert(student_id, Some(score));
+            }
+            CellValue::Mark(mark) => {
+                let score = (mark == Mark::Nr).then_some(0.0);
+                self.scores_by_student_id.insert(student_id, score);
+                self.marks.insert(student_id, mark);
+            }
+        }
+    }
+    /// Texte d'une case, tel qu'on le retape pour le modifier.
+    pub(crate) fn cell_text(&self, student_id: u64) -> String {
+        match (self.mark_for(student_id), self.score_for(student_id)) {
+            (Some(mark), _) => mark.label().to_owned(),
+            (None, Some(score)) => format_score(score),
+            (None, None) => String::new(),
+        }
     }
     /// Coche (ou décoche, si déjà coché) un niveau pour un critère, puis
     /// recalcule la note de l'élève.
@@ -225,7 +314,47 @@ impl Grade {
             .collect();
     }
 }
+/// Note sans zéros inutiles, avec une virgule : 12, 12,5, 12,25.
+pub(crate) fn format_score(score: f32) -> String {
+    let rounded = (score * 100.0).round() / 100.0;
+    let text = format!("{rounded:.2}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    text.replace('.', ",")
+}
+
 impl Classroom {
+    /// Renomme un onglet (période) partout : évaluations et appréciations.
+    pub(crate) fn rename_period(&mut self, old: &str, new: &str) -> bool {
+        let new = new.trim();
+        if new.is_empty() || old == new || self.periods.iter().any(|p| p == new) {
+            return false;
+        }
+        for period in &mut self.periods {
+            if period == old {
+                *period = new.to_owned();
+            }
+        }
+        for grade in &mut self.grades {
+            if grade.period == old {
+                grade.period = new.to_owned();
+            }
+        }
+        for appreciation in &mut self.appreciations {
+            if appreciation.period == old {
+                appreciation.period = new.to_owned();
+            }
+        }
+        true
+    }
+    /// Supprime un onglet vide (sans évaluation).
+    pub(crate) fn remove_period(&mut self, name: &str) -> bool {
+        if self.grades.iter().any(|g| g.period == name) {
+            return false;
+        }
+        self.periods.retain(|p| p != name);
+        self.appreciations.retain(|a| a.period != name);
+        true
+    }
     pub(crate) fn appreciation_for(&self, student_id: u64, period: &str) -> Option<&Appreciation> {
         self.appreciations
             .iter()
@@ -617,6 +746,7 @@ pub(crate) fn remove_student_records(
     for grade in &mut class.grades {
         grade.scores_by_student_id.remove(&student_id);
         grade.rubric_choices.remove(&student_id);
+        grade.marks.remove(&student_id);
     }
     for quiz in &mut class.quizzes {
         quiz.attempts
@@ -877,23 +1007,25 @@ mod tests {
     }
 
     #[test]
-    fn lsu_one_pdf_per_period_and_old_files_still_load() {
+    fn lsu_is_one_file_per_student_and_old_files_still_load() {
         let file = |period: &str, path: &str| LsuFile {
             period: period.into(),
             path: path.into(),
-            name: "bilan.pdf".into(),
+            name: "lsu.pdf".into(),
         };
-        let mut files = vec![];
-        attach_lsu(&mut files, file("Trimestre 1", "/a.pdf"));
-        attach_lsu(&mut files, file("Trimestre 2", "/b.pdf"));
-        attach_lsu(&mut files, file("Trimestre 1", "/c.pdf"));
-        assert_eq!(files.len(), 2);
-        assert!(files.iter().any(|f| f.path == "/c.pdf"));
-        assert_eq!(file("Trimestre 2", "").short_period(), "T2");
-        assert_eq!(file("Semestre 1", "").short_period(), "S1");
-        assert_eq!(
-            file("Bilan de fin d’année", "").short_period(),
-            "Bilan de fin d’année"
+        let mut files = vec![file("Trimestre 1", "/a.pdf"), file("Trimestre 2", "/b.pdf")];
+        attach_lsu(&mut files, file("", "/c.pdf"));
+        assert_eq!(files, vec![file("", "/c.pdf")]);
+        // Un LSU des versions 1.11 à 1.14 (avec période) se relit…
+        let old: LsuFile =
+            serde_json::from_str(r#"{"period":"Trimestre 1","path":"/a.pdf","name":"a.pdf"}"#)
+                .unwrap();
+        assert_eq!(old.path, "/a.pdf");
+        // … et la période reste écrite, pour qu'elles relisent le nouveau.
+        assert!(
+            serde_json::to_string(&file("", "/c.pdf"))
+                .unwrap()
+                .contains("\"period\"")
         );
         // Fichier des versions précédentes : ni commentaire ni LSU.
         let old: Student =
@@ -1087,6 +1219,70 @@ mod tests {
         let empty: Data =
             serde_json::from_str(r#"{"classes":[],"active_class":0,"rubrics":[]}"#).unwrap();
         assert!(empty.rubrics.is_empty());
+    }
+
+    #[test]
+    fn cells_accept_scores_fractions_and_marks() {
+        assert_eq!(parse_cell(" 12,5 ", 20.0), Some(CellValue::Score(12.5)));
+        assert_eq!(parse_cell("7/10", 20.0), Some(CellValue::Score(14.0)));
+        assert_eq!(parse_cell("ABS", 20.0), Some(CellValue::Mark(Mark::Abs)));
+        assert_eq!(parse_cell("nr", 20.0), Some(CellValue::Mark(Mark::Nr)));
+        assert_eq!(parse_cell("Disp", 20.0), Some(CellValue::Mark(Mark::Disp)));
+        assert_eq!(parse_cell("", 20.0), Some(CellValue::Empty));
+        assert_eq!(parse_cell("21", 20.0), None);
+        assert_eq!(parse_cell("-1", 20.0), None);
+        assert_eq!(parse_cell("12/10", 20.0), None);
+        assert_eq!(parse_cell("douze", 20.0), None);
+        let mut grade = Grade {
+            max: 20.0,
+            coefficient: 1.0,
+            ..Grade::default()
+        };
+        grade.set_cell(1, CellValue::Mark(Mark::Abs));
+        grade.set_cell(2, CellValue::Mark(Mark::Nr));
+        grade.set_cell(3, CellValue::Score(15.0));
+        assert_eq!(grade.score_for(1), None);
+        assert_eq!(grade.score_for(2), Some(0.0));
+        assert_eq!(grade.cell_text(1), "ABS");
+        assert_eq!(grade.cell_text(2), "NR");
+        assert_eq!(grade.cell_text(3), "15");
+        // ABS ne compte pas, NR compte 0.
+        let average = crate::stats::weighted_average_20(
+            [1, 2, 3].map(|id| (grade.score_for(id), grade.max, grade.coefficient)),
+        );
+        assert_eq!(average, Some(7.5));
+        // Une note posée par-dessus (ancienne version) masque la mention.
+        grade.scores_by_student_id.insert(1, Some(9.0));
+        assert_eq!(grade.mark_for(1), None);
+        grade.set_cell(2, CellValue::Empty);
+        assert_eq!(grade.cell_text(2), "");
+        assert!(!grade.marks.contains_key(&2));
+        assert_eq!(format_score(12.5), "12,5");
+        assert_eq!(format_score(13.75), "13,75");
+    }
+
+    #[test]
+    fn renaming_a_tab_moves_its_grades_and_appreciations() {
+        let mut class = Classroom::new("6e C".into());
+        class.grades.push(Grade {
+            title: "Dictée".into(),
+            period: "Trimestre 1".into(),
+            max: 20.0,
+            ..Grade::default()
+        });
+        class.appreciations.push(Appreciation {
+            legacy_student: 0,
+            period: "Trimestre 1".into(),
+            text: "Bien".into(),
+            student_id: 1,
+        });
+        assert!(class.rename_period("Trimestre 1", "Premier trimestre"));
+        assert_eq!(class.grades[0].period, "Premier trimestre");
+        assert_eq!(class.appreciations[0].period, "Premier trimestre");
+        assert!(!class.rename_period("Premier trimestre", "Trimestre 2"));
+        assert!(!class.remove_period("Premier trimestre"));
+        assert!(class.remove_period("Trimestre 3"));
+        assert!(!class.periods.contains(&"Trimestre 3".to_owned()));
     }
 
     #[test]
