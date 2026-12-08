@@ -7,6 +7,20 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- **Réunion parents** (nouvelle page) : pour chaque élève, un **graphique
+  en araignée** des moyennes de ses bulletins, une branche par matière, de
+  0 au centre à 20 ; un tracé par trimestre (bleu, orange, vert) et la
+  **moyenne de la classe** en pointillés. À côté : le tableau matière par
+  matière avec l'évolution (▲ ▼), la moyenne générale, ce que dit le carnet
+  de notes de Classe Facile dans votre matière, le LSU en un clic.
+  Le commentaire privé reste masqué tant qu'on ne demande pas à le voir.
+- **Bulletins de l'année** dans la fiche élève : un PDF par trimestre.
+  Les moyennes (élève et classe) sont **lues automatiquement** dans le PDF
+  (bulletins de type Pronote) ; « Corriger » permet de vérifier, compléter
+  ou tout saisir à la main pour un bulletin scanné.
+
 ## [1.14.0] - 2026-12-08
 
 ### Modifié

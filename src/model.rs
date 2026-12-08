@@ -76,6 +76,9 @@ pub(crate) struct Student {
     /// période dans les versions 1.11 à 1.14 restent listés.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) lsu: Vec<LsuFile>,
+    /// Bulletins trimestriels de l'année, avec les moyennes lues dedans.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) bulletins: Vec<crate::bulletin::Bulletin>,
 }
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
 pub(crate) struct LsuFile {

@@ -82,6 +82,14 @@ pub(crate) fn store_lsu(source: &Path, student_id: u64) -> Result<String, String
     store_lsu_in(source, student_id, &lsu_dir())
 }
 
+/// Recopie un bulletin trimestriel (PDF) sous `bulletins/`.
+pub(crate) fn store_bulletin(source: &Path, student_id: u64) -> Result<String, String> {
+    let folder = directories::BaseDirs::new()
+        .map(|dirs| dirs.data_dir().join("classe-facile/bulletins"))
+        .unwrap_or_else(|| PathBuf::from("classe-facile/bulletins"));
+    store_pdf_in(source, &format!("bulletin-{student_id}"), &folder)
+}
+
 pub(crate) fn lsu_dir() -> PathBuf {
     directories::BaseDirs::new()
         .map(|dirs| dirs.data_dir().join("classe-facile/lsu"))
@@ -89,6 +97,10 @@ pub(crate) fn lsu_dir() -> PathBuf {
 }
 
 fn store_lsu_in(source: &Path, student_id: u64, folder: &Path) -> Result<String, String> {
+    store_pdf_in(source, &format!("lsu-{student_id}"), folder)
+}
+
+fn store_pdf_in(source: &Path, prefix: &str, folder: &Path) -> Result<String, String> {
     let size = fs::metadata(source).map_err(|e| e.to_string())?.len();
     if size > MAX_PDF_BYTES {
         return Err("fichier trop lourd (60 Mo au maximum)".into());
@@ -101,7 +113,7 @@ fn store_lsu_in(source: &Path, student_id: u64, folder: &Path) -> Result<String,
         return Err("ce n’est pas un fichier PDF".into());
     }
     fs::create_dir_all(folder).map_err(|e| e.to_string())?;
-    let target = folder.join(unique_name(&format!("lsu-{student_id}"), "pdf"));
+    let target = folder.join(unique_name(prefix, "pdf"));
     fs::copy(source, &target).map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().into_owned())
 }

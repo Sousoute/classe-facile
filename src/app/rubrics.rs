@@ -628,7 +628,7 @@ impl ClasseFacileApp {
                     if !editor.locked
                         && level_count > 1
                         && ui
-                            .small_button("✕")
+                            .small_button("×")
                             .on_hover_text("Retirer ce niveau")
                             .clicked()
                     {
@@ -708,7 +708,7 @@ impl ClasseFacileApp {
                                 }
                                 if count > 1
                                     && ui
-                                        .small_button("✕")
+                                        .small_button("×")
                                         .on_hover_text("Retirer ce critère")
                                         .clicked()
                                 {

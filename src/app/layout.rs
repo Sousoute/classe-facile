@@ -79,6 +79,7 @@ impl ClasseFacileApp {
                     (Page::Roulette, Icon::Wheel, "Roulette"),
                     (Page::Qcm, Icon::Book, "QCM & rallye"),
                     (Page::Bibliotheque, Icon::Library, "Bibliothèque"),
+                    (Page::Reunion, Icon::Radar, "Réunion parents"),
                 ] {
                     if Self::nav_item(ui, icon, label, self.page == page).clicked() {
                         self.page = page;
@@ -425,6 +426,7 @@ impl ClasseFacileApp {
                         Page::Roulette => self.wheel_page(ui),
                         Page::Qcm => self.quiz_page(ui),
                         Page::Bibliotheque => self.library_page(ui),
+                        Page::Reunion => self.meeting_page(ui),
                     });
             });
         if let Some(alert) = take_storage_alert() {

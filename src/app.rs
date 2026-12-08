@@ -17,6 +17,7 @@ mod grades;
 mod home;
 mod layout;
 mod library;
+mod meeting;
 mod portal_ui;
 mod quiz;
 mod quiz_media;
@@ -92,6 +93,7 @@ pub(crate) enum Page {
     Qcm,
     Roulette,
     Bibliotheque,
+    Reunion,
 }
 #[derive(Default)]
 pub(crate) struct StudentDraft {
@@ -101,6 +103,7 @@ pub(crate) struct StudentDraft {
     spoken: String,
     comment: String,
     lsu: Vec<LsuFile>,
+    bulletins: Vec<crate::bulletin::Bulletin>,
 }
 pub(crate) struct ClasseFacileApp {
     data: Data,
@@ -193,6 +196,13 @@ pub(crate) struct ClasseFacileApp {
     lend_student: Option<u64>,
     /// Évaluation par grille ouverte : (évaluation, élève).
     rubric_eval: Option<(usize, u64)>,
+    /// Réunion parents : élève affiché, trimestres tracés, moyenne de classe,
+    /// commentaire privé montré, correction des moyennes en cours.
+    meeting_student: Option<u64>,
+    meeting_shown: [bool; 3],
+    meeting_class: bool,
+    meeting_comment: bool,
+    bulletin_draft: Option<meeting::BulletinDraft>,
     /// Case du carnet en cours de saisie.
     sheet_edit: Option<gradebook::CellEdit>,
     sheet_sort: gradebook::SheetSort,
@@ -319,6 +329,11 @@ impl Default for ClasseFacileApp {
             lend_class: usize::MAX,
             lend_student: None,
             rubric_eval: None,
+            meeting_student: None,
+            meeting_shown: [true; 3],
+            meeting_class: true,
+            meeting_comment: false,
+            bulletin_draft: None,
             sheet_edit: None,
             sheet_sort: Default::default(),
             tab_draft: None,
