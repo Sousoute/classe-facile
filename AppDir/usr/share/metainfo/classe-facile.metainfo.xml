@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.18.1" date="2026-12-08">
+      <description><p>Thème sombre : noms des élèves et chiffres lisibles, boutons d’accès rapide foncés, thème mémorisé d’une ouverture à l’autre.</p></description>
+    </release>
     <release version="1.18.0" date="2026-12-08">
       <description><p>Trier les élèves par nom (MARTIN Léa) ou par prénom, dans toutes les classes et tous les écrans.</p></description>
     </release>
