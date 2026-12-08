@@ -7,6 +7,34 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- **Carnet de notes en tableau**, sur le modèle d'un tableur :
+  - **onglets colorés** (Trimestre 1, 2, 3 et onglets à vous : Grammaire T1,
+    Fluence, Écriture…) ; « + » pour en créer un, clic droit pour le
+    renommer ou le supprimer ;
+  - **colonne Moyenne** figée à gauche (pondérée par les coefficients),
+    élèves numérotés avec photo, en-têtes « Coef. » et « Note /20 »,
+    **moyennes de la classe** en bas de chaque colonne ;
+  - **cases colorées** selon la note ramenée sur 20 : rouge sous 5, orange
+    sous 10, vert clair sous 14, vert au-delà ;
+  - **saisie directe** : on clique une case et on tape ; Entrée descend à
+    l'élève suivant, Tab passe à la colonne suivante, Échap annule ;
+    « 7/10 » est converti dans le barème ;
+  - tri par nom, par moyenne ou par une évaluation.
+- Statistiques repliées sous le tableau ; la carte « Moyenne pondérée »
+  disparaît (la colonne Moyenne la remplace).
+
+### Ajouté
+
+- **ABS** (absent) et **DISP** (dispensé), qui ne comptent pas dans la
+  moyenne, et **NR** (non rendu), qui compte 0. Repris dans l'export CSV.
+
+### Corrigé
+
+- Modifier l'en-tête d'une évaluation ne peut plus écraser des notes
+  saisies entre-temps dans le tableau.
+
 ## [1.13.0] - 2026-12-07
 
 ### Ajouté

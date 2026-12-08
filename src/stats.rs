@@ -1,22 +1,16 @@
 use eframe::egui::Color32;
 
-pub(crate) fn score_color(score: f32) -> Color32 {
-    let percent = score.clamp(0.0, 100.0);
-    if percent >= 75.0 {
-        Color32::from_rgb(220, 247, 235)
-    } else if percent >= 50.0 {
-        Color32::from_rgb(255, 247, 214)
+/// Couleur d'une case du carnet, à partir de la note ramenée sur 20 :
+/// rouge sous 5, orange sous 10, vert clair sous 14, vert au-delà.
+pub(crate) fn sheet_color(score20: f32) -> Color32 {
+    if score20 < 5.0 {
+        Color32::from_rgb(226, 62, 52)
+    } else if score20 < 10.0 {
+        Color32::from_rgb(242, 160, 58)
+    } else if score20 < 14.0 {
+        Color32::from_rgb(205, 228, 140)
     } else {
-        Color32::from_rgb(255, 231, 229)
-    }
-}
-pub(crate) fn score_label(score: f32) -> &'static str {
-    if score >= 75.0 {
-        "● Maîtrisé"
-    } else if score >= 50.0 {
-        "◑ En cours"
-    } else {
-        "○ À renforcer"
+        Color32::from_rgb(112, 189, 88)
     }
 }
 pub(crate) fn sample_stats(values: &[f32]) -> Option<(f32, f32, f32, f32, f32)> {
@@ -146,10 +140,11 @@ mod tests {
     }
 
     #[test]
-    fn score_label_thresholds() {
-        assert_eq!(score_label(75.0), "● Maîtrisé");
-        assert_eq!(score_label(74.9), "◑ En cours");
-        assert_eq!(score_label(50.0), "◑ En cours");
-        assert_eq!(score_label(49.9), "○ À renforcer");
+    fn sheet_colors_follow_four_bands() {
+        assert_eq!(sheet_color(4.9), sheet_color(0.0));
+        assert_eq!(sheet_color(5.0), sheet_color(9.99));
+        assert_eq!(sheet_color(10.0), sheet_color(13.9));
+        assert_eq!(sheet_color(14.0), sheet_color(20.0));
+        assert_ne!(sheet_color(9.99), sheet_color(10.0));
     }
 }

@@ -37,7 +37,10 @@ pub(crate) fn write_grades_csv<W: Write>(class: &Classroom, out: W) -> csv::Resu
         let mut record = vec![student.first.clone(), student.last.clone()];
         for grade in &class.grades {
             let score = grade.score_for(student.id);
-            record.push(score.map(|n| n.to_string()).unwrap_or_default());
+            record.push(match grade.mark_for(student.id) {
+                Some(mark) => mark.label().to_owned(),
+                None => score.map(|n| n.to_string()).unwrap_or_default(),
+            });
             record.push(grade.max.to_string());
             record.push(grade.coefficient.to_string());
         }
