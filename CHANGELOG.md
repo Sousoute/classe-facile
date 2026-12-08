@@ -7,6 +7,20 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- **Synthèse du trimestre** sous le graphique en araignée (Réunion parents) :
+  l'appréciation globale du conseil de classe, la mention (Compliments,
+  Encouragements…) et l'assiduité, lues dans le bulletin PDF. Le trimestre
+  le plus récent en entier, les précédents repliés. Modifiable avec
+  « Corriger » ; « Relire le PDF » pour les bulletins déjà joints.
+- **Étiquettes dans la bibliothèque** : classez les livres par classe (6e A,
+  5e B…) ou par thème. Un clic sur une étiquette filtre ; « Ranger par
+  étiquette » affiche un rayon par classe ; « Sélectionner » pose ou retire
+  une étiquette sur plusieurs livres d'un coup ; clic droit pour renommer
+  (à la rentrée, 6e A devient 5e A) ou supprimer. Les noms de vos classes
+  sont proposés. La recherche trouve aussi les étiquettes.
+
 ## [1.15.1] - 2026-12-08
 
 ### Corrigé

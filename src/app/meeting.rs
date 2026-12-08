@@ -19,6 +19,9 @@ pub(crate) struct BulletinDraft {
     rows: Vec<(String, String, String)>,
     general: String,
     class_general: String,
+    summary: String,
+    mention: String,
+    attendance: String,
     error: String,
 }
 
@@ -329,6 +332,7 @@ impl ClasseFacileApp {
                     } else {
                         paint_radar(ui, chart - 40.0, &axes, &series);
                     }
+                    this.meeting_synthesis(ui, student_id, bulletins);
                 });
             });
         };
@@ -590,6 +594,93 @@ impl ClasseFacileApp {
         });
     }
 
+    /// Sous l'araignée : appréciation globale, mention et assiduité des
+    /// trimestres affichés, le plus récent en entier.
+    fn meeting_synthesis(&mut self, ui: &mut egui::Ui, student_id: u64, bulletins: &[Bulletin]) {
+        let dark = ui.visuals().dark_mode;
+        let shown = PERIODS
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| self.meeting_shown[*i])
+            .filter_map(|(i, p)| crate::bulletin::find(bulletins, p).map(|b| (i, b)))
+            .collect::<Vec<_>>();
+        let Some(((latest_i, latest), older)) = shown.split_last() else {
+            return;
+        };
+        ui.add_space(8.0);
+        ui.separator();
+        ui.add_space(4.0);
+        let mut action = None;
+        // Des lignes de texte, pas de boutons : pas de hauteur minimale de ligne.
+        let row_height = ui.spacing().interact_size.y;
+        ui.spacing_mut().interact_size.y = 0.0;
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new("Synthèse du trimestre")
+                    .size(15.0)
+                    .family(theme::bold())
+                    .color(theme::text(dark)),
+            );
+            pill(ui, &latest.period, SERIES[*latest_i], true);
+        });
+        ui.add_space(4.0);
+        synthesis_body(ui, latest, dark, &mut action, row_height);
+        for (i, b) in older.iter().rev() {
+            let title = if b.mention.is_empty() {
+                b.period.clone()
+            } else {
+                format!("{} • {}", b.period, b.mention)
+            };
+            egui::CollapsingHeader::new(RichText::new(title).color(SERIES[*i]))
+                .id_salt(("synthesis", student_id, &b.period))
+                .show(ui, |ui| {
+                    synthesis_body(ui, b, dark, &mut action, row_height)
+                });
+        }
+        ui.spacing_mut().interact_size.y = row_height;
+        match action {
+            Some(SynthesisAction::Edit(period)) => self.open_bulletin_editor(student_id, &period),
+            Some(SynthesisAction::Reread(period)) => self.reread_synthesis(student_id, &period),
+            None => {}
+        }
+    }
+
+    /// Relit la synthèse dans le PDF, sans toucher aux moyennes (peut-être
+    /// déjà corrigées à la main).
+    fn reread_synthesis(&mut self, student_id: u64, period: &str) {
+        let Some(path) = self
+            .current()
+            .and_then(|c| c.students.iter().find(|s| s.id == student_id))
+            .and_then(|s| crate::bulletin::find(&s.bulletins, period))
+            .map(|b| b.path.clone())
+        else {
+            return;
+        };
+        let parsed = match crate::bulletin::read_pdf(Path::new(&path)) {
+            Ok(parsed) => parsed,
+            Err(error) => {
+                self.toast(format!("Lecture impossible : {error}."));
+                return;
+            }
+        };
+        if parsed.summary.is_empty() && parsed.mention.is_empty() && parsed.attendance.is_empty() {
+            self.toast("Aucune synthèse trouvée dans ce PDF : saisissez-la avec « Saisir ».");
+            return;
+        }
+        self.push_undo_snapshot();
+        if let Some(b) = self
+            .current_mut()
+            .and_then(|c| c.students.iter_mut().find(|s| s.id == student_id))
+            .and_then(|s| s.bulletins.iter_mut().find(|b| b.period == period))
+        {
+            b.summary = parsed.summary;
+            b.mention = parsed.mention;
+            b.attendance = parsed.attendance;
+        }
+        save(&self.data);
+        self.toast(format!("Synthèse du {period} relue."));
+    }
+
     fn open_bulletin_editor(&mut self, student_id: u64, period: &str) {
         let bulletin = self
             .current()
@@ -622,6 +713,9 @@ impl ClasseFacileApp {
             rows,
             general: text_of(bulletin.general),
             class_general: text_of(bulletin.class_general),
+            summary: bulletin.summary.clone(),
+            mention: bulletin.mention.clone(),
+            attendance: bulletin.attendance.clone(),
             error: String::new(),
         });
     }
@@ -634,7 +728,7 @@ impl ClasseFacileApp {
         let mut submit = false;
         Self::card(ui, |ui| {
             ui.label(
-                RichText::new(format!("Moyennes du {}", draft.period))
+                RichText::new(format!("Bulletin du {}", draft.period))
                     .size(16.0)
                     .family(theme::bold()),
             );
@@ -690,6 +784,33 @@ impl ClasseFacileApp {
                     .rows
                     .push((String::new(), String::new(), String::new()));
             }
+            ui.add_space(10.0);
+            ui.label(RichText::new("Synthèse du trimestre").family(theme::bold()));
+            let width = ui.available_width().min(520.0);
+            ui.add(
+                egui::TextEdit::multiline(&mut draft.summary)
+                    .hint_text("Appréciation globale du conseil de classe")
+                    .desired_rows(3)
+                    .desired_width(width),
+            );
+            egui::Grid::new("bulletin_synthesis")
+                .spacing([8.0, 4.0])
+                .show(ui, |ui| {
+                    ui.label("Mention");
+                    ui.add_sized(
+                        [width - 90.0, 24.0],
+                        egui::TextEdit::singleline(&mut draft.mention)
+                            .hint_text("Compliments, Encouragements…"),
+                    );
+                    ui.end_row();
+                    ui.label("Assiduité");
+                    ui.add_sized(
+                        [width - 90.0, 24.0],
+                        egui::TextEdit::singleline(&mut draft.attendance)
+                            .hint_text("Absences, retards"),
+                    );
+                    ui.end_row();
+                });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 if Self::accent_button(ui, "Enregistrer") {
@@ -741,10 +862,13 @@ impl ClasseFacileApp {
                             b.subjects = subjects;
                             b.general = general;
                             b.class_general = class_general;
+                            b.summary = draft.summary.trim().to_owned();
+                            b.mention = draft.mention.trim().to_owned();
+                            b.attendance = draft.attendance.trim().to_owned();
                         }
                     }
                     save(&self.data);
-                    self.toast("Moyennes enregistrées.");
+                    self.toast("Bulletin enregistré.");
                     close = true;
                 }
                 _ => draft.error = "Moyenne générale : un nombre de 0 à 20, ou vide.".into(),
@@ -922,5 +1046,90 @@ fn paint_radar(ui: &mut egui::Ui, width: f32, axes: &[String], series: &[Series]
         let bubble = egui::Rect::from_min_size(min, size);
         painter.rect_filled(bubble, 6.0, INK);
         painter.galley(bubble.min + Vec2::new(6.0, 4.0), galley, Color32::WHITE);
+    }
+}
+
+enum SynthesisAction {
+    Edit(String),
+    Reread(String),
+}
+
+fn pill(ui: &mut egui::Ui, text: &str, color: Color32, filled: bool) {
+    badge(ui, text, color, filled, 12.0);
+}
+
+/// Petite pastille de texte colorée, dessinée à la main : un label avec
+/// couleur de fond prend une hauteur de ligne bien plus grande que le texte.
+pub(crate) fn badge(ui: &mut egui::Ui, text: &str, color: Color32, filled: bool, size: f32) {
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        theme::bold_font(size),
+        if filled { Color32::WHITE } else { color },
+    );
+    let padding = Vec2::new(6.0, 2.0);
+    let (rect, _) = ui.allocate_exact_size(galley.size() + padding * 2.0, egui::Sense::hover());
+    ui.painter().rect_filled(
+        rect,
+        4.0,
+        if filled {
+            color
+        } else {
+            color.gamma_multiply(0.15)
+        },
+    );
+    ui.painter()
+        .galley(rect.min + padding, galley, Color32::WHITE);
+}
+
+fn synthesis_body(
+    ui: &mut egui::Ui,
+    b: &Bulletin,
+    dark: bool,
+    action: &mut Option<SynthesisAction>,
+    row_height: f32,
+) {
+    if !b.has_synthesis() {
+        ui.label(RichText::new("Pas de synthèse pour ce trimestre.").color(theme::muted(dark)));
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().interact_size.y = row_height;
+            let exists = Path::new(&b.path).is_file();
+            if ui
+                .add_enabled(exists, egui::Button::new("Relire le PDF"))
+                .on_hover_text("Chercher l’appréciation globale dans le bulletin")
+                .on_disabled_hover_text("Fichier introuvable sur cet ordinateur.")
+                .clicked()
+            {
+                *action = Some(SynthesisAction::Reread(b.period.clone()));
+            }
+            if ui.button("Saisir").clicked() {
+                *action = Some(SynthesisAction::Edit(b.period.clone()));
+            }
+        });
+        return;
+    }
+    if !b.mention.is_empty() || !b.attendance.is_empty() {
+        ui.horizontal(|ui| {
+            if !b.mention.is_empty() {
+                pill(ui, &b.mention, theme::accent(dark), false);
+            }
+            if !b.attendance.is_empty() {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(&b.attendance)
+                            .size(12.5)
+                            .color(theme::muted(dark)),
+                    )
+                    .wrap(),
+                );
+            }
+        });
+        ui.add_space(2.0);
+    }
+    if !b.summary.is_empty() {
+        ui.label(
+            RichText::new(&b.summary)
+                .size(14.5)
+                .color(theme::text(dark)),
+        );
     }
 }

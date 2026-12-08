@@ -59,6 +59,52 @@ pub(crate) struct Book {
     pub(crate) rally: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) note: String,
+    /// Étiquettes libres, en pratique les classes : « 6C », « 5e », « Rallye 6e »…
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) tags: Vec<String>,
+}
+
+impl Book {
+    pub(crate) fn has_tag(&self, tag: &str) -> bool {
+        let key = normalize(tag);
+        self.tags.iter().any(|t| normalize(t) == key)
+    }
+}
+
+/// Une étiquette propre : espaces réduits, 30 caractères au plus.
+pub(crate) fn clean_tag(tag: &str) -> String {
+    tag.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(30)
+        .collect()
+}
+
+/// Ajoute l'étiquette si elle n'y est pas déjà (sans tenir compte des
+/// majuscules ni des accents). Rend `true` si elle a été ajoutée.
+pub(crate) fn add_tag(tags: &mut Vec<String>, tag: &str) -> bool {
+    let tag = clean_tag(tag);
+    let key = normalize(&tag);
+    if key.is_empty() || tags.iter().any(|t| normalize(t) == key) {
+        return false;
+    }
+    tags.push(tag);
+    true
+}
+
+/// Ordre d'affichage des étiquettes : les nombres selon leur valeur
+/// (« 6A » avant « 10A »), puis l'alphabet.
+pub(crate) fn tag_order(a: &str, b: &str) -> std::cmp::Ordering {
+    let key = |s: &str| {
+        let s = normalize(s);
+        let digits: String = s.chars().take_while(|c| c.is_ascii_digit()).collect();
+        (
+            digits.parse::<u32>().unwrap_or(u32::MAX),
+            s[digits.len()..].to_owned(),
+        )
+    };
+    key(a).cmp(&key(b))
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -95,6 +141,61 @@ pub(crate) struct Borrower<'a> {
 }
 
 impl Library {
+    /// Toutes les étiquettes, avec le nombre de livres de chacune, triées.
+    pub(crate) fn tags(&self) -> Vec<(String, usize)> {
+        let mut tags: Vec<(String, usize)> = Vec::new();
+        for tag in self.books.iter().flat_map(|b| &b.tags) {
+            let key = normalize(tag);
+            match tags.iter_mut().find(|(t, _)| normalize(t) == key) {
+                Some((_, count)) => *count += 1,
+                None => tags.push((tag.clone(), 1)),
+            }
+        }
+        tags.sort_by(|a, b| tag_order(&a.0, &b.0));
+        tags
+    }
+
+    /// Pose (`on`) ou retire l'étiquette sur ces livres. Rend le nombre de
+    /// livres changés.
+    pub(crate) fn tag_books(&mut self, ids: &[u64], tag: &str, on: bool) -> usize {
+        let key = normalize(tag);
+        let mut changed = 0;
+        for book in self.books.iter_mut().filter(|b| ids.contains(&b.id)) {
+            let before = book.tags.len();
+            if on {
+                add_tag(&mut book.tags, tag);
+            } else {
+                book.tags.retain(|t| normalize(t) != key);
+            }
+            changed += usize::from(book.tags.len() != before);
+        }
+        changed
+    }
+
+    /// Renomme l'étiquette sur tous les livres (« 6C » devient « 5C » à la
+    /// rentrée) ; fusionne si la nouvelle existe déjà.
+    pub(crate) fn rename_tag(&mut self, old: &str, new: &str) {
+        let (old_key, new) = (normalize(old), clean_tag(new));
+        if normalize(&new).is_empty() {
+            return;
+        }
+        for book in &mut self.books {
+            if let Some(i) = book.tags.iter().position(|t| normalize(t) == old_key) {
+                book.tags.remove(i);
+                if !book.has_tag(&new) {
+                    book.tags.insert(i, new.clone());
+                }
+            }
+        }
+    }
+
+    pub(crate) fn remove_tag(&mut self, tag: &str) {
+        let key = normalize(tag);
+        for book in &mut self.books {
+            book.tags.retain(|t| normalize(t) != key);
+        }
+    }
+
     pub(crate) fn book(&self, id: u64) -> Option<&Book> {
         self.books.iter().find(|b| b.id == id)
     }
@@ -386,5 +487,40 @@ mod tests {
         let lib: Library = serde_json::from_str("{}").unwrap();
         assert_eq!(lib.loan_days, 21);
         assert_eq!(lib.next_id, 1);
+    }
+
+    #[test]
+    fn tags_by_class() {
+        let mut lib = Library::default();
+        let a = lib.add_book(Book {
+            title: "A".into(),
+            ..Default::default()
+        });
+        let b = lib.add_book(Book {
+            title: "B".into(),
+            ..Default::default()
+        });
+        assert_eq!(lib.tag_books(&[a, b], " 6C ", true), 2);
+        // Même étiquette à la casse près : pas de doublon.
+        assert_eq!(lib.tag_books(&[a], "6c", true), 0);
+        lib.tag_books(&[b], "10A", true);
+        lib.tag_books(&[a], "5A", true);
+        assert_eq!(
+            lib.tags(),
+            [("5A".into(), 1), ("6C".into(), 2), ("10A".into(), 1)]
+        );
+        assert!(lib.book(a).unwrap().has_tag("6C"));
+        // À la rentrée, les 6C passent en 5C ; « 5A » fusionne avec un existant.
+        lib.rename_tag("6c", "5C");
+        lib.rename_tag("10A", "5A");
+        assert_eq!(lib.book(a).unwrap().tags, ["5C", "5A"]);
+        assert_eq!(lib.book(b).unwrap().tags, ["5C", "5A"]);
+        assert_eq!(lib.tag_books(&[a, b], "5a", false), 2);
+        lib.remove_tag("5C");
+        assert!(lib.tags().is_empty());
+        let mut tags = vec![];
+        assert!(!add_tag(&mut tags, "   "));
+        assert!(add_tag(&mut tags, "Rallye   6e"));
+        assert_eq!(tags, ["Rallye 6e"]);
     }
 }
