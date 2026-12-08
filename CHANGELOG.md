@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.16.0] - 2026-12-08
+
 ### Ajouté
 
 - **Synthèse du trimestre** sous le graphique en araignée (Réunion parents) :
@@ -362,6 +364,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.16.0]: https://github.com/Sousoute/classe-facile/compare/v1.15.1...v1.16.0
 [1.15.1]: https://github.com/Sousoute/classe-facile/compare/v1.15.0...v1.15.1
 [1.15.0]: https://github.com/Sousoute/classe-facile/compare/v1.14.0...v1.15.0
 [1.14.0]: https://github.com/Sousoute/classe-facile/compare/v1.13.0...v1.14.0
