@@ -1426,7 +1426,7 @@ fn plural(n: usize) -> &'static str {
 }
 
 /// Case à cocher dessinée sur la couverture, en mode sélection.
-fn paint_check(ui: &egui::Ui, cover: egui::Rect, checked: bool, accent: Color32) {
+pub(crate) fn paint_check(ui: &egui::Ui, cover: egui::Rect, checked: bool, accent: Color32) {
     let center = cover.right_top() + Vec2::new(-16.0, 16.0);
     let painter = ui.painter();
     if checked {

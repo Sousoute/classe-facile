@@ -7,6 +7,15 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Banque de la classe (nouvel onglet « Banque ») : un porte-monnaie par élève, crédité ou débité avec un motif (Participation, Entraide, Bavardage…), jamais en dessous de zéro.
+- Gain pour toute la classe ou pour des élèves choisis ; absents du jour mis de côté (la liste se vide le lendemain).
+- Magasin de récompenses modifiable : « Acheter » ne propose que les élèves présents qui ont assez.
+- Coffre-fort collectif avec objectif, euro collectif, dons des élèves, élève mystère et historique.
+- Fiche de chaque élève : solde, bilan de la semaine, motifs les plus fréquents, derniers mouvements.
+- Motifs modifiables, retraits désactivables, remise à zéro ; tout s'annule avec « Annuler ».
+
 ## [1.18.1] - 2026-12-08
 
 ### Corrigé

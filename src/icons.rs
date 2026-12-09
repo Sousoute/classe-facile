@@ -13,6 +13,7 @@ pub enum Icon {
     Book,
     Library,
     Radar,
+    Bank,
     Settings,
     Undo,
     Redo,
@@ -116,6 +117,13 @@ pub fn paint(painter: &egui::Painter, rect: Rect, which: Icon, color: Color32) {
                 line(&[(12.0, 12.5), at(k, 9.5)]);
             }
             closed(&[at(0, 7.0), at(1, 4.5), at(2, 7.5), at(3, 3.5), at(4, 6.0)]);
+        }
+        Icon::Bank => {
+            // Une pièce marquée du signe euro.
+            circle(12.0, 12.0, 9.0);
+            arc(13.2, 12.0, 4.6, 0.85, TAU - 0.85);
+            line(&[(6.6, 10.6), (12.6, 10.6)]);
+            line(&[(6.6, 13.4), (12.6, 13.4)]);
         }
         Icon::Settings => {
             circle(12.0, 12.0, 3.0);

@@ -79,6 +79,7 @@ impl ClasseFacileApp {
                     (Page::Roulette, Icon::Wheel, "Roulette"),
                     (Page::Qcm, Icon::Book, "QCM & rallye"),
                     (Page::Bibliotheque, Icon::Library, "Bibliothèque"),
+                    (Page::Banque, Icon::Bank, "Banque"),
                     (Page::Reunion, Icon::Radar, "Réunion parents"),
                 ] {
                     if Self::nav_item(ui, icon, label, self.page == page).clicked() {
@@ -426,6 +427,7 @@ impl ClasseFacileApp {
                         Page::Roulette => self.wheel_page(ui),
                         Page::Qcm => self.quiz_page(ui),
                         Page::Bibliotheque => self.library_page(ui),
+                        Page::Banque => self.bank_page(ui),
                         Page::Reunion => self.meeting_page(ui),
                     });
             });

@@ -6,6 +6,7 @@
 )]
 
 mod app;
+mod bank;
 mod bulletin;
 mod desktop;
 mod export;

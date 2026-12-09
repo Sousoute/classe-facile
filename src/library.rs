@@ -435,7 +435,7 @@ pub(crate) fn parse_date(iso: &str) -> Option<i64> {
     ((1..=12).contains(&m) && (1..=31).contains(&d)).then(|| days_from_civil(y, m, d))
 }
 
-fn format_iso(days: i64) -> String {
+pub(crate) fn format_iso(days: i64) -> String {
     let (y, m, d) = civil_from_days(days);
     format!("{y:04}-{m:02}-{d:02}")
 }

@@ -12,6 +12,7 @@ use std::{
     thread,
 };
 
+mod bank;
 mod gradebook;
 mod grades;
 mod home;
@@ -73,6 +74,7 @@ pub(crate) enum Page {
     Qcm,
     Roulette,
     Bibliotheque,
+    Banque,
     Reunion,
 }
 #[derive(Default)]
@@ -186,6 +188,8 @@ pub(crate) struct ClasseFacileApp {
     lend_student: Option<u64>,
     /// Livre pour lequel la classe du prêt a été choisie d'après ses étiquettes.
     lend_for: Option<u64>,
+    /// Écran Banque : onglet, sélection, élève ouvert…
+    bank_ui: bank::BankUi,
     /// Évaluation par grille ouverte : (évaluation, élève).
     rubric_eval: Option<(usize, u64)>,
     /// Réunion parents : élève affiché, trimestres tracés, moyenne de classe,
@@ -327,6 +331,7 @@ impl Default for ClasseFacileApp {
             lend_class: usize::MAX,
             lend_student: None,
             lend_for: None,
+            bank_ui: Default::default(),
             rubric_eval: None,
             meeting_student: None,
             meeting_shown: [true; 3],
