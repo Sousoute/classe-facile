@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.19.0" date="2026-12-09">
+      <description><p>Banque de la classe : porte-monnaie des élèves avec motifs, magasin de récompenses, coffre-fort collectif, absents du jour, historique par élève et musique choisie jouée en boucle dans l’onglet.</p></description>
+    </release>
     <release version="1.18.1" date="2026-12-08">
       <description><p>Thème sombre : noms des élèves et chiffres lisibles, boutons d’accès rapide foncés, thème mémorisé d’une ouverture à l’autre.</p></description>
     </release>

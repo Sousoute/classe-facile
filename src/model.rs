@@ -31,6 +31,17 @@ pub(crate) struct Data {
     /// Thème sombre, gardé d'une séance à l'autre.
     #[serde(default)]
     pub(crate) dark_theme: bool,
+    /// Musique jouée en boucle dans l'onglet Banque (copie locale du fichier).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) bank_music: Option<String>,
+    #[serde(default = "default_true")]
+    pub(crate) bank_music_on: bool,
+    #[serde(default = "default_music_volume")]
+    pub(crate) bank_music_volume: f32,
+}
+
+fn default_music_volume() -> f32 {
+    0.5
 }
 
 /// Ordre des élèves : par nom de famille, par prénom, ou dans l'ordre où ils
@@ -79,6 +90,9 @@ pub(crate) struct Classroom {
     pub(crate) wheel_excluded_ids: Vec<u64>,
     #[serde(default = "default_desk_id")]
     pub(crate) next_desk_id: u64,
+    /// Banque de la classe : porte-monnaie, magasin, coffre.
+    #[serde(default)]
+    pub(crate) bank: crate::bank::Bank,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Student {
@@ -438,6 +452,9 @@ impl Default for Data {
             rubrics: crate::rubric::default_rubrics(),
             student_order: StudentOrder::Added,
             dark_theme: false,
+            bank_music: None,
+            bank_music_on: true,
+            bank_music_volume: default_music_volume(),
         }
     }
 }
@@ -820,6 +837,7 @@ pub(crate) fn remove_student_records(
         .appreciations
         .retain(|appreciation| appreciation.student_id != student_id);
     class.wheel_excluded_ids.retain(|&id| id != student_id);
+    class.bank.forget_student(student_id);
     for plan in &mut class.plans {
         for id in &mut plan.student_ids {
             if *id == Some(student_id) {
@@ -880,6 +898,7 @@ impl Classroom {
             quiz_folders: vec![],
             wheel_excluded_ids: vec![],
             next_desk_id: 1,
+            bank: Default::default(),
         }
     }
 }

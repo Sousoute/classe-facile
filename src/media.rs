@@ -171,6 +171,30 @@ pub(crate) fn store_audio(source: &Path) -> Result<(String, Option<f32>), String
     Ok((target.to_string_lossy().into_owned(), seconds))
 }
 
+/// Formats lus par le lecteur de musique de la banque.
+pub(crate) const MUSIC_EXTENSIONS: [&str; 5] = ["mp3", "m4a", "ogg", "wav", "flac"];
+
+/// Recopie la musique de la banque dans le dossier de l'application : elle
+/// reste disponible même si l'original est déplacé ou effacé.
+pub(crate) fn store_music(source: &Path) -> Result<String, String> {
+    let ext = extension(source);
+    if !MUSIC_EXTENSIONS.contains(&ext.as_str()) {
+        return Err(format!(
+            "format non pris en charge (formats acceptés : {})",
+            MUSIC_EXTENSIONS.join(", ")
+        ));
+    }
+    let size = fs::metadata(source).map_err(|e| e.to_string())?.len();
+    if size > 3 * MAX_AUDIO_BYTES {
+        return Err("fichier trop lourd (60 Mo au maximum)".into());
+    }
+    let folder = media_dir();
+    fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let target = folder.join(unique_name("musique", &ext));
+    fs::copy(source, &target).map_err(|e| e.to_string())?;
+    Ok(target.to_string_lossy().into_owned())
+}
+
 /// Taille maximale d'un LSU joint.
 /// Un livret scolaire numérisé depuis le CP peut être lourd.
 const MAX_PDF_BYTES: u64 = 60 * 1024 * 1024;

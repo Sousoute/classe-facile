@@ -7,6 +7,18 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.19.0] - 2026-12-09
+
+### Ajouté
+
+- Banque de la classe (nouvel onglet « Banque ») : un porte-monnaie par élève, crédité ou débité avec un motif (Participation, Entraide, Bavardage…), jamais en dessous de zéro.
+- Gain pour toute la classe ou pour des élèves choisis ; absents du jour mis de côté (la liste se vide le lendemain).
+- Magasin de récompenses modifiable : « Acheter » ne propose que les élèves présents qui ont assez.
+- Coffre-fort collectif avec objectif, euro collectif, dons des élèves, élève mystère et historique.
+- Fiche de chaque élève : solde, bilan de la semaine, motifs les plus fréquents, derniers mouvements.
+- Motifs modifiables, retraits désactivables, remise à zéro ; tout s'annule avec « Annuler ».
+- Musique de la banque : un morceau choisi sur l'ordinateur (MP3, M4A, OGG, WAV, FLAC) joue en boucle tant que l'onglet Banque est ouvert, avec volume réglable et case « Musique » pour couper.
+
 ## [1.18.1] - 2026-12-08
 
 ### Corrigé
@@ -425,6 +437,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.19.0]: https://github.com/Sousoute/classe-facile/compare/v1.18.1...v1.19.0
 [1.18.1]: https://github.com/Sousoute/classe-facile/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/Sousoute/classe-facile/compare/v1.17.1...v1.18.0
 [1.17.1]: https://github.com/Sousoute/classe-facile/compare/v1.17.0...v1.17.1

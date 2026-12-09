@@ -6,6 +6,7 @@
 )]
 
 mod app;
+mod bank;
 mod bulletin;
 mod desktop;
 mod export;
@@ -13,6 +14,7 @@ mod icons;
 mod library;
 mod media;
 mod model;
+mod music;
 mod plan;
 mod portal;
 mod rubric;
