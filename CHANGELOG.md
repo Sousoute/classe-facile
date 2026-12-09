@@ -7,6 +7,10 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Seule la version Linux (AppImage) est désormais publiée : la version Mac (DMG) n'est plus construite.
+
 ## [1.20.0] - 2026-12-09
 
 ### Ajouté
