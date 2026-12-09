@@ -16,6 +16,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 ### Modifié
 
 - QCM : le bouton « Importer un QCM (JSON) » est visible directement dans la liste, au lieu d'être caché dans « Plus » ; ce menu s'appelle désormais « Dossiers ».
+- Seule la version Linux (AppImage) est désormais publiée : la version Mac (DMG) n'est plus construite.
 
 ## [1.19.0] - 2026-12-09
 
