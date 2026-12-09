@@ -801,11 +801,14 @@ impl ClasseFacileApp {
                             }
                         });
                 }
-                ui.menu_button("Plus", |ui| {
-                    if ui.button("Importer un QCM (JSON)").clicked() {
-                        self.import_quiz_json();
-                    }
-                    ui.separator();
+                if ui
+                    .button("Importer un QCM (JSON)")
+                    .on_hover_text("Un fichier peut contenir un QCM ou une liste de QCM")
+                    .clicked()
+                {
+                    self.import_quiz_json();
+                }
+                ui.menu_button("Dossiers", |ui| {
                     if ui.button("Créer un dossier").clicked() {
                         self.new_quiz_folder.clear();
                         self.show_new_quiz_folder = true;
@@ -976,16 +979,59 @@ impl ClasseFacileApp {
                             |ui| {
                                 ui.set_min_width(columns.title);
                                 ui.spacing_mut().item_spacing.y = 2.0;
-                                let title = ui.add(
-                                    egui::Label::new(
-                                        RichText::new(&quiz.title)
-                                            .size(14.5)
-                                            .family(theme::bold())
-                                            .color(theme::text(dark)),
+                                let title = if let Some((id, text)) =
+                                    self.quiz_renaming.as_mut().filter(|(id, _)| *id == quiz.id)
+                                {
+                                    let id = *id;
+                                    // Entrée validée avant que le champ ne la consomme.
+                                    let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                                    let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
+                                    let mut output = egui::TextEdit::singleline(text)
+                                        .font(theme::bold_font(14.5))
+                                        .desired_width(columns.title - 8.0)
+                                        .show(ui);
+                                    let field = output.response.response.clone();
+                                    if !field.has_focus() && !field.lost_focus() {
+                                        // Ouverture : tout le titre est sélectionné, la frappe le remplace.
+                                        field.request_focus();
+                                        let all = egui::text::CCursorRange::two(
+                                            egui::text::CCursor::new(0),
+                                            egui::text::CCursor::new(text.chars().count()),
+                                        );
+                                        output.state.cursor.set_char_range(Some(all));
+                                        output.state.store(ui.ctx(), field.id);
+                                        ui.ctx().request_repaint();
+                                    }
+                                    let new_title = text.trim().to_owned();
+                                    if escape {
+                                        self.quiz_renaming = None;
+                                    } else if enter || field.lost_focus() {
+                                        self.quiz_renaming = None;
+                                        if !new_title.is_empty() && new_title != quiz.title {
+                                            self.push_undo_snapshot();
+                                            if let Some(q) = self.current_mut().and_then(|c| {
+                                                c.quizzes.iter_mut().find(|q| q.id == id)
+                                            }) {
+                                                q.title = new_title.clone();
+                                            }
+                                            save(&self.data);
+                                            self.toast(format!("QCM renommé : « {new_title} »."));
+                                        }
+                                    }
+                                    field
+                                } else {
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(&quiz.title)
+                                                .size(14.5)
+                                                .family(theme::bold())
+                                                .color(theme::text(dark)),
+                                        )
+                                        .selectable(false)
+                                        .sense(egui::Sense::click())
+                                        .truncate(),
                                     )
-                                    .sense(egui::Sense::click())
-                                    .truncate(),
-                                );
+                                };
                                 let mut meta = format!(
                                     "{question_count} question{}",
                                     if question_count > 1 { "s" } else { "" }
@@ -1013,10 +1059,19 @@ impl ClasseFacileApp {
                             },
                         )
                         .inner;
-                    if title
-                        .on_hover_text("Afficher les réponses et les réglages")
-                        .clicked()
-                    {
+                    let renaming = self.quiz_renaming.as_ref().is_some_and(|r| r.0 == quiz.id);
+                    let title = if renaming {
+                        title
+                    } else {
+                        title.on_hover_text(
+                            "Afficher les réponses et les réglages · double-clic pour renommer",
+                        )
+                    };
+                    if !renaming && title.double_clicked() {
+                        // Le premier clic a ouvert ou fermé la fiche : on revient comme avant.
+                        self.quiz_expanded = if expanded { None } else { Some(quiz.id) };
+                        self.quiz_renaming = Some((quiz.id, quiz.title.clone()));
+                    } else if !renaming && title.clicked() {
                         self.quiz_expanded = if expanded { None } else { Some(quiz.id) };
                     }
                     ui.allocate_ui_with_layout(
@@ -1094,6 +1149,9 @@ impl ClasseFacileApp {
                             if ui.button("Aperçu côté élève").clicked() {
                                 *preview_quiz = Some(i);
                                 self.quiz_expanded = Some(quiz.id);
+                            }
+                            if ui.button("Renommer").clicked() {
+                                self.quiz_renaming = Some((quiz.id, quiz.title.clone()));
                             }
                             ui.separator();
                             if ui.button("Exporter en JSON").clicked() {

@@ -7,6 +7,16 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.20.0] - 2026-12-09
+
+### Ajouté
+
+- QCM : renommer un QCM (double-clic sur son titre, ou « ⋯ » → « Renommer »). Entrée valide, Échap annule.
+
+### Modifié
+
+- QCM : le bouton « Importer un QCM (JSON) » est visible directement dans la liste, au lieu d'être caché dans « Plus » ; ce menu s'appelle désormais « Dossiers ».
+
 ## [1.19.0] - 2026-12-09
 
 ### Ajouté
@@ -437,6 +447,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.20.0]: https://github.com/Sousoute/classe-facile/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/Sousoute/classe-facile/compare/v1.18.1...v1.19.0
 [1.18.1]: https://github.com/Sousoute/classe-facile/compare/v1.18.0...v1.18.1
 [1.18.0]: https://github.com/Sousoute/classe-facile/compare/v1.17.1...v1.18.0
