@@ -190,6 +190,7 @@ impl ClasseFacileApp {
                     }
                 });
                 self.meeting_bank(ui, student_id);
+                self.meeting_national(ui, student_id);
             });
         } else {
             self.meeting_body(ui, student_id, &bulletins, &comment);
@@ -594,6 +595,7 @@ impl ClasseFacileApp {
                 }
             }
             self.meeting_bank(ui, student_id);
+            self.meeting_national(ui, student_id);
         });
     }
 

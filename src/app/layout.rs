@@ -5,7 +5,7 @@ impl ClasseFacileApp {
     fn nav_item(ui: &mut egui::Ui, icon: Icon, label: &str, selected: bool) -> egui::Response {
         let dark = ui.visuals().dark_mode;
         let (rect, response) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), 42.0), egui::Sense::click());
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), egui::Sense::click());
         let fill = if selected {
             theme::selected_fill(dark)
         } else if response.hovered() {
@@ -81,6 +81,7 @@ impl ClasseFacileApp {
                     (Page::Bibliotheque, Icon::Library, "Bibliothèque"),
                     (Page::Banque, Icon::Bank, "Banque"),
                     (Page::Minuteur, Icon::Timer, "Minuteur"),
+                    (Page::Evaluations, Icon::Levels, "Évaluations nationales"),
                     (Page::Reunion, Icon::Radar, "Réunion parents"),
                 ] {
                     // Minuteur en marche : le temps restant reste visible partout.
@@ -442,6 +443,7 @@ impl ClasseFacileApp {
                         Page::Bibliotheque => self.library_page(ui),
                         Page::Banque => self.bank_page(ui),
                         Page::Minuteur => self.timer_page(ui),
+                        Page::Evaluations => self.national_page(ui),
                         Page::Reunion => self.meeting_page(ui),
                     });
             });

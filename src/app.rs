@@ -19,6 +19,7 @@ mod home;
 mod layout;
 mod library;
 mod meeting;
+mod national;
 mod portal_ui;
 mod quiz;
 mod quiz_media;
@@ -77,6 +78,7 @@ pub(crate) enum Page {
     Bibliotheque,
     Banque,
     Minuteur,
+    Evaluations,
     Reunion,
 }
 #[derive(Default)]
@@ -237,6 +239,7 @@ pub(crate) struct ClasseFacileApp {
     quiz_renaming: Option<(u64, String)>,
     /// Réunion parents : retraits de la banque montrés.
     meeting_bank_losses: Option<u64>,
+    national: national::NationalUi,
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
     wheel_winner_id: Option<u64>,
@@ -375,6 +378,7 @@ impl Default for ClasseFacileApp {
             quiz_expanded: None,
             quiz_renaming: None,
             meeting_bank_losses: None,
+            national: Default::default(),
             textures: vec![],
             wheel_spin: None,
             wheel_winner_id: None,

@@ -213,6 +213,14 @@ pub(crate) fn store_bulletin(source: &Path, student_id: u64) -> Result<String, S
     store_pdf_in(source, &format!("bulletin-{student_id}"), &folder)
 }
 
+/// Recopie une fiche d'évaluations nationales (PDF) sous `evaluations/`.
+pub(crate) fn store_national(source: &Path) -> Result<String, String> {
+    let folder = directories::BaseDirs::new()
+        .map(|dirs| dirs.data_dir().join("classe-facile/evaluations"))
+        .unwrap_or_else(|| PathBuf::from("classe-facile/evaluations"));
+    store_pdf_in(source, "evaluations", &folder)
+}
+
 pub(crate) fn lsu_dir() -> PathBuf {
     directories::BaseDirs::new()
         .map(|dirs| dirs.data_dir().join("classe-facile/lsu"))

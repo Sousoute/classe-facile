@@ -260,6 +260,7 @@ impl ClasseFacileApp {
                                         comment,
                                         lsu,
                                         bulletins,
+                                        national: Vec::new(),
                                     });
                                 }
                             }

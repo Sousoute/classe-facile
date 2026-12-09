@@ -7,6 +7,16 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Évaluations nationales (nouvel onglet) : résultats de début de 6e en français et en mathématiques, domaine par domaine. Import des fiches individuelles scannées en PDF (un fichier par élève ou toute la classe dans un seul fichier) : les barres sont mesurées sur l'image, la matière, l'année et l'élève sont reconnus dans le texte du scan, et tout se vérifie avant d'enregistrer (les barres posées sur une limite sont signalées). Saisie et correction à la main en cliquant dans la barre.
+- Vue de la classe : une barre par domaine répartit les élèves en « À besoins », « Fragile », « Satisfaisant » ; un clic sur une couleur donne la liste des élèves, prête pour des groupes de besoin. Tableau élève par élève avec une mini-barre par domaine.
+- Réunion parents : la fiche de l'élève s'affiche, dessinée comme celle du ministère.
+
+### Modifié
+
+- Barre de gauche un peu plus serrée pour accueillir le nouvel onglet.
+
 ## [1.21.0] - 2026-12-09
 
 ### Ajouté

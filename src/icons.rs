@@ -15,6 +15,7 @@ pub enum Icon {
     Radar,
     Bank,
     Timer,
+    Levels,
     Settings,
     Undo,
     Redo,
@@ -118,6 +119,13 @@ pub fn paint(painter: &egui::Painter, rect: Rect, which: Icon, color: Color32) {
                 line(&[(12.0, 12.5), at(k, 9.5)]);
             }
             closed(&[at(0, 7.0), at(1, 4.5), at(2, 7.5), at(3, 3.5), at(4, 6.0)]);
+        }
+        Icon::Levels => {
+            // Trois barres de longueurs inégales sur un axe, comme sur la fiche.
+            line(&[(3.5, 3.0), (3.5, 21.0)]);
+            rounded(3.5, 4.5, 17.0, 8.5, 1.5);
+            rounded(3.5, 10.0, 10.0, 14.0, 1.5);
+            rounded(3.5, 15.5, 20.5, 19.5, 1.5);
         }
         Icon::Bank => {
             // Une pièce marquée du signe euro.
