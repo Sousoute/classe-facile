@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.21.0" date="2026-12-09">
+      <description><p>Minuteur projetable (disque qui se vide, durées toutes prêtes, ±1 min, plein écran, carillon de fin) et Banque de la classe affichée dans la réunion parents, retraits masqués par défaut.</p></description>
+    </release>
     <release version="1.20.0" date="2026-12-09">
       <description><p>QCM : renommer un QCM (double-clic sur le titre ou menu « ⋯ »), bouton « Importer un QCM (JSON) » visible directement dans la liste.</p></description>
     </release>

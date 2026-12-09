@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.21.0] - 2026-12-09
+
 ### Ajouté
 
 - Minuteur projetable (nouvel onglet) : un disque rouge qui se vide comme un minuteur de classe, durées toutes prêtes (1 à 30 min) ou au choix, ±1 min en cours de route, chiffres masquables, carillon de fin. « Projeter » passe en plein écran sans la barre de gauche (Échap pour revenir) ; Espace lance ou met en pause. Le temps restant reste visible dans la barre de gauche quand on change d'onglet.
@@ -456,6 +458,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.21.0]: https://github.com/Sousoute/classe-facile/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/Sousoute/classe-facile/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/Sousoute/classe-facile/compare/v1.18.1...v1.19.0
 [1.18.1]: https://github.com/Sousoute/classe-facile/compare/v1.18.0...v1.18.1
