@@ -80,8 +80,17 @@ impl ClasseFacileApp {
                     (Page::Qcm, Icon::Book, "QCM & rallye"),
                     (Page::Bibliotheque, Icon::Library, "Bibliothèque"),
                     (Page::Banque, Icon::Bank, "Banque"),
+                    (Page::Minuteur, Icon::Timer, "Minuteur"),
                     (Page::Reunion, Icon::Radar, "Réunion parents"),
                 ] {
+                    // Minuteur en marche : le temps restant reste visible partout.
+                    let running;
+                    let label = if page == Page::Minuteur && self.timer.is_running() {
+                        running = format!("Minuteur · {}", self.timer.clock());
+                        running.as_str()
+                    } else {
+                        label
+                    };
                     if Self::nav_item(ui, icon, label, self.page == page).clicked() {
                         self.page = page;
                     }
@@ -254,6 +263,7 @@ impl ClasseFacileApp {
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Y)) {
             self.redo();
         }
+        self.tick_timer(&ctx);
         theme::apply(&ctx, self.dark_theme);
         // egui clears unpainted panel gaps with the renderer's black clear color.
         // Paint the whole client area first so stale panel geometry cannot leave a black strip.
@@ -268,7 +278,9 @@ impl ClasseFacileApp {
             CornerRadius::ZERO,
             background,
         );
-        self.sidebar(root_ui);
+        if !(self.timer.projection && self.page == Page::Minuteur) {
+            self.sidebar(root_ui);
+        }
         if self.settings_open {
             egui::Window::new("Paramètres et protection des données").collapsible(false).resizable(true).show(&ctx,|ui|{if ui.checkbox(&mut self.dark_theme,"Thème sombre").changed(){self.data.dark_theme=self.dark_theme;save(&self.data);}ui.separator();self.voice_settings(ui);ui.separator();ui.label(RichText::new("Chiffrement optionnel du fichier de données").family(theme::bold()));if secure_store_exists(){ui.label("La sauvegarde chiffrée est active; un mot de passe sera demandé au prochain démarrage.");ui.label("⚠ Perdre ce mot de passe rendra les données irrécupérables.");ui.add(egui::TextEdit::singleline(&mut self.password_disable_confirm).password(true).hint_text("Mot de passe actuel pour désactiver"));if ui.button("Désactiver le chiffrement (créer une copie JSON)").clicked(){let encrypted=fs::read(secure_store_path()).ok();let has_password=store_password().lock().ok().is_some_and(|p|p.is_some());if let Some(bytes)=encrypted.filter(|_|has_password){if let Some(plain)=decrypt_store(&bytes,self.password_disable_confirm.as_bytes()){let temp=data_path().with_extension("json.tmp");if fs::write(&temp,plain).is_ok()&&fs::rename(temp,data_path()).is_ok(){let _=fs::remove_file(secure_store_path());if let Ok(mut saved)=store_password().lock(){*saved=None;}self.password_disable_confirm.clear();self.encryption_enabled=false;self.secure_message="Une copie JSON non chiffrée est maintenant active.".into();}else{self.secure_message="Impossible d’écrire le fichier JSON en clair.".into();}}else{self.secure_message="Mot de passe incorrect.".into();}}else{self.secure_message="Mot de passe incorrect ou fichier indisponible.".into();}}}else{ui.label("Le mot de passe ne peut pas être récupéré. Conservez-le avant activation.");ui.add(egui::TextEdit::singleline(&mut self.password_first).password(true).hint_text("Mot de passe (10 caractères minimum)"));ui.add(egui::TextEdit::singleline(&mut self.password_confirm).password(true).hint_text("Confirmer le mot de passe"));if ui.button("Activer le chiffrement").clicked(){self.save_encrypted();}}
             ui.separator();ui.label(RichText::new("Effacer les données personnelles d’un élève").family(theme::bold()));let names=self.current().map(|c|c.students.iter().map(|s|format!("{} {}",s.first,s.last)).collect::<Vec<_>>()).unwrap_or_default();if let Some(index)=self.erase_student_pending{ui.label(format!("Confirmez l’effacement complet de {} ?",names.get(index).map(String::as_str).unwrap_or("cet élève")));ui.horizontal(|ui|{if ui.button("Annuler").clicked(){self.erase_student_pending=None;}if ui.button("Effacer définitivement").clicked(){self.student_erase_confirmed=true;}});if self.student_erase_confirmed{self.erase_student_personal_data(index);}}else{egui::ComboBox::from_id_salt("erase_student").selected_text("Choisir un élève à effacer…").show_ui(ui,|ui|{for (i,name) in names.iter().enumerate(){if ui.selectable_label(false,name).clicked(){self.erase_student_pending=Some(i);}}});}
@@ -429,6 +441,7 @@ impl ClasseFacileApp {
                         Page::Qcm => self.quiz_page(ui),
                         Page::Bibliotheque => self.library_page(ui),
                         Page::Banque => self.bank_page(ui),
+                        Page::Minuteur => self.timer_page(ui),
                         Page::Reunion => self.meeting_page(ui),
                     });
             });

@@ -38,6 +38,16 @@ pub(crate) struct Data {
     pub(crate) bank_music_on: bool,
     #[serde(default = "default_music_volume")]
     pub(crate) bank_music_volume: f32,
+    /// Dernière durée choisie pour le minuteur, en secondes.
+    #[serde(default = "default_timer_seconds")]
+    pub(crate) timer_seconds: u32,
+    /// Petit carillon quand le minuteur arrive à zéro.
+    #[serde(default = "default_true")]
+    pub(crate) timer_sound: bool,
+}
+
+fn default_timer_seconds() -> u32 {
+    300
 }
 
 fn default_music_volume() -> f32 {
@@ -455,6 +465,8 @@ impl Default for Data {
             bank_music: None,
             bank_music_on: true,
             bank_music_volume: default_music_volume(),
+            timer_seconds: default_timer_seconds(),
+            timer_sound: true,
         }
     }
 }

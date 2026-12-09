@@ -7,6 +7,11 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Minuteur projetable (nouvel onglet) : un disque rouge qui se vide comme un minuteur de classe, durées toutes prêtes (1 à 30 min) ou au choix, ±1 min en cours de route, chiffres masquables, carillon de fin. « Projeter » passe en plein écran sans la barre de gauche (Échap pour revenir) ; Espace lance ou met en pause. Le temps restant reste visible dans la barre de gauche quand on change d'onglet.
+- Réunion parents : la Banque de la classe s'affiche sous le bulletin (ou à sa place s'il n'y en a pas) : euros gagnés, solde, récompenses et motifs de gain. Les retraits sont masqués par défaut ; une case les montre pour l'élève en cours seulement.
+
 ### Modifié
 
 - Seule la version Linux (AppImage) est désormais publiée : la version Mac (DMG) n'est plus construite.

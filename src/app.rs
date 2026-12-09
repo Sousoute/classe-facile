@@ -26,6 +26,7 @@ mod roulette;
 mod rubrics;
 mod seating;
 mod students;
+mod timer;
 
 pub(crate) fn discover_lan_ip() -> String {
     std::net::UdpSocket::bind("0.0.0.0:0")
@@ -75,6 +76,7 @@ pub(crate) enum Page {
     Roulette,
     Bibliotheque,
     Banque,
+    Minuteur,
     Reunion,
 }
 #[derive(Default)]
@@ -192,6 +194,8 @@ pub(crate) struct ClasseFacileApp {
     bank_ui: bank::BankUi,
     /// Musique de l'onglet Banque.
     music: crate::music::Music,
+    /// Minuteur de séance (continue de tourner sur les autres pages).
+    timer: timer::Timer,
     /// Évaluation par grille ouverte : (évaluation, élève).
     rubric_eval: Option<(usize, u64)>,
     /// Réunion parents : élève affiché, trimestres tracés, moyenne de classe,
@@ -231,6 +235,8 @@ pub(crate) struct ClasseFacileApp {
     quiz_expanded: Option<u64>,
     /// QCM en cours de renommage : (identifiant, nouveau titre).
     quiz_renaming: Option<(u64, String)>,
+    /// Réunion parents : retraits de la banque montrés.
+    meeting_bank_losses: Option<u64>,
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
     wheel_winner_id: Option<u64>,
@@ -337,6 +343,7 @@ impl Default for ClasseFacileApp {
             lend_for: None,
             bank_ui: Default::default(),
             music: Default::default(),
+            timer: Default::default(),
             rubric_eval: None,
             meeting_student: None,
             meeting_shown: [true; 3],
@@ -367,6 +374,7 @@ impl Default for ClasseFacileApp {
             quiz_filter: QuizFilter::All,
             quiz_expanded: None,
             quiz_renaming: None,
+            meeting_bank_losses: None,
             textures: vec![],
             wheel_spin: None,
             wheel_winner_id: None,

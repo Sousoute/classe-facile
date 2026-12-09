@@ -14,6 +14,7 @@ pub enum Icon {
     Library,
     Radar,
     Bank,
+    Timer,
     Settings,
     Undo,
     Redo,
@@ -124,6 +125,13 @@ pub fn paint(painter: &egui::Painter, rect: Rect, which: Icon, color: Color32) {
             arc(13.2, 12.0, 4.6, 0.85, TAU - 0.85);
             line(&[(6.6, 10.6), (12.6, 10.6)]);
             line(&[(6.6, 13.4), (12.6, 13.4)]);
+        }
+        Icon::Timer => {
+            // Un chronomètre : cadran, bouton et aiguille.
+            circle(12.0, 13.5, 8.0);
+            line(&[(10.0, 2.5), (14.0, 2.5)]);
+            line(&[(12.0, 2.5), (12.0, 5.5)]);
+            line(&[(12.0, 13.5), (15.5, 10.0)]);
         }
         Icon::Settings => {
             circle(12.0, 12.0, 3.0);

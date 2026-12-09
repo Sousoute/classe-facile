@@ -2,10 +2,12 @@
 //!
 //! La sortie son n'est ouverte qu'au premier morceau joué : sans musique
 //! choisie, l'application ne touche jamais à la carte son.
+use rodio::source::{SineWave, Source};
 use rodio::{Decoder, OutputStream, OutputStreamBuilder, Sink};
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 #[derive(Default)]
 pub(crate) struct Music {
@@ -63,6 +65,29 @@ impl Music {
             sink.stop();
         }
         self.playing = None;
+    }
+
+    /// Petit carillon de fin (trois notes douces), joué par-dessus le reste.
+    pub(crate) fn chime(&mut self) {
+        if self.stream.is_none() {
+            let Ok(mut stream) = OutputStreamBuilder::open_default_stream() else {
+                return;
+            };
+            stream.log_on_drop(false);
+            self.stream = Some(stream);
+        }
+        let Some(stream) = &self.stream else {
+            return;
+        };
+        let sink = Sink::connect_new(stream.mixer());
+        for (freq, ms) in [(784.0, 260), (988.0, 260), (1319.0, 700)] {
+            let note = SineWave::new(freq)
+                .take_duration(Duration::from_millis(ms))
+                .fade_in(Duration::from_millis(15))
+                .amplify(0.18);
+            sink.append(note);
+        }
+        sink.detach();
     }
 
     /// Oublie un échec (nouveau fichier choisi) pour pouvoir réessayer.
