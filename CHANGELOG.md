@@ -7,6 +7,14 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- QCM : renommer un QCM (double-clic sur son titre, ou « ⋯ » → « Renommer »). Entrée valide, Échap annule.
+
+### Modifié
+
+- QCM : le bouton « Importer un QCM (JSON) » est visible directement dans la liste, au lieu d'être caché dans « Plus » ; ce menu s'appelle désormais « Dossiers ».
+
 ## [1.19.0] - 2026-12-09
 
 ### Ajouté

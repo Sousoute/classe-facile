@@ -229,6 +229,8 @@ pub(crate) struct ClasseFacileApp {
     quiz_search: String,
     quiz_filter: QuizFilter,
     quiz_expanded: Option<u64>,
+    /// QCM en cours de renommage : (identifiant, nouveau titre).
+    quiz_renaming: Option<(u64, String)>,
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
     wheel_winner_id: Option<u64>,
@@ -364,6 +366,7 @@ impl Default for ClasseFacileApp {
             quiz_search: String::new(),
             quiz_filter: QuizFilter::All,
             quiz_expanded: None,
+            quiz_renaming: None,
             textures: vec![],
             wheel_spin: None,
             wheel_winner_id: None,
