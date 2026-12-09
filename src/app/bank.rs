@@ -182,6 +182,18 @@ impl ClasseFacileApp {
                     self.bank_ui.tab = tab;
                 }
             }
+            if self.data.bank_music.is_some() {
+                ui.separator();
+                let mut on = self.data.bank_music_on;
+                if ui
+                    .checkbox(&mut on, "Musique")
+                    .on_hover_text("Couper ou remettre la musique de la banque")
+                    .changed()
+                {
+                    self.data.bank_music_on = on;
+                    save(&self.data);
+                }
+            }
         });
         ui.add_space(12.0);
         match self.bank_ui.tab {
@@ -1073,6 +1085,8 @@ impl ClasseFacileApp {
     fn bank_settings(&mut self, ui: &mut egui::Ui, class: &Classroom, dark: bool) {
         let bank = &class.bank;
         let mut edit: Option<Edit> = None;
+        self.bank_music_card(ui, dark);
+        ui.add_space(14.0);
         Self::card(ui, |ui| {
             ui.label(
                 RichText::new("Motifs")
@@ -1203,5 +1217,92 @@ impl ClasseFacileApp {
         if let Some((typing, f)) = edit {
             self.bank_edit(typing, f);
         }
+    }
+}
+
+impl ClasseFacileApp {
+    /// Lance la musique en entrant dans l'onglet Banque, l'arrête en sortant.
+    pub(crate) fn update_music(&mut self) {
+        let wanted = (self.page == Page::Banque && self.data.bank_music_on)
+            .then(|| self.data.bank_music.clone())
+            .flatten();
+        match wanted {
+            Some(path) => {
+                let volume = self.data.bank_music_volume.clamp(0.0, 1.0);
+                if let Some(error) = self.music.play_loop(std::path::Path::new(&path), volume) {
+                    self.toast(format!("Musique de la banque : {error}."));
+                }
+            }
+            None => self.music.stop(),
+        }
+    }
+
+    fn bank_music_card(&mut self, ui: &mut egui::Ui, dark: bool) {
+        Self::card(ui, |ui| {
+            ui.label(
+                RichText::new("Musique de la banque")
+                    .size(18.0)
+                    .family(theme::bold())
+                    .color(theme::text(dark)),
+            );
+            ui.label(
+                RichText::new(
+                    "Jouée en boucle tant que l’onglet Banque est ouvert. Le fichier est recopié sur cet ordinateur.",
+                )
+                .size(13.0)
+                .color(theme::muted(dark)),
+            );
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let label = if self.data.bank_music.is_some() {
+                    "Changer de musique…"
+                } else {
+                    "Choisir une musique…"
+                };
+                if ui.button(label).clicked()
+                    && let Some(source) = rfd::FileDialog::new()
+                        .add_filter("Musique", &crate::media::MUSIC_EXTENSIONS)
+                        .pick_file()
+                {
+                    match crate::media::store_music(&source) {
+                        Ok(path) => {
+                            if let Some(old) = self.data.bank_music.replace(path) {
+                                let _ = fs::remove_file(old);
+                            }
+                            self.data.bank_music_on = true;
+                            self.music.reset_failure();
+                            save(&self.data);
+                            self.toast("Musique enregistrée : elle joue dans l’onglet Banque.");
+                        }
+                        Err(error) => self.toast(format!("Musique non ajoutée : {error}.")),
+                    }
+                }
+                if self.data.bank_music.is_some() && ui.button("Retirer la musique").clicked() {
+                    if let Some(old) = self.data.bank_music.take() {
+                        let _ = fs::remove_file(old);
+                    }
+                    save(&self.data);
+                }
+            });
+            if self.data.bank_music.is_some() {
+                ui.add_space(6.0);
+                let mut on = self.data.bank_music_on;
+                if ui.checkbox(&mut on, "Jouer la musique").changed() {
+                    self.data.bank_music_on = on;
+                    save(&self.data);
+                }
+                ui.horizontal(|ui| {
+                    ui.label("Volume");
+                    let mut volume = (self.data.bank_music_volume * 100.0).round();
+                    let slider = ui.add(egui::Slider::new(&mut volume, 0.0..=100.0).suffix(" %"));
+                    if slider.changed() {
+                        self.data.bank_music_volume = volume / 100.0;
+                    }
+                    if slider.drag_stopped() || (slider.changed() && !slider.dragged()) {
+                        save(&self.data);
+                    }
+                });
+            }
+        });
     }
 }

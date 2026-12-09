@@ -15,6 +15,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Coffre-fort collectif avec objectif, euro collectif, dons des élèves, élève mystère et historique.
 - Fiche de chaque élève : solde, bilan de la semaine, motifs les plus fréquents, derniers mouvements.
 - Motifs modifiables, retraits désactivables, remise à zéro ; tout s'annule avec « Annuler ».
+- Musique de la banque : un morceau choisi sur l'ordinateur (MP3, M4A, OGG, WAV, FLAC) joue en boucle tant que l'onglet Banque est ouvert, avec volume réglable et case « Musique » pour couper.
 
 ## [1.18.1] - 2026-12-08
 

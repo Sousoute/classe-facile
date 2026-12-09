@@ -406,6 +406,7 @@ impl ClasseFacileApp {
                     });
                 });
         }
+        self.update_music();
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()

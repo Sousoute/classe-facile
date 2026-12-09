@@ -190,6 +190,8 @@ pub(crate) struct ClasseFacileApp {
     lend_for: Option<u64>,
     /// Écran Banque : onglet, sélection, élève ouvert…
     bank_ui: bank::BankUi,
+    /// Musique de l'onglet Banque.
+    music: crate::music::Music,
     /// Évaluation par grille ouverte : (évaluation, élève).
     rubric_eval: Option<(usize, u64)>,
     /// Réunion parents : élève affiché, trimestres tracés, moyenne de classe,
@@ -332,6 +334,7 @@ impl Default for ClasseFacileApp {
             lend_student: None,
             lend_for: None,
             bank_ui: Default::default(),
+            music: Default::default(),
             rubric_eval: None,
             meeting_student: None,
             meeting_shown: [true; 3],

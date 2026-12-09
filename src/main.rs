@@ -14,6 +14,7 @@ mod icons;
 mod library;
 mod media;
 mod model;
+mod music;
 mod plan;
 mod portal;
 mod rubric;

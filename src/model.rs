@@ -31,6 +31,17 @@ pub(crate) struct Data {
     /// Thème sombre, gardé d'une séance à l'autre.
     #[serde(default)]
     pub(crate) dark_theme: bool,
+    /// Musique jouée en boucle dans l'onglet Banque (copie locale du fichier).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) bank_music: Option<String>,
+    #[serde(default = "default_true")]
+    pub(crate) bank_music_on: bool,
+    #[serde(default = "default_music_volume")]
+    pub(crate) bank_music_volume: f32,
+}
+
+fn default_music_volume() -> f32 {
+    0.5
 }
 
 /// Ordre des élèves : par nom de famille, par prénom, ou dans l'ordre où ils
@@ -441,6 +452,9 @@ impl Default for Data {
             rubrics: crate::rubric::default_rubrics(),
             student_order: StudentOrder::Added,
             dark_theme: false,
+            bank_music: None,
+            bank_music_on: true,
+            bank_music_volume: default_music_volume(),
         }
     }
 }
