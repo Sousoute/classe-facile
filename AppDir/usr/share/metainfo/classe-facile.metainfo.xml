@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.20.0" date="2026-12-09">
+      <description><p>QCM : renommer un QCM (double-clic sur le titre ou menu « ⋯ »), bouton « Importer un QCM (JSON) » visible directement dans la liste.</p></description>
+    </release>
     <release version="1.19.0" date="2026-12-09">
       <description><p>Banque de la classe : porte-monnaie des élèves avec motifs, magasin de récompenses, coffre-fort collectif, absents du jour, historique par élève et musique choisie jouée en boucle dans l’onglet.</p></description>
     </release>
