@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.22.0" date="2026-12-10">
+      <description><p>Évaluations nationales : import des fiches scannées (barres mesurées sur l’image, élève reconnu par son nom), vue de la classe par domaine avec groupes de besoin, fiche de chaque élève modifiable et affichée en réunion parents.</p></description>
+    </release>
     <release version="1.21.0" date="2026-12-09">
       <description><p>Minuteur projetable (disque qui se vide, durées toutes prêtes, ±1 min, plein écran, carillon de fin) et Banque de la classe affichée dans la réunion parents, retraits masqués par défaut.</p></description>
     </release>

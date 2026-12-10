@@ -129,6 +129,9 @@ pub(crate) struct Student {
     /// Bulletins trimestriels de l'année, avec les moyennes lues dedans.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) bulletins: Vec<crate::bulletin::Bulletin>,
+    /// Évaluations nationales (début de 6e) : français et mathématiques.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) national: Vec<crate::national::NationalEval>,
 }
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
 pub(crate) struct LsuFile {
