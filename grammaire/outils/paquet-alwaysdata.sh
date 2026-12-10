@@ -17,5 +17,6 @@ trap 'rm -rf "$travail"' EXIT
 mkdir -p "$travail/grammaire" dist
 cp "$binaire" "$travail/grammaire/"
 cp -r web "$travail/grammaire/"
+cp outils/lancer.sh "$travail/grammaire/"
 tar -czf dist/grammaire-alwaysdata.tar.gz -C "$travail" grammaire
 echo "Paquet prêt : dist/grammaire-alwaysdata.tar.gz ($(du -h dist/grammaire-alwaysdata.tar.gz | cut -f1))"
