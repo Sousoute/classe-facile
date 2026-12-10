@@ -1,0 +1,944 @@
+{
+ "id": "6e-001",
+ "niveau": "6e",
+ "numero": "001",
+ "titre": "Les classes grammaticales",
+ "source": "Leçon, flashcards et contrôle n°1 (Drive : 6ème / Grammaire / 001)",
+ "listes": {
+  "classes": [
+   "nom",
+   "déterminant",
+   "adjectif",
+   "pronom",
+   "verbe",
+   "adverbe",
+   "préposition",
+   "conjonction de coordination",
+   "conjonction de subordination"
+  ]
+ },
+ "lecon": {
+  "accroche": "À quelle famille appartient chaque mot ?",
+  "objectifs": [
+   "Dire à quelle classe appartient un mot dans une phrase.",
+   "Prouver ma réponse avec un test (une manipulation).",
+   "Ne pas confondre la classe d'un mot et sa fonction."
+  ],
+  "sections": [
+   {
+    "titre": "Classe ou fonction ?",
+    "colonnes": [
+     {
+      "titre": "La classe",
+      "texte": "Ce que le mot **EST**. Elle ne change pas tant que le mot garde le même sens. Le dictionnaire l'indique : n. m., adj., v."
+     },
+     {
+      "titre": "La fonction",
+      "texte": "Ce que le mot **FAIT** dans la phrase. Elle change selon la phrase. On l'étudiera au point 002."
+     }
+    ],
+    "exemple": "« Le chat dort. » / « Je caresse le chat. » → chat est toujours un nom, mais il ne joue pas le même rôle."
+   },
+   {
+    "titre": "Neuf classes, deux familles",
+    "groupes": [
+     {
+      "titre": "Les mots variables",
+      "texte": "Ils changent de forme (genre, nombre, personne, temps).",
+      "badges": [
+       "N",
+       "D",
+       "Adj",
+       "Pro",
+       "V"
+      ]
+     },
+     {
+      "titre": "Les mots invariables",
+      "texte": "Ils ne changent jamais de forme.",
+      "badges": [
+       "Adv",
+       "Prép",
+       "CC",
+       "CS"
+      ]
+     }
+    ],
+    "texte": "+ l'interjection (oh ! hélas ! aïe !), invariable, qui exprime une émotion."
+   },
+   {
+    "badge": "N",
+    "genre": "classe",
+    "titre": "Le nom",
+    "etiquette": "variable",
+    "texte": "Il désigne un être, une chose, un lieu, une idée ou une action.",
+    "detail": "Nom commun (un chat, la colère) ou nom propre (Lyon, Ulysse : majuscule). Le nom a son propre genre ; il varie en nombre.",
+    "test": "Je peux placer un déterminant devant : un / le ___.",
+    "exemple": "Le **courage** d'Ulysse étonne ses compagnons.",
+    "piege": "« manger » n'est pas un nom (*un manger) : c'est un verbe à l'infinitif."
+   },
+   {
+    "badge": "D",
+    "genre": "classe",
+    "titre": "Le déterminant",
+    "etiquette": "variable",
+    "texte": "Il se place devant le nom et indique son genre et son nombre.",
+    "detail": "Articles (le, la, l', les, un, une, des, du), possessifs (mon, ta, leurs), démonstratifs (ce, cet, cette, ces), mais aussi deux, chaque, quel…",
+    "test": "Je ne peux pas le supprimer : *Chat dort. → Le chat dort.",
+    "exemple": "**Cette** nuit, **mon** frère a vu **des** étoiles.",
+    "piege": "« Je la regarde » : « la » n'est suivi d'aucun nom → c'est un pronom."
+   },
+   {
+    "badge": "Adj",
+    "genre": "classe",
+    "titre": "L'adjectif",
+    "etiquette": "variable",
+    "texte": "Il précise une caractéristique du nom.",
+    "detail": "Il s'accorde en genre et en nombre avec le nom qu'il qualifie : un chat noir, des chattes noires.",
+    "test": "Je peux souvent ajouter « très » devant, et le mettre au féminin.",
+    "exemple": "Une **immense** vague engloutit le **petit** navire.",
+    "piege": "« mon », « ce » ne sont pas des adjectifs : ce sont des déterminants."
+   },
+   {
+    "badge": "Pro",
+    "genre": "classe",
+    "titre": "Le pronom",
+    "etiquette": "variable",
+    "texte": "Il reprend un nom ou un groupe nominal, ou désigne les personnes qui parlent (je, tu, nous, vous).",
+    "detail": "Personnels (il, la, lui, leur), possessifs (le mien), démonstratifs (celui-ci, cela), relatifs (qui, que, dont, où).",
+    "test": "Je peux le remplacer par le groupe nominal qu'il reprend.",
+    "exemple": "Le loup aperçoit l'agneau ; **il le** dévore.",
+    "piege": "« le loup » : « le » est suivi d'un nom → déterminant, pas pronom."
+   },
+   {
+    "badge": "V",
+    "genre": "classe",
+    "titre": "Le verbe",
+    "etiquette": "variable",
+    "texte": "Il exprime une action ou un état (être, sembler, devenir, paraître, rester).",
+    "detail": "Il se conjugue : il change selon la personne, le nombre, le temps et le mode. Sa forme de dictionnaire est l'infinitif.",
+    "test": "Je change le temps (hier / demain) : seul le verbe change. Je peux l'encadrer par ne… pas.",
+    "exemple": "Les Grecs **construisent** un cheval de bois.",
+    "piege": "« le dîner » est un nom (déterminant devant) ; « nous dînons » est un verbe."
+   },
+   {
+    "badge": "Adv",
+    "genre": "classe",
+    "titre": "L'adverbe",
+    "etiquette": "invariable",
+    "texte": "Il modifie le sens d'un verbe, d'un adjectif, d'un autre adverbe ou de toute la phrase.",
+    "detail": "Manière (vite, lentement), temps (hier, souvent), lieu (ici, loin), intensité (très, trop), négation (ne… pas).",
+    "test": "Il ne s'accorde jamais, et on peut souvent le supprimer.",
+    "exemple": "Le héros avance **très prudemment**.",
+    "piege": "« un homme fort » : adjectif (il s'accorde : une femme forte). « Il parle fort » : adverbe."
+   },
+   {
+    "badge": "Prép",
+    "genre": "classe",
+    "titre": "La préposition",
+    "etiquette": "invariable",
+    "texte": "Elle introduit un complément (nom, groupe nominal, pronom, infinitif).",
+    "detail": "à, de, dans, par, pour, en, vers, avec, sans, sous, sur, chez, entre… Formes contractées : au (à + le), du (de + le), aux, des.",
+    "test": "Elle est toujours suivie de son complément ; elle ne finit jamais un groupe.",
+    "exemple": "Ulysse navigue **vers** Ithaque **avec** ses marins.",
+    "piege": "« Il mange du pain » : « du » = déterminant. « Le chien du voisin » : « du » = de + le."
+   },
+   {
+    "badge": "CC",
+    "genre": "classe",
+    "titre": "La conjonction de coordination",
+    "etiquette": "invariable",
+    "texte": "Elle relie deux éléments de même nature : deux mots, deux groupes, deux propositions.",
+    "detail": "mais, ou, et, or, ni, car. On y ajoute souvent « donc », mais il peut se déplacer (il est donc parti) : il se comporte comme un adverbe.",
+    "test": "Elle se place entre les deux éléments qu'elle relie et ne peut pas se déplacer.",
+    "exemple": "Il a froid **mais** il continue.",
+    "piege": "« ou » (= ou bien) est une conjonction ; « où », avec un accent, indique le lieu : ce n'en est pas une."
+   },
+   {
+    "badge": "CS",
+    "genre": "classe",
+    "titre": "La conjonction de subordination",
+    "etiquette": "invariable",
+    "texte": "Elle introduit une proposition subordonnée qui dépend d'une autre proposition.",
+    "detail": "que, quand, lorsque, si, comme, puisque, parce que… En 6e : on apprend à la repérer.",
+    "test": "Elle ouvre une proposition qui contient un verbe conjugué.",
+    "exemple": "**Quand** la nuit tombe, les loups sortent.",
+    "piege": "« le livre que je lis » : « que » reprend « livre » → c'est un pronom relatif, pas une conjonction."
+   },
+   {
+    "titre": "Un même mot peut changer de classe",
+    "texte": "On ne peut pas trouver la classe d'un mot tout seul : il faut regarder la phrase.",
+    "paires": [
+     {
+      "mot": "la",
+      "cas": [
+       [
+        "La porte grince.",
+        "déterminant"
+       ],
+       [
+        "Je la ferme.",
+        "pronom"
+       ]
+      ]
+     },
+     {
+      "mot": "dîner",
+      "cas": [
+       [
+        "Le dîner est prêt.",
+        "nom"
+       ],
+       [
+        "Nous allons dîner.",
+        "verbe"
+       ]
+      ]
+     },
+     {
+      "mot": "fort",
+      "cas": [
+       [
+        "Un homme fort.",
+        "adjectif"
+       ],
+       [
+        "Il parle fort.",
+        "adverbe"
+       ]
+      ]
+     },
+     {
+      "mot": "du",
+      "cas": [
+       [
+        "Il boit du lait.",
+        "déterminant"
+       ],
+       [
+        "Le chien du voisin.",
+        "préposition (de + le)"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "titre": "Ma méthode en 3 étapes",
+    "etapes": [
+     {
+      "titre": "Je lis toute la phrase.",
+      "texte": "Un mot isolé ne suffit pas : « la » peut être déterminant ou pronom."
+     },
+     {
+      "titre": "J'applique un test.",
+      "texte": "Déterminant devant ? Changement de temps ? Accord ? Suppression ?"
+     },
+     {
+      "titre": "Je justifie.",
+      "texte": "« C'est un verbe, car il change si je dis hier. »"
+     }
+    ]
+   }
+  ],
+  "retenir": [
+   "La classe dit ce qu'est le mot ; la fonction dit ce qu'il fait.",
+   "5 classes variables : nom, déterminant, adjectif, pronom, verbe. 4 invariables : adverbe, préposition, conjonctions de coordination et de subordination.",
+   "Je prouve toujours ma réponse par un test, en regardant toute la phrase."
+  ]
+ },
+ "cartes": [
+  {
+   "id": "6e-001-f01",
+   "recto": "Classe ou fonction : quelle différence ?",
+   "verso": "La classe = ce que le mot est. La fonction = ce qu'il fait dans la phrase."
+  },
+  {
+   "id": "6e-001-f02",
+   "recto": "Cite les 5 classes de mots variables.",
+   "verso": "nom · déterminant · adjectif · pronom · verbe"
+  },
+  {
+   "id": "6e-001-f03",
+   "recto": "Cite les 4 classes de mots invariables.",
+   "verso": "adverbe · préposition · conjonction de coordination · conjonction de subordination"
+  },
+  {
+   "id": "6e-001-f04",
+   "recto": "Quel test prouve qu'un mot est un nom ?",
+   "verso": "On peut placer un déterminant devant : un / le ___."
+  },
+  {
+   "id": "6e-001-f05",
+   "recto": "Un nom varie-t-il en genre ?",
+   "verso": "Non : il a un genre (une table). Il varie en nombre (des tables)."
+  },
+  {
+   "id": "6e-001-f06",
+   "recto": "Quel test prouve qu'un mot est un déterminant ?",
+   "verso": "On ne peut pas le supprimer : *Chat dort. → Le chat dort."
+  },
+  {
+   "id": "6e-001-f07",
+   "recto": "Cite 3 sortes de déterminants, avec un exemple pour chacune.",
+   "verso": "Articles (le, un, du) · possessifs (mon, leurs) · démonstratifs (ce, cette)"
+  },
+  {
+   "id": "6e-001-f08",
+   "recto": "Avec quoi l'adjectif s'accorde-t-il ?",
+   "verso": "En genre et en nombre avec le nom qu'il qualifie : des chattes noires."
+  },
+  {
+   "id": "6e-001-f09",
+   "recto": "« mon », « ce » : sont-ils des adjectifs ?",
+   "verso": "Non : ce sont des déterminants (possessif, démonstratif)."
+  },
+  {
+   "id": "6e-001-f10",
+   "recto": "Un pronom remplace-t-il toujours un nom ?",
+   "verso": "Non : je, tu, nous, vous ne remplacent rien ; ils désignent les personnes qui parlent."
+  },
+  {
+   "id": "6e-001-f11",
+   "recto": "Quel test prouve qu'un mot est un verbe ?",
+   "verso": "Je change le temps (hier / demain) : seul le verbe change. Il s'encadre par ne… pas."
+  },
+  {
+   "id": "6e-001-f12",
+   "recto": "Qu'est-ce que l'infinitif d'un verbe ?",
+   "verso": "Sa forme non conjuguée, celle du dictionnaire : chanter, finir, prendre."
+  },
+  {
+   "id": "6e-001-f13",
+   "recto": "Que peut modifier un adverbe ?",
+   "verso": "Un verbe (courir vite), un adjectif (très grand), un adverbe (trop lentement), une phrase."
+  },
+  {
+   "id": "6e-001-f14",
+   "recto": "Cite 5 prépositions.",
+   "verso": "à, de, dans, par, pour, en, vers, avec, sans, sous, sur, chez…"
+  },
+  {
+   "id": "6e-001-f15",
+   "recto": "Cite les conjonctions de coordination.",
+   "verso": "mais, ou, et, or, ni, car (+ donc) : « Mais où est donc Ornicar ? »"
+  },
+  {
+   "id": "6e-001-f16",
+   "recto": "À quoi sert une conjonction de subordination ? Donne un exemple.",
+   "verso": "Elle introduit une proposition subordonnée : quand, si, que, comme, lorsque, puisque."
+  },
+  {
+   "id": "6e-001-f17",
+   "recto": "« Je la ferme. » Classe de « la » ?",
+   "verso": "Pronom : aucun nom ne suit ; il reprend « la porte »."
+  },
+  {
+   "id": "6e-001-f18",
+   "recto": "« La porte grince. » Classe de « la » ?",
+   "verso": "Déterminant : il est devant le nom « porte »."
+  },
+  {
+   "id": "6e-001-f19",
+   "recto": "« Le dîner est prêt. » Classe de « dîner » ?",
+   "verso": "Nom : il est précédé du déterminant « le »."
+  },
+  {
+   "id": "6e-001-f20",
+   "recto": "« Il parle fort. » Classe de « fort » ?",
+   "verso": "Adverbe : il ne s'accorde pas (elle parle fort)."
+  },
+  {
+   "id": "6e-001-f21",
+   "recto": "« Le chien du voisin. » Classe de « du » ?",
+   "verso": "Préposition contractée : du = de + le."
+  },
+  {
+   "id": "6e-001-f22",
+   "recto": "« Une immense vague. » Classe de « immense » ?",
+   "verso": "Adjectif : il précise le nom et s'accorde avec lui."
+  },
+  {
+   "id": "6e-001-f23",
+   "recto": "« Ulysse navigue vers Ithaque. » Classe de « vers » ?",
+   "verso": "Préposition : elle introduit « Ithaque ». (≠ le nom « un vers »)"
+  },
+  {
+   "id": "6e-001-f24",
+   "recto": "« Quand le cyclope dort, ils sortent. » Classe de « quand » ?",
+   "verso": "Conjonction de subordination : elle ouvre une proposition (verbe « dort »)."
+  }
+ ],
+ "exercices": [
+  {
+   "id": "6e-001-e01",
+   "type": "choix",
+   "phrase": "Le [[renard]] observe le corbeau.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 0
+    }
+   ],
+   "explication": "On peut dire « un renard » : un déterminant se place devant. C'est un nom."
+  },
+  {
+   "id": "6e-001-e02",
+   "type": "choix",
+   "phrase": "Le renard [[flatte]] le corbeau.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 4
+    }
+   ],
+   "explication": "Hier, le renard flattait ; demain, il flattera : le mot change avec le temps. C'est un verbe."
+  },
+  {
+   "id": "6e-001-e03",
+   "type": "choix",
+   "phrase": "Le corbeau ouvre [[son]] large bec.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 1
+    }
+   ],
+   "explication": "« son » est devant le nom « bec » et ne peut pas être supprimé (*ouvre large bec). C'est un déterminant possessif."
+  },
+  {
+   "id": "6e-001-e04",
+   "type": "choix",
+   "phrase": "Le fromage tombe [[rapidement]].",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 5
+    }
+   ],
+   "explication": "Il ne s'accorde jamais et on peut le supprimer : « Le fromage tombe. » C'est un adverbe."
+  },
+  {
+   "id": "6e-001-e05",
+   "type": "choix",
+   "phrase": "Le renard [[le]] saisit aussitôt.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 3
+    }
+   ],
+   "explication": "Aucun nom ne suit « le » : il reprend « le fromage ». C'est un pronom."
+  },
+  {
+   "id": "6e-001-e06",
+   "type": "choix",
+   "phrase": "Le corbeau, [[honteux]], jura qu'on ne l'y prendrait plus.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 2
+    }
+   ],
+   "explication": "Il précise « corbeau » et s'accorde avec lui : la corneille, honteuse. C'est un adjectif."
+  },
+  {
+   "id": "6e-001-e07",
+   "type": "choix",
+   "phrase": "Le renard s'enfuit [[dans]] la forêt.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 6
+    }
+   ],
+   "explication": "« dans » introduit « la forêt » : il est toujours suivi de son complément. C'est une préposition."
+  },
+  {
+   "id": "6e-001-e08",
+   "type": "choix",
+   "phrase": "Le corbeau est vexé [[mais]] il ne dit rien.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 7
+    }
+   ],
+   "explication": "Mais, ou, et, or, ni, car : « mais » relie deux propositions. C'est une conjonction de coordination."
+  },
+  {
+   "id": "6e-001-e09",
+   "type": "choix",
+   "phrase": "[[Quand]] le soir tombe, le corbeau rentre au nid.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 8
+    }
+   ],
+   "explication": "« Quand » ouvre une proposition qui contient un verbe conjugué (« tombe »). C'est une conjonction de subordination."
+  },
+  {
+   "id": "6e-001-e10",
+   "type": "choix",
+   "phrase": "[[La]] porte grince.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 1
+    }
+   ],
+   "explication": "« La » est devant le nom « porte » et ne se supprime pas. C'est un déterminant."
+  },
+  {
+   "id": "6e-001-e11",
+   "type": "choix",
+   "phrase": "Je [[la]] ferme.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 3
+    }
+   ],
+   "explication": "Aucun nom ne suit « la » : il reprend « la porte ». Même forme qu'un déterminant, mais c'est un pronom."
+  },
+  {
+   "id": "6e-001-e12",
+   "type": "choix",
+   "phrase": "Le [[dîner]] est prêt.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 0
+    }
+   ],
+   "explication": "Il est précédé du déterminant « le » : c'est un nom."
+  },
+  {
+   "id": "6e-001-e13",
+   "type": "choix",
+   "phrase": "Nous allons [[dîner]].",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 4
+    }
+   ],
+   "explication": "Impossible de mettre un déterminant devant (*nous allons le dîner) : c'est le verbe « dîner » à l'infinitif."
+  },
+  {
+   "id": "6e-001-e14",
+   "type": "choix",
+   "phrase": "Un homme [[fort]] soulève la pierre.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 2
+    }
+   ],
+   "explication": "Il s'accorde avec le nom : une femme forte. C'est un adjectif."
+  },
+  {
+   "id": "6e-001-e15",
+   "type": "choix",
+   "phrase": "Il parle [[fort]].",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 5
+    }
+   ],
+   "explication": "Il ne s'accorde pas : elle parle fort. Ici, c'est un adverbe."
+  },
+  {
+   "id": "6e-001-e16",
+   "type": "choix",
+   "phrase": "Il boit [[du]] lait.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 1
+    }
+   ],
+   "explication": "« du » est devant le nom « lait » et ne se supprime pas (*Il boit lait). C'est un déterminant."
+  },
+  {
+   "id": "6e-001-e17",
+   "type": "choix",
+   "phrase": "Le chien [[du]] voisin aboie.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 6
+    }
+   ],
+   "explication": "Ici, « du » = de + le : le chien de le voisin. C'est une préposition contractée."
+  },
+  {
+   "id": "6e-001-e18",
+   "type": "choix",
+   "phrase": "Une [[immense]] vague engloutit le petit navire.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 2
+    }
+   ],
+   "explication": "Il précise le nom « vague » et s'accorde avec lui. C'est un adjectif."
+  },
+  {
+   "id": "6e-001-e19",
+   "type": "choix",
+   "phrase": "Ulysse navigue [[vers]] Ithaque.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 6
+    }
+   ],
+   "explication": "« vers » introduit « Ithaque ». C'est une préposition (à ne pas confondre avec le nom « un vers »)."
+  },
+  {
+   "id": "6e-001-e20",
+   "type": "choix",
+   "phrase": "Les marins tremblent [[lorsque]] le cyclope rugit.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 8
+    }
+   ],
+   "explication": "« lorsque » ouvre une proposition avec un verbe conjugué (« rugit »). C'est une conjonction de subordination."
+  },
+  {
+   "id": "6e-001-e21",
+   "type": "choix",
+   "phrase": "Le loup aperçoit l'agneau ; [[il]] le dévore.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 3
+    }
+   ],
+   "explication": "« il » reprend « le loup ». C'est un pronom."
+  },
+  {
+   "id": "6e-001-e22",
+   "type": "choix",
+   "phrase": "Les Grecs [[construisent]] un cheval de bois.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 4
+    }
+   ],
+   "explication": "Hier, les Grecs construisaient : il change avec le temps. C'est un verbe."
+  },
+  {
+   "id": "6e-001-e23",
+   "type": "choix",
+   "phrase": "Le héros avance [[très]] prudemment.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 5
+    }
+   ],
+   "explication": "« très » modifie l'adverbe « prudemment » et ne s'accorde jamais. C'est un adverbe."
+  },
+  {
+   "id": "6e-001-e24",
+   "type": "choix",
+   "phrase": "[[Cette]] nuit, mon frère a vu des étoiles.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 1
+    }
+   ],
+   "explication": "« Cette » est devant le nom « nuit » : c'est un déterminant démonstratif."
+  },
+  {
+   "id": "6e-001-e25",
+   "type": "choix",
+   "phrase": "Le [[courage]] d'Ulysse étonne ses compagnons.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 0
+    }
+   ],
+   "explication": "On peut dire « le courage » : un nom peut désigner une idée, pas seulement une chose."
+  },
+  {
+   "id": "6e-001-e26",
+   "type": "choix",
+   "phrase": "Pénélope attend [[et]] tisse.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 7
+    }
+   ],
+   "explication": "« et » relie deux verbes. C'est une conjonction de coordination."
+  },
+  {
+   "id": "6e-001-e27",
+   "type": "choix",
+   "phrase": "Les marins attachent Ulysse [[avec]] des cordes.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 6
+    }
+   ],
+   "explication": "« avec » introduit « des cordes ». C'est une préposition."
+  },
+  {
+   "id": "6e-001-e28",
+   "type": "choix",
+   "phrase": "La [[colère]] de Poséidon est terrible.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 0
+    }
+   ],
+   "explication": "On peut dire « la colère » : c'est un nom (il désigne un sentiment)."
+  },
+  {
+   "id": "6e-001-e29",
+   "type": "choix",
+   "phrase": "Athéna [[protège]] Ulysse.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 4
+    }
+   ],
+   "explication": "Hier, Athéna protégeait ; on peut dire « Athéna ne protège pas Ulysse ». C'est un verbe."
+  },
+  {
+   "id": "6e-001-e30",
+   "type": "choix",
+   "phrase": "Les sirènes chantent [[merveilleusement]].",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": "classes",
+     "reponse": 5
+    }
+   ],
+   "explication": "Invariable, supprimable (« Les sirènes chantent. ») : c'est un adverbe."
+  },
+  {
+   "id": "6e-001-c01",
+   "type": "cible",
+   "consigne": "Touche tous les déterminants.",
+   "mots": [
+    "Le",
+    "cyclope",
+    "dévore",
+    "deux",
+    "marins",
+    "dans",
+    "sa",
+    "caverne",
+    "."
+   ],
+   "reponses": [
+    0,
+    3,
+    6
+   ],
+   "explication": "« Le », « deux », « sa » sont devant un nom et ne se suppriment pas. « deux » est un déterminant numéral."
+  },
+  {
+   "id": "6e-001-c02",
+   "type": "cible",
+   "consigne": "Touche tous les verbes conjugués.",
+   "mots": [
+    "Ulysse",
+    "entend",
+    "les",
+    "sirènes",
+    "et",
+    "il",
+    "résiste",
+    "."
+   ],
+   "reponses": [
+    1,
+    6
+   ],
+   "explication": "« entend » et « résiste » changent avec le temps : hier, Ulysse entendait, il résistait."
+  },
+  {
+   "id": "6e-001-c03",
+   "type": "cible",
+   "consigne": "Touche tous les adjectifs.",
+   "mots": [
+    "Une",
+    "immense",
+    "vague",
+    "engloutit",
+    "le",
+    "petit",
+    "navire",
+    "noir",
+    "."
+   ],
+   "reponses": [
+    1,
+    5,
+    7
+   ],
+   "explication": "« immense », « petit », « noir » précisent un nom et s'accordent avec lui."
+  },
+  {
+   "id": "6e-001-c04",
+   "type": "cible",
+   "consigne": "Touche tous les pronoms.",
+   "mots": [
+    "Le",
+    "loup",
+    "aperçoit",
+    "l'",
+    "agneau",
+    ";",
+    "il",
+    "le",
+    "dévore",
+    "."
+   ],
+   "reponses": [
+    6,
+    7
+   ],
+   "explication": "« il » reprend « le loup » et « le » reprend « l'agneau ». Le premier « Le » et « l' » sont devant un nom : ce sont des déterminants."
+  },
+  {
+   "id": "6e-001-c05",
+   "type": "cible",
+   "consigne": "Touche toutes les prépositions.",
+   "mots": [
+    "Ulysse",
+    "navigue",
+    "vers",
+    "Ithaque",
+    "avec",
+    "ses",
+    "marins",
+    "sans",
+    "peur",
+    "."
+   ],
+   "reponses": [
+    2,
+    4,
+    7
+   ],
+   "explication": "« vers », « avec », « sans » introduisent chacun un complément."
+  },
+  {
+   "id": "6e-001-c06",
+   "type": "cible",
+   "consigne": "Touche tous les noms.",
+   "mots": [
+    "La",
+    "colère",
+    "de",
+    "Poséidon",
+    "poursuit",
+    "le",
+    "héros",
+    "sur",
+    "la",
+    "mer",
+    "."
+   ],
+   "reponses": [
+    1,
+    3,
+    6,
+    9
+   ],
+   "explication": "« colère », « héros », « mer » acceptent un déterminant ; « Poséidon » est un nom propre."
+  },
+  {
+   "id": "6e-001-c07",
+   "type": "cible",
+   "consigne": "Touche tous les adverbes.",
+   "mots": [
+    "Hier",
+    ",",
+    "le",
+    "héros",
+    "avançait",
+    "très",
+    "prudemment",
+    "."
+   ],
+   "reponses": [
+    0,
+    5,
+    6
+   ],
+   "explication": "« Hier », « très », « prudemment » sont invariables. « très » modifie l'adverbe « prudemment »."
+  },
+  {
+   "id": "6e-001-c08",
+   "type": "cible",
+   "consigne": "Touche toutes les conjonctions (de coordination ou de subordination).",
+   "mots": [
+    "Quand",
+    "la",
+    "nuit",
+    "tombe",
+    ",",
+    "les",
+    "loups",
+    "sortent",
+    "mais",
+    "les",
+    "bergers",
+    "veillent",
+    "."
+   ],
+   "reponses": [
+    0,
+    8
+   ],
+   "explication": "« Quand » ouvre une proposition (conjonction de subordination) ; « mais » relie deux propositions (conjonction de coordination)."
+  }
+ ]
+}

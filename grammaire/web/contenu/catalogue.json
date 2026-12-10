@@ -1,0 +1,214 @@
+{
+ "points": [
+  {
+   "id": "6e-001",
+   "niveau": "6e",
+   "numero": "001",
+   "titre": "Les classes grammaticales",
+   "disponible": true
+  },
+  {
+   "id": "6e-002",
+   "niveau": "6e",
+   "numero": "002",
+   "titre": "Les fonctions grammaticales",
+   "disponible": false
+  },
+  {
+   "id": "6e-003",
+   "niveau": "6e",
+   "numero": "003",
+   "titre": "Les temps de l'indicatif",
+   "disponible": false
+  },
+  {
+   "id": "6e-004",
+   "niveau": "6e",
+   "numero": "004",
+   "titre": "Les types de phrase",
+   "disponible": false
+  },
+  {
+   "id": "6e-005",
+   "niveau": "6e",
+   "numero": "005",
+   "titre": "L'accord grammatical",
+   "disponible": false
+  },
+  {
+   "id": "6e-006",
+   "niveau": "6e",
+   "numero": "006",
+   "titre": "Les homophones grammaticaux",
+   "disponible": false
+  },
+  {
+   "id": "6e-007",
+   "niveau": "6e",
+   "numero": "007",
+   "titre": "Synonymes, antonymes, paronymes",
+   "disponible": false
+  },
+  {
+   "id": "6e-008",
+   "niveau": "6e",
+   "numero": "008",
+   "titre": "Sens propre et sens figuré",
+   "disponible": false
+  },
+  {
+   "id": "6e-009",
+   "niveau": "6e",
+   "numero": "009",
+   "titre": "Champ lexical, mots génériques et spécifiques",
+   "disponible": false
+  },
+  {
+   "id": "6e-010",
+   "niveau": "6e",
+   "numero": "010",
+   "titre": "Préfixes et suffixes",
+   "disponible": false
+  },
+  {
+   "id": "6e-011",
+   "niveau": "6e",
+   "numero": "011",
+   "titre": "Les connecteurs logiques",
+   "disponible": false
+  },
+  {
+   "id": "6e-012",
+   "niveau": "6e",
+   "numero": "012",
+   "titre": "Discours direct, discours indirect",
+   "disponible": false
+  },
+  {
+   "id": "6e-013",
+   "niveau": "6e",
+   "numero": "013",
+   "titre": "Le schéma narratif",
+   "disponible": false
+  },
+  {
+   "id": "6e-014",
+   "niveau": "6e",
+   "numero": "014",
+   "titre": "Les temps du récit",
+   "disponible": false
+  },
+  {
+   "id": "6e-015",
+   "niveau": "6e",
+   "numero": "015",
+   "titre": "Les expansions du nom",
+   "disponible": false
+  },
+  {
+   "id": "3e-001",
+   "niveau": "3e",
+   "numero": "001",
+   "titre": "Les classes et fonctions grammaticales",
+   "disponible": true
+  },
+  {
+   "id": "3e-002",
+   "niveau": "3e",
+   "numero": "002",
+   "titre": "Les accords du participe passé",
+   "disponible": false
+  },
+  {
+   "id": "3e-003",
+   "niveau": "3e",
+   "numero": "003",
+   "titre": "Les temps de l'indicatif",
+   "disponible": false
+  },
+  {
+   "id": "3e-004",
+   "niveau": "3e",
+   "numero": "004",
+   "titre": "Le subjonctif",
+   "disponible": false
+  },
+  {
+   "id": "3e-005",
+   "niveau": "3e",
+   "numero": "005",
+   "titre": "Le conditionnel",
+   "disponible": false
+  },
+  {
+   "id": "3e-006",
+   "niveau": "3e",
+   "numero": "006",
+   "titre": "Voix active, voix passive",
+   "disponible": false
+  },
+  {
+   "id": "3e-007",
+   "niveau": "3e",
+   "numero": "007",
+   "titre": "Les propositions subordonnées relatives",
+   "disponible": false
+  },
+  {
+   "id": "3e-008",
+   "niveau": "3e",
+   "numero": "008",
+   "titre": "Les connecteurs logiques",
+   "disponible": false
+  },
+  {
+   "id": "3e-009",
+   "niveau": "3e",
+   "numero": "009",
+   "titre": "La ponctuation",
+   "disponible": false
+  },
+  {
+   "id": "3e-010",
+   "niveau": "3e",
+   "numero": "010",
+   "titre": "Les discours rapportés",
+   "disponible": false
+  },
+  {
+   "id": "3e-011",
+   "niveau": "3e",
+   "numero": "011",
+   "titre": "Les homophones grammaticaux",
+   "disponible": false
+  },
+  {
+   "id": "3e-012",
+   "niveau": "3e",
+   "numero": "012",
+   "titre": "Les figures de style",
+   "disponible": false
+  },
+  {
+   "id": "3e-013",
+   "niveau": "3e",
+   "numero": "013",
+   "titre": "La concordance des temps",
+   "disponible": false
+  },
+  {
+   "id": "3e-014",
+   "niveau": "3e",
+   "numero": "014",
+   "titre": "Les compléments circonstanciels",
+   "disponible": false
+  },
+  {
+   "id": "3e-015",
+   "niveau": "3e",
+   "numero": "015",
+   "titre": "Les expansions du nom",
+   "disponible": false
+  }
+ ]
+}

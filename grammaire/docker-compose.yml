@@ -1,0 +1,27 @@
+# Déploiement : serveur de grammaire + Caddy (certificat HTTPS automatique).
+# Avant le premier lancement : voir le README (nom de domaine, dossier donnees).
+services:
+  grammaire:
+    build: .
+    restart: unless-stopped
+    environment:
+      GRAMMAIRE_PROXY: "1"
+    volumes:
+      - ./donnees:/donnees
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAINE: ${DOMAINE:?Indiquez le nom de domaine dans le fichier .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

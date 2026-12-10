@@ -1,0 +1,1288 @@
+{
+ "id": "3e-001",
+ "niveau": "3e",
+ "numero": "001",
+ "titre": "Les classes et fonctions grammaticales",
+ "source": "Leçon, flashcards et contrôles n°1 à 3 (Drive : 3ème / Grammaire / 001) ; phrases tirées des sujets du DNB 2024-2026",
+ "listes": {
+  "natures": [
+   "groupe nominal",
+   "groupe prépositionnel",
+   "pronom personnel",
+   "pronom relatif",
+   "adjectif / groupe adjectival",
+   "adverbe"
+  ],
+  "fonctions": [
+   "sujet",
+   "COD",
+   "COI",
+   "COS",
+   "attribut du sujet",
+   "attribut du COD",
+   "complément circonstanciel",
+   "épithète",
+   "complément du nom",
+   "apposition",
+   "complément d'agent"
+  ]
+ },
+ "lecon": {
+  "accroche": "Ce qu'est le mot, ce qu'il fait : la base de toute réponse de grammaire au DNB.",
+  "objectifs": [
+   "Donner la classe ET la fonction d'un mot ou d'un groupe, comme au DNB.",
+   "Prouver chaque réponse par une manipulation : remplacer, supprimer, déplacer.",
+   "Rédiger une réponse complète : « X est un…, il est … du verbe … »."
+  ],
+  "sections": [
+   {
+    "titre": "Classe ou fonction ?",
+    "colonnes": [
+     {
+      "titre": "La classe",
+      "texte": "Ce que le mot **EST**. Elle ne dépend pas de la phrase (le dictionnaire l'indique). Elle concerne un mot."
+     },
+     {
+      "titre": "La fonction",
+      "texte": "Ce que le mot **FAIT** dans la phrase. Elle dépend de sa relation avec un autre mot : verbe, nom, adjectif. Elle concerne souvent un **groupe entier**."
+     }
+    ],
+    "exemple": "« Jour et nuit **une fumée étouffante** emplit **l'épaisseur des fourrés**. » La fonction porte sur le groupe entier : sujet et COD, pas seulement « fumée » ou « épaisseur ».",
+    "source": "Daudet, Wood'stown, DNB 2024"
+   },
+   {
+    "titre": "Rappel : 9 classes, 9 tests",
+    "tableau": [
+     [
+      "N",
+      "Le nom",
+      "un / le ___ devant"
+     ],
+     [
+      "D",
+      "Le déterminant",
+      "impossible à supprimer"
+     ],
+     [
+      "Adj",
+      "L'adjectif",
+      "s'accorde ; « très » devant"
+     ],
+     [
+      "Pro",
+      "Le pronom",
+      "remplace un GN ou désigne qui parle"
+     ],
+     [
+      "V",
+      "Le verbe",
+      "change avec hier / demain"
+     ],
+     [
+      "Adv",
+      "L'adverbe",
+      "invariable, souvent supprimable"
+     ],
+     [
+      "Prép",
+      "La préposition",
+      "toujours suivie d'un complément"
+     ],
+     [
+      "CC",
+      "La conjonction de coordination",
+      "mais, ou, et, or, ni, car"
+     ],
+     [
+      "CS",
+      "La conjonction de subordination",
+      "ouvre une subordonnée (que, quand, si…)"
+     ]
+    ],
+    "texte": "En 3e, une classe se prouve, elle ne se devine pas."
+   },
+   {
+    "titre": "Les mots caméléons : pièges du DNB",
+    "texte": "Leur classe ne se lit qu'en contexte.",
+    "paires": [
+     {
+      "mot": "que",
+      "cas": [
+       [
+        "Je sais que tu mens.",
+        "conjonction de subordination"
+       ],
+       [
+        "Le livre que je lis.",
+        "pronom relatif (reprend « livre »)"
+       ]
+      ]
+     },
+     {
+      "mot": "leur",
+      "cas": [
+       [
+        "Je leur parle.",
+        "pronom (= à eux)"
+       ],
+       [
+        "Leurs amis arrivent.",
+        "déterminant possessif"
+       ]
+      ]
+     },
+     {
+      "mot": "en",
+      "cas": [
+       [
+        "Il vit en Bretagne.",
+        "préposition"
+       ],
+       [
+        "J'en rêve.",
+        "pronom (= de cela)"
+       ]
+      ]
+     },
+     {
+      "mot": "si",
+      "cas": [
+       [
+        "S'il pleut, je reste.",
+        "conjonction de subordination"
+       ],
+       [
+        "Il est si fatigué.",
+        "adverbe d'intensité"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "titre": "À quoi le groupe se rattache-t-il ?",
+    "texte": "Une fonction est toujours une **relation**. Avant de nommer une fonction, je dis à quoi le groupe se rattache.",
+    "groupes": [
+     {
+      "titre": "Au verbe",
+      "texte": "Il complète le verbe ou s'accorde avec lui : sujet, COD, COI, COS, attribut du sujet / du COD, complément d'agent.",
+      "badges": [
+       "S",
+       "COD",
+       "COI",
+       "COS",
+       "Att",
+       "Ag"
+      ],
+      "genre": "fonction"
+     },
+     {
+      "titre": "À la phrase",
+      "texte": "Il ajoute une circonstance ; on peut l'enlever : complément circonstanciel (complément de phrase).",
+      "badges": [
+       "CCirc"
+      ],
+      "genre": "fonction"
+     },
+     {
+      "titre": "Au nom ou à l'adjectif",
+      "texte": "Il fait partie d'un groupe nominal ou adjectival : épithète, complément du nom, apposition, complément de l'adjectif.",
+      "badges": [
+       "Ép",
+       "CdN",
+       "App"
+      ],
+      "genre": "fonction"
+     }
+    ]
+   },
+   {
+    "badge": "S",
+    "genre": "fonction",
+    "titre": "Le sujet",
+    "etiquette": "au verbe",
+    "texte": "Il dit de qui ou de quoi l'on parle ; il commande l'accord du verbe.",
+    "detail": "Ce peut être un GN, un pronom, un infinitif (Mentir est inutile) ou une proposition. Il est souvent avant le verbe, mais pas toujours.",
+    "test": "« C'est… qui » + verbe : C'est une fumée étouffante qui emplit l'épaisseur des fourrés.",
+    "exemple": "Jour et nuit **une fumée étouffante** emplit l'épaisseur des fourrés. → tout le GN est sujet.",
+    "piege": "Le sujet peut être un pronom relatif : « cette élégance **qui** ignore l'âge » → qui est sujet de « ignore ».",
+    "source": "Daudet, DNB 2024 ; Rigo, DNB 2024"
+   },
+   {
+    "badge": "COD",
+    "genre": "fonction",
+    "titre": "Le COD",
+    "etiquette": "au verbe",
+    "texte": "Complément d'objet direct : il complète le verbe sans préposition.",
+    "detail": "COI : complément d'objet indirect, avec une préposition (à, de) ; remplaçable par lui, leur, y, en. COS : deuxième complément quand le verbe a déjà un COD ; remplaçable par lui, leur.",
+    "test": "Remplaçable par le, la, les, en.",
+    "exemple": "« Je te farcis et je **t'**écrase » (COD) · « j'avais rendu visite **à la directrice du lycée** » (COI) · « qui **lui** avait pris sa place » (COS)",
+    "piege": "« j'ai retrouvé le bijou **dans sa chambre** » : ce n'est pas un COI, c'est un CC de lieu. Et « Il boit **du** lait » : « du » est un déterminant, « du lait » est COD.",
+    "source": "Fournel, DNB 2026 ; Beauvoir, DNB 2025 ; Daudet, DNB 2024"
+   },
+   {
+    "badge": "Att",
+    "genre": "fonction",
+    "titre": "Les attributs",
+    "etiquette": "au verbe",
+    "texte": "L'attribut du sujet donne une qualité au sujet, par l'intermédiaire d'un verbe d'état. L'attribut du COD donne une qualité au COD (trouver, juger, rendre, élire, nommer).",
+    "detail": "Verbes d'état : être, paraître, sembler, devenir, demeurer, rester, avoir l'air.",
+    "test": "Je remplace le verbe par « être » ; l'attribut s'accorde avec le sujet. Pour l'attribut du COD : « … que [COD] est [attribut] ».",
+    "exemple": "« Cette douceur est **redoutable**. » · Je trouve ce film **ennuyeux**. → je trouve que ce film est ennuyeux.",
+    "piege": "« la vie semble **simple** » : après un verbe d'état, jamais de COD : « simple » est attribut du sujet.",
+    "source": "Rigo, DNB 2024"
+   },
+   {
+    "badge": "CCirc",
+    "genre": "fonction",
+    "titre": "Le complément circonstanciel",
+    "etiquette": "à la phrase",
+    "texte": "Il précise une circonstance : temps, lieu, manière, cause, but, conséquence…",
+    "detail": "On l'appelle aussi complément de phrase. Ce peut être un GN, un groupe prépositionnel, un adverbe, une subordonnée ou un gérondif.",
+    "test": "Supprimable ET déplaçable : Une fumée étouffante emplit **jour et nuit** l'épaisseur des fourrés.",
+    "exemple": "**Au décès de ma grand-mère, vingt ans plus tard**, j'ai retrouvé le bijou **dans sa chambre**.",
+    "piege": "« Il habite à Lyon. » On ne peut pas supprimer (*Il habite) : ce n'est pas un CC, c'est un complément du verbe.",
+    "source": "DNB 2025, Asie"
+   },
+   {
+    "badge": "CdN",
+    "genre": "fonction",
+    "titre": "Les fonctions dans le groupe nominal",
+    "etiquette": "au nom",
+    "texte": "Épithète : adjectif à côté du nom, sans verbe. Complément du nom : groupe qui précise le nom, le plus souvent avec une préposition. Apposition : détachée par une virgule, elle désigne la même réalité que le nom.",
+    "detail": "À connaître aussi : le complément de l'adjectif (fier de son fils) et le complément d'agent (trahi par son frère).",
+    "test": "Épithète : aucun verbe entre le nom et l'adjectif. CdN : nom + préposition + GN. Apposition : on peut la supprimer ou ajouter « qui est ».",
+    "exemple": "une fumée **étouffante** · la broche **en perle** · « J'étais là, **seule**, **les mains vides** »",
+    "piege": "Ne pas confondre l'épithète (une mer **calme**) et l'attribut (la mer reste **calme**).",
+    "source": "Daudet, DNB 2024 ; DNB 2025, Asie ; Beauvoir, DNB 2025"
+   },
+   {
+    "titre": "Même mot, fonctions différentes",
+    "texte": "Ici la classe reste la même, c'est la fonction qui change.",
+    "paires": [
+     {
+      "mot": "calme",
+      "cas": [
+       [
+        "Une mer calme.",
+        "épithète"
+       ],
+       [
+        "La mer reste calme.",
+        "attribut du sujet"
+       ]
+      ]
+     },
+     {
+      "mot": "le soir",
+      "cas": [
+       [
+        "Le soir tombe.",
+        "sujet de « tombe »"
+       ],
+       [
+        "Le soir, il lit.",
+        "CC de temps"
+       ]
+      ]
+     },
+     {
+      "mot": "la mer",
+      "cas": [
+       [
+        "La mer monte.",
+        "sujet de « monte »"
+       ],
+       [
+        "Il contemple la mer.",
+        "COD de « contemple »"
+       ]
+      ]
+     },
+     {
+      "mot": "qui / que",
+      "cas": [
+       [
+        "Le film qui passe.",
+        "qui : sujet de « passe »"
+       ],
+       [
+        "Le film que je vois.",
+        "que : COD de « vois »"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "titre": "Ma méthode DNB en 4 étapes",
+    "etapes": [
+     {
+      "titre": "Je repère le verbe conjugué.",
+      "texte": "Hier / demain : ce qui change, c'est lui. Puis je trouve son sujet."
+     },
+     {
+      "titre": "Je trouve la classe.",
+      "texte": "J'applique un test : déterminant devant ? accord ? suppression ?"
+     },
+     {
+      "titre": "Je trouve le support.",
+      "texte": "À quoi le groupe se rattache-t-il : verbe, phrase, nom, adjectif ?"
+     },
+     {
+      "titre": "Je rédige deux réponses.",
+      "texte": "« le bijou » : groupe nominal ; COD du verbe « ai retrouvé »."
+     }
+    ]
+   }
+  ],
+  "retenir": [
+   "La classe dit ce qu'est le mot ; la fonction dit ce qu'il fait, par rapport à un autre mot.",
+   "Pour trouver une fonction, je cherche d'abord le support : le verbe, la phrase, le nom ou l'adjectif.",
+   "Au DNB, je donne la classe ET la fonction, et je prouve par une manipulation."
+  ]
+ },
+ "cartes": [
+  {
+   "id": "3e-001-f01",
+   "recto": "Classe ou fonction : quelle différence ?",
+   "verso": "La classe = ce que le mot est (elle ne dépend pas de la phrase). La fonction = ce qu'il fait, par rapport à un autre mot."
+  },
+  {
+   "id": "3e-001-f02",
+   "recto": "Cite les 5 classes de mots variables.",
+   "verso": "nom · déterminant · adjectif · pronom · verbe"
+  },
+  {
+   "id": "3e-001-f03",
+   "recto": "Cite les 4 classes de mots invariables.",
+   "verso": "adverbe · préposition · conjonction de coordination · conjonction de subordination"
+  },
+  {
+   "id": "3e-001-f04",
+   "recto": "Quelles fonctions se rattachent au verbe ?",
+   "verso": "sujet · COD · COI · COS · attribut du sujet · attribut du COD · complément d'agent"
+  },
+  {
+   "id": "3e-001-f05",
+   "recto": "Quelles fonctions trouve-t-on dans le groupe nominal ?",
+   "verso": "épithète · complément du nom · apposition"
+  },
+  {
+   "id": "3e-001-f06",
+   "recto": "Cite 5 verbes d'état.",
+   "verso": "être · paraître · sembler · devenir · demeurer · rester · avoir l'air"
+  },
+  {
+   "id": "3e-001-f07",
+   "recto": "Quel test prouve qu'un mot est un verbe ?",
+   "verso": "Je change le temps (hier / demain) : il change. Je peux l'encadrer par ne… pas."
+  },
+  {
+   "id": "3e-001-f08",
+   "recto": "« que » : conjonction ou pronom relatif ? Comment trancher ?",
+   "verso": "Pronom relatif : il reprend un nom placé avant (le livre que je lis). Conjonction : il ne reprend rien (je sais que…)."
+  },
+  {
+   "id": "3e-001-f09",
+   "recto": "Quel test prouve qu'un groupe est sujet ?",
+   "verso": "« C'est… qui » + verbe. Le verbe s'accorde avec lui."
+  },
+  {
+   "id": "3e-001-f10",
+   "recto": "Quel test prouve qu'un groupe est COD ?",
+   "verso": "Pas de préposition ; je le remplace par le, la, les (ou en)."
+  },
+  {
+   "id": "3e-001-f11",
+   "recto": "Qu'est-ce qui distingue le COI du COD ?",
+   "verso": "Le COI est introduit par une préposition (à, de). Il se remplace par lui, leur, y, en."
+  },
+  {
+   "id": "3e-001-f12",
+   "recto": "Qu'est-ce qu'un COS ?",
+   "verso": "Un second complément d'objet, quand le verbe a déjà un COD : Il offre un livre à sa sœur."
+  },
+  {
+   "id": "3e-001-f13",
+   "recto": "Quel test prouve qu'un groupe est complément circonstanciel ?",
+   "verso": "On peut le supprimer ET le déplacer."
+  },
+  {
+   "id": "3e-001-f14",
+   "recto": "Comment reconnaître un attribut du sujet ?",
+   "verso": "Il suit un verbe d'état ; on peut remplacer le verbe par être ; il s'accorde avec le sujet."
+  },
+  {
+   "id": "3e-001-f15",
+   "recto": "Épithète ou attribut : comment trancher ?",
+   "verso": "Épithète : à côté du nom, sans verbe. Attribut : relié au sujet par un verbe d'état."
+  },
+  {
+   "id": "3e-001-f16",
+   "recto": "Comment reconnaître une apposition ?",
+   "verso": "Détachée par une virgule, elle désigne la même réalité que le nom ; on peut la supprimer."
+  },
+  {
+   "id": "3e-001-f17",
+   "recto": "« Les autres peuvent venir, je les attends » (Cendrars, DNB 2026). Classe et fonction de « les » ?",
+   "verso": "Pronom personnel ; COD de « attends ». Aucun nom après lui : ce n'est pas un déterminant."
+  },
+  {
+   "id": "3e-001-f18",
+   "recto": "« cette ville insolente qui lui avait pris sa place » (Daudet, DNB 2024). Classe et fonction de « lui » ?",
+   "verso": "Pronom personnel ; COS de « avait pris ». Le COD est déjà « sa place »."
+  },
+  {
+   "id": "3e-001-f19",
+   "recto": "« Cette douceur est redoutable. » (Rigo, DNB 2024). Fonction de « redoutable » ?",
+   "verso": "Attribut du sujet « Cette douceur ». « être » est un verbe d'état."
+  },
+  {
+   "id": "3e-001-f20",
+   "recto": "« une fumée étouffante » (Daudet, DNB 2024). Fonction de « étouffante » ?",
+   "verso": "Épithète du nom « fumée ». Aucun verbe entre le nom et l'adjectif."
+  },
+  {
+   "id": "3e-001-f21",
+   "recto": "« la broche en perle que nous regardons » (DNB 2025, Asie). Classe et fonction de « que » ?",
+   "verso": "Pronom relatif (reprend « broche ») ; COD de « regardons »."
+  },
+  {
+   "id": "3e-001-f22",
+   "recto": "« cette élégance qui ignore l'âge » (Rigo, DNB 2024). Classe et fonction de « qui » ?",
+   "verso": "Pronom relatif (reprend « élégance ») ; sujet de « ignore »."
+  },
+  {
+   "id": "3e-001-f23",
+   "recto": "« Jour et nuit une fumée étouffante emplit l'épaisseur des fourrés. » Fonction de « l'épaisseur des fourrés » ?",
+   "verso": "COD de « emplit ». Ni supprimable ni déplaçable ; on peut dire : une fumée l'emplit."
+  },
+  {
+   "id": "3e-001-f24",
+   "recto": "« Jour et nuit une fumée étouffante emplit l'épaisseur des fourrés. » Fonction de « Jour et nuit » ?",
+   "verso": "Complément circonstanciel de temps. Supprimable et déplaçable."
+  }
+ ],
+ "exercices": [
+  {
+   "id": "3e-001-e01",
+   "type": "choix",
+   "phrase": "[[Une vieille dame]] était venue lui ouvrir.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 0
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 0
+    }
+   ],
+   "explication": "Groupe nominal ; sujet de « était venue ». Test : C'est une vieille dame qui était venue."
+  },
+  {
+   "id": "3e-001-e02",
+   "type": "choix",
+   "phrase": "Elle était à cette époque aussi [[belle]] qu'inutile.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 4
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 4
+    }
+   ],
+   "explication": "Adjectif ; attribut du sujet « Elle » : il suit le verbe d'état « être » et s'accorde avec le sujet."
+  },
+  {
+   "id": "3e-001-e03",
+   "type": "choix",
+   "phrase": "Émile passait [[ses journées]] dehors.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 0
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 1
+    }
+   ],
+   "explication": "Groupe nominal ; COD de « passait ». Pas de préposition, et on peut dire : Émile les passait dehors."
+  },
+  {
+   "id": "3e-001-e04",
+   "type": "choix",
+   "phrase": "Cette vague [[qui]] semblait sucer toute l'eau du reef…",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 3
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 0
+    }
+   ],
+   "explication": "Pronom relatif (il reprend « vague ») ; sujet de « semblait ». Test : c'est la vague qui semblait…",
+   "source": "Astier, Teahupo'o, DNB 2025"
+  },
+  {
+   "id": "3e-001-e05",
+   "type": "choix",
+   "phrase": "D'une voix [[à la douceur tiède]]…",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 1
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 8
+    }
+   ],
+   "explication": "Groupe prépositionnel ; complément du nom « voix ». Il fait partie du groupe nominal : nom + préposition + GN."
+  },
+  {
+   "id": "3e-001-e06",
+   "type": "choix",
+   "phrase": "Les autres peuvent venir, je [[les]] attends, prêt à tirer…",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 2
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 1
+    }
+   ],
+   "explication": "Pronom personnel ; COD de « attends ». Aucun nom ne le suit : ce n'est pas un déterminant.",
+   "source": "Cendrars, DNB 2026"
+  },
+  {
+   "id": "3e-001-e07",
+   "type": "choix",
+   "phrase": "Les autres peuvent venir, je les attends, [[prêt à tirer]]…",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 4
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 9
+    }
+   ],
+   "explication": "Groupe adjectival ; apposé au sujet « je » : détaché par une virgule, on peut le supprimer.",
+   "source": "Cendrars, DNB 2026"
+  },
+  {
+   "id": "3e-001-e08",
+   "type": "choix",
+   "phrase": "Tu frémis [[dans la graisse d'oie]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 1
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 6
+    }
+   ],
+   "explication": "Groupe prépositionnel ; complément circonstanciel de lieu. Supprimable et déplaçable : Dans la graisse d'oie, tu frémis.",
+   "source": "Fournel, DNB 2026"
+  },
+  {
+   "id": "3e-001-e09",
+   "type": "choix",
+   "phrase": "Tu frémis dans la graisse [[d'oie]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 1
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 8
+    }
+   ],
+   "explication": "Groupe prépositionnel ; complément du nom « graisse » (nom + de + nom).",
+   "source": "Fournel, DNB 2026"
+  },
+  {
+   "id": "3e-001-e10",
+   "type": "choix",
+   "phrase": "Cette ville insolente qui [[lui]] avait pris sa place…",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 2
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 3
+    }
+   ],
+   "explication": "Pronom personnel ; COS de « avait pris ». Le verbe a déjà un COD : « sa place ».",
+   "source": "Daudet, DNB 2024"
+  },
+  {
+   "id": "3e-001-e11",
+   "type": "choix",
+   "phrase": "Cette douceur est [[redoutable]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 4
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 4
+    }
+   ],
+   "explication": "Adjectif ; attribut du sujet « Cette douceur » : « être » est un verbe d'état.",
+   "source": "Rigo, DNB 2024"
+  },
+  {
+   "id": "3e-001-e12",
+   "type": "choix",
+   "phrase": "Jour et nuit une fumée [[étouffante]] emplit l'épaisseur des fourrés.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 4
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 7
+    }
+   ],
+   "explication": "Adjectif ; épithète du nom « fumée » : aucun verbe entre le nom et l'adjectif.",
+   "source": "Daudet, DNB 2024"
+  },
+  {
+   "id": "3e-001-e13",
+   "type": "choix",
+   "phrase": "La broche en perle [[que]] nous regardons…",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 3
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 1
+    }
+   ],
+   "explication": "Pronom relatif (il reprend « broche ») ; COD de « regardons » : nous regardons la broche.",
+   "source": "DNB 2025, Asie"
+  },
+  {
+   "id": "3e-001-e14",
+   "type": "choix",
+   "phrase": "Cette élégance [[qui]] ignore l'âge…",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 3
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 0
+    }
+   ],
+   "explication": "Pronom relatif (il reprend « élégance ») ; sujet de « ignore ».",
+   "source": "Rigo, DNB 2024"
+  },
+  {
+   "id": "3e-001-e15",
+   "type": "choix",
+   "phrase": "[[Jour et nuit]] une fumée étouffante emplit l'épaisseur des fourrés.",
+   "questions": [
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 6
+    }
+   ],
+   "explication": "Complément circonstanciel de temps : on peut le supprimer ET le déplacer (Une fumée étouffante emplit jour et nuit…).",
+   "source": "Daudet, DNB 2024"
+  },
+  {
+   "id": "3e-001-e16",
+   "type": "choix",
+   "phrase": "Jour et nuit une fumée étouffante emplit [[l'épaisseur des fourrés]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 0
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 1
+    }
+   ],
+   "explication": "Groupe nominal ; COD de « emplit ». Ni supprimable ni déplaçable ; on peut dire : une fumée l'emplit.",
+   "source": "Daudet, DNB 2024"
+  },
+  {
+   "id": "3e-001-e17",
+   "type": "choix",
+   "phrase": "[[Au décès de ma grand-mère]], vingt ans plus tard, j'ai retrouvé le bijou dans sa chambre.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 1
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 6
+    }
+   ],
+   "explication": "Groupe prépositionnel ; complément circonstanciel de temps, supprimable et déplaçable.",
+   "source": "DNB 2025, Asie"
+  },
+  {
+   "id": "3e-001-e18",
+   "type": "choix",
+   "phrase": "Au décès de ma grand-mère, vingt ans plus tard, j'ai retrouvé [[le bijou]] dans sa chambre.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 0
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 1
+    }
+   ],
+   "explication": "Groupe nominal ; COD de « ai retrouvé » : je l'ai retrouvé.",
+   "source": "DNB 2025, Asie"
+  },
+  {
+   "id": "3e-001-e19",
+   "type": "choix",
+   "phrase": "Au décès de ma grand-mère, vingt ans plus tard, j'ai retrouvé le bijou [[dans sa chambre]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 1
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 6
+    }
+   ],
+   "explication": "Groupe prépositionnel ; complément circonstanciel de lieu, pas COI : supprimable et déplaçable.",
+   "source": "DNB 2025, Asie"
+  },
+  {
+   "id": "3e-001-e20",
+   "type": "choix",
+   "phrase": "J'avais rendu visite [[à la directrice du lycée]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 1
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 2
+    }
+   ],
+   "explication": "Groupe prépositionnel ; COI de « avais rendu visite » : introduit par « à », remplaçable par « lui » (je lui avais rendu visite).",
+   "source": "Beauvoir, DNB 2025"
+  },
+  {
+   "id": "3e-001-e21",
+   "type": "choix",
+   "phrase": "Je te farcis et je [[t']]écrase.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 2
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 1
+    }
+   ],
+   "explication": "Pronom personnel ; COD de « écrase » : sans préposition (écraser quelqu'un).",
+   "source": "Fournel, DNB 2026"
+  },
+  {
+   "id": "3e-001-e22",
+   "type": "choix",
+   "phrase": "La vie semble [[simple]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 4
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 4
+    }
+   ],
+   "explication": "Adjectif ; attribut du sujet « La vie ». Après un verbe d'état (sembler), jamais de COD."
+  },
+  {
+   "id": "3e-001-e23",
+   "type": "choix",
+   "phrase": "Je trouve ce film [[ennuyeux]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 4
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 5
+    }
+   ],
+   "explication": "Adjectif ; attribut du COD « ce film » : je trouve que ce film est ennuyeux."
+  },
+  {
+   "id": "3e-001-e24",
+   "type": "choix",
+   "phrase": "J'étais là, seule, [[les mains vides]], séparée de mon passé.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 0
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 9
+    }
+   ],
+   "explication": "Groupe nominal ; apposé au sujet « je » : détaché par des virgules, on peut le supprimer.",
+   "source": "Beauvoir, DNB 2025"
+  },
+  {
+   "id": "3e-001-e25",
+   "type": "choix",
+   "phrase": "Il offre un livre [[à sa sœur]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 1
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 3
+    }
+   ],
+   "explication": "Groupe prépositionnel ; COS de « offre » : le verbe a déjà un COD (« un livre ») ; il lui offre un livre."
+  },
+  {
+   "id": "3e-001-e26",
+   "type": "choix",
+   "phrase": "Il boit [[du lait]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 0
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 1
+    }
+   ],
+   "explication": "Groupe nominal ; COD de « boit ». « du » est ici un déterminant partitif, pas une préposition : il en boit."
+  },
+  {
+   "id": "3e-001-e27",
+   "type": "choix",
+   "phrase": "[[Le soir]], il lit.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 0
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 6
+    }
+   ],
+   "explication": "Groupe nominal ; complément circonstanciel de temps : supprimable et déplaçable (Il lit le soir)."
+  },
+  {
+   "id": "3e-001-e28",
+   "type": "choix",
+   "phrase": "[[Le soir]] tombe.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 0
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 0
+    }
+   ],
+   "explication": "Groupe nominal ; sujet de « tombe » : c'est le soir qui tombe. Même groupe qu'à la question précédente, autre fonction."
+  },
+  {
+   "id": "3e-001-e29",
+   "type": "choix",
+   "phrase": "Le film [[que]] je vois…",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 3
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 1
+    }
+   ],
+   "explication": "Pronom relatif (il reprend « film ») ; COD de « vois » : je vois le film."
+  },
+  {
+   "id": "3e-001-e30",
+   "type": "choix",
+   "phrase": "La mer reste [[calme]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 4
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 4
+    }
+   ],
+   "explication": "Adjectif ; attribut du sujet « La mer » : « rester » est un verbe d'état."
+  },
+  {
+   "id": "3e-001-e31",
+   "type": "choix",
+   "phrase": "Une mer [[calme]] baigne la ville.",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 4
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 7
+    }
+   ],
+   "explication": "Adjectif ; épithète du nom « mer » : aucun verbe entre le nom et l'adjectif."
+  },
+  {
+   "id": "3e-001-e32",
+   "type": "choix",
+   "phrase": "Il a été trahi [[par son frère]].",
+   "questions": [
+    {
+     "intitule": "Classe (nature) ?",
+     "options": "natures",
+     "reponse": 1
+    },
+    {
+     "intitule": "Fonction ?",
+     "options": "fonctions",
+     "reponse": 10
+    }
+   ],
+   "explication": "Groupe prépositionnel ; complément d'agent de « a été trahi » : à la voix active, il devient sujet (Son frère l'a trahi)."
+  },
+  {
+   "id": "3e-001-m01",
+   "type": "choix",
+   "phrase": "Je sais [[que]] tu mens.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": [
+      "conjonction de subordination",
+      "pronom relatif"
+     ],
+     "reponse": 0
+    }
+   ],
+   "explication": "Conjonction de subordination : « que » ne reprend aucun nom ; il ouvre la subordonnée « tu mens »."
+  },
+  {
+   "id": "3e-001-m02",
+   "type": "choix",
+   "phrase": "Je [[leur]] parle.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": [
+      "pronom personnel",
+      "déterminant possessif"
+     ],
+     "reponse": 0
+    }
+   ],
+   "explication": "Pronom personnel (= à eux) : aucun nom ne le suit."
+  },
+  {
+   "id": "3e-001-m03",
+   "type": "choix",
+   "phrase": "[[Leurs]] amis arrivent.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": [
+      "pronom personnel",
+      "déterminant possessif"
+     ],
+     "reponse": 1
+    }
+   ],
+   "explication": "Déterminant possessif : il est devant le nom « amis » et s'accorde avec lui."
+  },
+  {
+   "id": "3e-001-m04",
+   "type": "choix",
+   "phrase": "Il vit [[en]] Bretagne.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": [
+      "préposition",
+      "pronom personnel"
+     ],
+     "reponse": 0
+    }
+   ],
+   "explication": "Préposition : elle introduit le nom « Bretagne »."
+  },
+  {
+   "id": "3e-001-m05",
+   "type": "choix",
+   "phrase": "J'[[en]] rêve.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": [
+      "préposition",
+      "pronom personnel"
+     ],
+     "reponse": 1
+    }
+   ],
+   "explication": "Pronom personnel (= de cela) : il ne précède aucun complément ; il remplace « de cela »."
+  },
+  {
+   "id": "3e-001-m06",
+   "type": "choix",
+   "phrase": "[[S']]il pleut, je reste.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": [
+      "conjonction de subordination",
+      "adverbe"
+     ],
+     "reponse": 0
+    }
+   ],
+   "explication": "Conjonction de subordination : elle ouvre la subordonnée « il pleut » (condition)."
+  },
+  {
+   "id": "3e-001-m07",
+   "type": "choix",
+   "phrase": "Il est [[si]] fatigué.",
+   "questions": [
+    {
+     "intitule": "Classe du mot en couleur ?",
+     "options": [
+      "conjonction de subordination",
+      "adverbe"
+     ],
+     "reponse": 1
+    }
+   ],
+   "explication": "Adverbe d'intensité : il modifie l'adjectif « fatigué » (= très)."
+  },
+  {
+   "id": "3e-001-c01",
+   "type": "cible",
+   "consigne": "Touche tous les compléments circonstanciels.",
+   "mots": [
+    "Au décès de ma grand-mère",
+    ",",
+    "vingt ans plus tard",
+    ",",
+    "j'",
+    "ai retrouvé",
+    "le bijou",
+    "dans sa chambre",
+    "."
+   ],
+   "reponses": [
+    0,
+    2,
+    7
+   ],
+   "explication": "Les trois CC (temps, temps, lieu) se suppriment et se déplacent. « le bijou » est COD : on ne peut pas le supprimer.",
+   "source": "DNB 2025, Asie"
+  },
+  {
+   "id": "3e-001-c02",
+   "type": "cible",
+   "consigne": "Touche les deux COD.",
+   "mots": [
+    "Je",
+    "te",
+    "farcis",
+    "et",
+    "je",
+    "t'",
+    "écrase",
+    "."
+   ],
+   "reponses": [
+    1,
+    5
+   ],
+   "explication": "« te » et « t' » : pronoms personnels COD de « farcis » et de « écrase ».",
+   "source": "Fournel, DNB 2026"
+  },
+  {
+   "id": "3e-001-c03",
+   "type": "cible",
+   "consigne": "Touche les pronoms relatifs (pas la conjonction).",
+   "mots": [
+    "Le livre",
+    "que",
+    "je lis",
+    "parle",
+    "d'une élégance",
+    "qui",
+    "ignore",
+    "l'âge",
+    ";",
+    "je sais",
+    "que",
+    "tu",
+    "l'",
+    "aimeras",
+    "."
+   ],
+   "reponses": [
+    1,
+    5
+   ],
+   "explication": "« que » (reprend « livre ») et « qui » (reprend « élégance ») sont relatifs. Le second « que » ne reprend rien : conjonction de subordination."
+  },
+  {
+   "id": "3e-001-c04",
+   "type": "cible",
+   "consigne": "Touche les adjectifs épithètes (pas les attributs).",
+   "mots": [
+    "Une",
+    "mer",
+    "calme",
+    "borde",
+    "la",
+    "ville",
+    "insolente",
+    ";",
+    "la",
+    "vie",
+    "semble",
+    "simple",
+    "."
+   ],
+   "reponses": [
+    2,
+    6
+   ],
+   "explication": "« calme » et « insolente » sont collés au nom. « simple » suit le verbe d'état « sembler » : attribut du sujet."
+  },
+  {
+   "id": "3e-001-c05",
+   "type": "cible",
+   "consigne": "Touche les sujets des verbes conjugués.",
+   "mots": [
+    "Jour et nuit",
+    ",",
+    "une fumée étouffante",
+    "emplit",
+    "l'épaisseur des fourrés",
+    ";",
+    "les habitants",
+    "fuient",
+    "."
+   ],
+   "reponses": [
+    2,
+    6
+   ],
+   "explication": "C'est une fumée étouffante qui emplit ; ce sont les habitants qui fuient. « Jour et nuit » est un CC de temps.",
+   "source": "d'après Daudet, DNB 2024"
+  }
+ ]
+}

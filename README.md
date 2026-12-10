@@ -6,6 +6,10 @@
 
 Application de classe en Rust avec interface graphique, conçue pour Linux et Zorin OS. Les données restent sur l'ordinateur dans `~/.classe-facile.json`.
 
+## Grammaire au collège (application web)
+
+Le dossier [`grammaire/`](grammaire/README.md) contient une application web distincte. Elle sert aux élèves à apprendre et réviser la grammaire sur téléphone, tablette ou ordinateur, en classe comme à la maison. L'enseignant y suit leurs résultats. Son installation, sa mise en ligne et les démarches RGPD sont décrites dans son propre README.
+
 ## Journal des modifications
 
 Les changements de chaque version sont décrits dans le [CHANGELOG.md](CHANGELOG.md).

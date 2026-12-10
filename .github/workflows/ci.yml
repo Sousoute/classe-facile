@@ -19,6 +19,28 @@ jobs:
       - run: cargo clippy -- -D warnings
       - run: cargo test
 
+  grammaire:
+    # Serveur et contenu de l'application de grammaire (dossier grammaire/).
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        working-directory: grammaire
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: grammaire
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - name: Le contenu JSON correspond à ses sources
+        run: |
+          for f in outils/point_*.py; do python3 "$f"; done
+          git diff --exit-code web/contenu
+
   voix:
     # Vérifie que la synthèse vocale livrée dans l'AppImage fonctionne,
     # et met des exemples à écouter dans les artefacts du workflow.

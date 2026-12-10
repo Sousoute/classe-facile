@@ -1,0 +1,12 @@
+{
+  "name": "Grammaire",
+  "short_name": "Grammaire",
+  "description": "Leçons, cartes, exercices et révisions de grammaire.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#173a31",
+  "icons": [{ "src": "/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
