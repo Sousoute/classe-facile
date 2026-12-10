@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.22.0] - 2026-12-10
+
 ### Ajouté
 
 - Évaluations nationales (nouvel onglet) : résultats de début de 6e en français et en mathématiques, domaine par domaine. Import des fiches individuelles scannées en PDF (un fichier par élève ou toute la classe dans un seul fichier) : les barres sont mesurées sur l'image, la matière, l'année et l'élève sont reconnus dans le texte du scan, et tout se vérifie avant d'enregistrer (les barres posées sur une limite sont signalées). Saisie et correction à la main en cliquant dans la barre.
@@ -468,6 +470,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.22.0]: https://github.com/Sousoute/classe-facile/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/Sousoute/classe-facile/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/Sousoute/classe-facile/compare/v1.19.0...v1.20.0
 [1.19.0]: https://github.com/Sousoute/classe-facile/compare/v1.18.1...v1.19.0
