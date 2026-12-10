@@ -12,3 +12,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 argon2 = "0.5"
 getrandom = "0.3"
+
+[profile.release]
+# Binaire plus léger à déposer chez l'hébergeur.
+strip = true
+lto = true

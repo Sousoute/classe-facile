@@ -101,6 +101,19 @@ fn ip(requete: &Request, derriere_proxy: bool) -> String {
         .find(|h| h.field.equiv("X-Forwarded-For"))
         .and_then(|h| h.value.as_str().rsplit(',').next())
         .map(|a| a.trim().to_owned());
+    // Une seule fois par démarrage : dit dans le journal si le proxy de
+    // l'hébergeur transmet l'adresse des élèves (réglage GRAMMAIRE_PROXY).
+    static SIGNALE: std::sync::Once = std::sync::Once::new();
+    SIGNALE.call_once(|| match (&transmise, derriere_proxy) {
+        (Some(_), true) => println!("Proxy : adresse des clients transmise et utilisée."),
+        (Some(_), false) => println!(
+            "Proxy détecté (X-Forwarded-For) : mettez GRAMMAIRE_PROXY=1 pour limiter les essais élève par élève."
+        ),
+        (None, true) => println!(
+            "GRAMMAIRE_PROXY=1 mais aucun X-Forwarded-For reçu : retirez ce réglage, il ne sert à rien ici."
+        ),
+        (None, false) => {}
+    });
     if let (true, Some(adresse)) = (derriere_proxy, transmise) {
         return adresse;
     }

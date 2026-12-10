@@ -38,7 +38,86 @@ cargo run --release
 
 Au premier démarrage, le terminal affiche le **mot de passe enseignant** : notez-le, puis changez-le dans le tableau de bord. Ouvrez ensuite `http://localhost:8080/prof`.
 
-## Mettre en ligne
+## Mettre en ligne gratuitement : alwaysdata
+
+[alwaysdata](https://www.alwaysdata.com/) est un hébergeur français, avec des serveurs en France. Son offre gratuite, sans carte bancaire, suffit largement : le serveur occupe quelques Mo de mémoire, et une année de réponses pour 150 élèves pèse environ 40 Mo. Vérifiez les conditions de l'offre au moment de vous inscrire.
+
+### 1. Récupérer le paquet
+
+Vous n'avez rien à compiler. À chaque modification, GitHub fabrique le paquet :
+
+1. Sur GitHub, ouvrez l'onglet **Actions** du dépôt, puis la dernière exécution réussie (✓ verte) de la branche voulue.
+2. En bas de la page, dans **Artifacts**, téléchargez `grammaire-alwaysdata`.
+3. Décompressez le fichier `.zip` obtenu : il contient `grammaire-alwaysdata.tar.gz`. C'est ce fichier qu'on envoie. Ne le décompressez pas vous-même.
+
+Les paquets restent téléchargeables 90 jours. Avec Rust installé, `./outils/paquet-alwaysdata.sh` fabrique le même paquet dans `dist/`.
+
+### 2. Créer le compte et déposer l'application
+
+1. Créez un compte alwaysdata et choisissez l'offre gratuite. Le nom du compte donne l'adresse du site, par exemple `grammaire-dupont` donne `https://grammaire-dupont.alwaysdata.net`. Choisissez un nom neutre, sans nom d'élève ni nom complet.
+2. Dans l'administration, ouvrez **Accès distant › SSH** et activez la connexion par mot de passe pour l'utilisateur SSH.
+3. Sur votre ordinateur, ouvrez un terminal : **PowerShell** sous Windows, **Terminal** sous macOS ou Linux. Placez-vous dans le dossier du paquet, puis tapez, en remplaçant `COMPTE` par le nom de votre compte :
+
+   ```sh
+   scp grammaire-alwaysdata.tar.gz COMPTE@ssh-COMPTE.alwaysdata.net:
+   ssh COMPTE@ssh-COMPTE.alwaysdata.net "tar -xzf grammaire-alwaysdata.tar.gz && rm grammaire-alwaysdata.tar.gz"
+   ```
+
+   Le dossier `grammaire/` est maintenant sur le serveur.
+
+### 3. Déclarer le site
+
+Dans **Web › Sites**, modifiez le site existant ou ajoutez-en un, puis remplissez :
+
+| Champ | Valeur |
+|---|---|
+| Type | **Programme utilisateur** (*User program*) |
+| Commande | `/home/COMPTE/grammaire/grammaire-serveur` |
+| Répertoire de travail | `/home/COMPTE/grammaire` |
+| Environnement | `GRAMMAIRE_PROXY=1` |
+
+Dans l'onglet **SSL** du site, cochez **Forcer HTTPS**. Enregistrez.
+
+Le serveur lit seul l'adresse et le port qu'alwaysdata lui attribue. Si le journal indique « Impossible d'écouter », recopiez dans **Environnement** l'adresse et le port qu'affiche l'aide sous le champ Commande, sous la forme `GRAMMAIRE_IP=…` et `GRAMMAIRE_PORT=…`.
+
+### 4. Premier démarrage
+
+Le **mot de passe enseignant** s'affiche dans le journal du site. Pour le lire :
+
+```sh
+ssh COMPTE@ssh-COMPTE.alwaysdata.net "grep -rh 'Mot de passe' admin/logs/sites/ | tail -1"
+```
+
+Ouvrez `https://COMPTE.alwaysdata.net/prof`, connectez-vous, puis **changez tout de suite ce mot de passe** : il est resté écrit dans le journal.
+
+Le même journal indique aussi, à la première visite, si le réglage `GRAMMAIRE_PROXY=1` est utile. Lisez-le avec `tail -20` au lieu de `grep` :
+
+- « adresse des clients transmise » : c'est bon, les essais de code sont limités élève par élève.
+- « aucun X-Forwarded-For reçu » : retirez le réglage `GRAMMAIRE_PROXY=1`.
+
+**Mot de passe perdu.** Arrêtez le site dans l'administration, puis lancez :
+
+```sh
+ssh COMPTE@ssh-COMPTE.alwaysdata.net "cd grammaire && ./grammaire-serveur --nouveau-mot-de-passe"
+```
+
+Le nouveau mot de passe s'affiche. Redémarrez le site. Les classes et les résultats ne sont pas touchés.
+
+### Mettre à jour (nouveaux points de grammaire…)
+
+Téléchargez le nouveau paquet, envoyez-le comme à l'étape 2, puis redémarrez le site dans **Web › Sites**. La commande `tar` remplace le programme et les pages. Le dossier `grammaire/donnees/`, qui contient les classes et les résultats, n'est jamais dans le paquet : il reste intact.
+
+### Sauvegarder
+
+Un hébergement gratuit ne garantit rien. Rapatriez régulièrement les données sur votre ordinateur, par exemple chaque vendredi :
+
+```sh
+scp -r COMPTE@ssh-COMPTE.alwaysdata.net:grammaire/donnees sauvegarde-2026-12-11
+```
+
+En cas de perte, renvoyez ce dossier à la place de `grammaire/donnees`, puis redémarrez le site. Ces copies contiennent des données d'élèves : rangez-les sur un ordinateur protégé par mot de passe, et effacez-les en fin d'année.
+
+## Mettre en ligne sur un serveur loué (Docker)
 
 Il faut un petit serveur (VPS) hébergé en France ou dans l'Union européenne, par exemple Scaleway, OVHcloud ou Infomaniak, à partir de 4 à 6 € par mois. Il faut aussi un nom de domaine qui pointe vers ce serveur, et Docker installé dessus.
 
@@ -65,7 +144,7 @@ L'application traite des données d'élèves mineurs. **Le responsable du traite
 
 Ce qui est déjà prévu dans l'application :
 
-- **Minimisation.** Un nom d'affichage seulement (« Léa M. » suffit). Pas d'e-mail, pas de date de naissance, pas de traceur, aucune ressource externe. Les adresses IP ne sont pas enregistrées : elles ne servent qu'en mémoire, à bloquer 10 minutes après 8 codes faux.
+- **Minimisation.** Un nom d'affichage seulement (« Léa M. » suffit). Pas d'e-mail, pas de date de naissance, pas de traceur, aucune ressource externe. Les adresses IP ne sont pas enregistrées : elles ne servent qu'en mémoire, pour bloquer une adresse 10 minutes après 40 codes élève faux, ou 8 mots de passe enseignant faux. Le seuil élève est haut parce qu'une classe entière sort souvent par la même adresse, celle du collège.
 - **Effacement.** Supprimer un élève, ou sa classe, efface toutes ses réponses du journal.
 - **Durée.** En fin d'année, supprimez les classes. La copie `etat.json.bak` disparaît à l'écriture suivante ; vos propres sauvegardes, elles, sont à purger vous-même.
 
@@ -99,7 +178,7 @@ Les couleurs des classes et des fonctions se règlent au début de `web/style.cs
 
 | Fichier | Rôle |
 | --- | --- |
-| `src/main.rs` | Démarrage, configuration par variables d'environnement, `--verifier` |
+| `src/main.rs` | Démarrage, configuration par variables d'environnement, `--verifier`, `--nouveau-mot-de-passe` |
 | `src/contenu.rs` | Lecture, vérification et correction du contenu |
 | `src/donnees.rs` | Classes, élèves, codes, journal des réponses, boîtes de Leitner, calcul de la maîtrise |
 | `src/http.rs` | Routes HTTP, en-têtes de sécurité, tableau de suivi |
@@ -107,3 +186,5 @@ Les couleurs des classes et des fonctions se règlent au début de `web/style.cs
 | `web/prof.js` | Tableau de bord |
 | `web/commun.js` | Leçons et moteur d'exercices, communs aux deux |
 | `web/sw.js` | Fonctionnement hors connexion |
+| `outils/paquet-alwaysdata.sh` | Paquet à déposer chez un hébergeur Linux (binaire autonome + `web/`) |
+| `outils/point_*.py` | Sources du contenu de chaque point |

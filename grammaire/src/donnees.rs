@@ -26,7 +26,12 @@ fn erreur<T>(statut: u16, message: &str) -> Result<T, Erreur> {
 /// Alphabet des codes élèves : ni I, O, 0 ni 1, qu'on confond à l'écrit.
 const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const LONGUEUR_CODE: usize = 6;
-const ECHECS_MAX: u32 = 8;
+/// Échecs tolérés par adresse avant blocage. Toute une classe sort souvent
+/// par la même adresse (réseau du collège) : les élèves ont droit à plus de
+/// fautes de frappe que l'enseignant. Avec 32^6 codes possibles, 40 essais
+/// par 10 minutes rendent toute recherche au hasard vaine.
+const ECHECS_MAX_ELEVE: u32 = 40;
+const ECHECS_MAX_PROF: u32 = 8;
 const BLOCAGE_SECONDES: u64 = 600;
 const DUREE_SESSION_PROF: u64 = 12 * 3600;
 const APPAREILS_PAR_ELEVE: usize = 6;
@@ -211,6 +216,16 @@ impl Base {
         Ok((base, initial))
     }
 
+    /// Remplace le mot de passe enseignant par un mot de passe tiré au
+    /// hasard et le renvoie. À lancer serveur arrêté : sinon, le serveur
+    /// réécrirait l'ancien à son prochain enregistrement.
+    pub fn reinitialiser_mot_de_passe(&mut self) -> Result<String, String> {
+        let mdp = code_aleatoire(12);
+        self.etat.hash_prof = hacher(&mdp);
+        self.enregistrer()?;
+        Ok(mdp)
+    }
+
     fn chemin_journal(&self) -> PathBuf {
         self.dossier.join("reponses.jsonl")
     }
@@ -267,8 +282,8 @@ impl Base {
 
     // ---------- Limitation des essais ----------
 
-    fn bloque(&self, cle: &str, t: u64) -> bool {
-        matches!(self.echecs.get(cle), Some(&(n, debut)) if n >= ECHECS_MAX && t < debut + BLOCAGE_SECONDES)
+    fn bloque(&self, cle: &str, max: u32, t: u64) -> bool {
+        matches!(self.echecs.get(cle), Some(&(n, debut)) if n >= max && t < debut + BLOCAGE_SECONDES)
     }
 
     fn noter_echec(&mut self, cle: &str, t: u64) {
@@ -288,7 +303,7 @@ impl Base {
         t: u64,
     ) -> Result<(String, u64), Erreur> {
         let cle = format!("eleve:{ip}");
-        if self.bloque(&cle, t) {
+        if self.bloque(&cle, ECHECS_MAX_ELEVE, t) {
             return erreur(
                 429,
                 "Trop d'essais. Attends 10 minutes avant de recommencer.",
@@ -435,7 +450,7 @@ impl Base {
 
     pub fn connexion_prof(&mut self, ip: &str, mdp: &str, t: u64) -> Result<String, Erreur> {
         let cle = format!("prof:{ip}");
-        if self.bloque(&cle, t) {
+        if self.bloque(&cle, ECHECS_MAX_PROF, t) {
             return erreur(429, "Trop d'essais. Attendez 10 minutes.");
         }
         if !verifier(mdp, &self.etat.hash_prof) {
@@ -824,7 +839,7 @@ mod tests {
         base.ajouter_eleves(classe, &["Léa M.".into(), "Noah B.".into()])
             .unwrap();
         let code = base.etat.eleves[0].code.clone();
-        for n in 0..ECHECS_MAX {
+        for n in 0..ECHECS_MAX_ELEVE {
             assert_eq!(
                 base.connexion_eleve("ip", "ZZZZZZ", 100 + n as u64)
                     .unwrap_err()
@@ -915,6 +930,31 @@ mod tests {
         let (base, _) = Base::ouvrir(&dossier).unwrap();
         assert!(base.reponses(eleve).is_empty());
         assert!(base.etat.eleves.is_empty());
+        let _ = fs::remove_dir_all(&dossier);
+    }
+
+    #[test]
+    fn mot_de_passe_prof_blocage_et_reinitialisation() {
+        let dossier = dossier_temporaire("mdp");
+        let (mut base, mdp) = Base::ouvrir(&dossier).unwrap();
+        let ancien = mdp.unwrap();
+        for n in 0..ECHECS_MAX_PROF {
+            assert_eq!(
+                base.connexion_prof("ip", "faux", n as u64).unwrap_err().0,
+                401
+            );
+        }
+        assert_eq!(base.connexion_prof("ip", &ancien, 20).unwrap_err().0, 429);
+        let nouveau = base.reinitialiser_mot_de_passe().unwrap();
+        // Le nouveau mot de passe est enregistré sur le disque…
+        let (mut relue, initial) = Base::ouvrir(&dossier).unwrap();
+        assert!(initial.is_none());
+        assert!(relue.connexion_prof("ip", &nouveau, 30).is_ok());
+        // … et l'ancien ne vaut plus rien.
+        assert_eq!(
+            relue.connexion_prof("autre", &ancien, 30).unwrap_err().0,
+            401
+        );
         let _ = fs::remove_dir_all(&dossier);
     }
 }
