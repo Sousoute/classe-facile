@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.23.0] - 2026-12-11
+
 ### Modifié
 
 - Cartes de connexion du portail QCM : un PDF à imprimer recto verso remplace la page web. Recto : photo (ou initiales), nom et prénom ; verso : le code en gros caractères. Le verso est disposé en miroir pour tomber au dos de la bonne carte avec une impression « retournement sur le bord long ». Dix cartes par feuille A4, traits de coupe pointillés ; les noms longs passent sur deux lignes.
@@ -474,6 +476,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.23.0]: https://github.com/Sousoute/classe-facile/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/Sousoute/classe-facile/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/Sousoute/classe-facile/compare/v1.20.0...v1.21.0
 [1.20.0]: https://github.com/Sousoute/classe-facile/compare/v1.19.0...v1.20.0
