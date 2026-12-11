@@ -683,7 +683,7 @@ impl ClasseFacileApp {
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.horizontal(|ui| {
-                                    ui.checkbox(&mut item.include, "");
+                                    toggle(ui, &mut item.include, "");
                                     let file = item
                                         .source
                                         .file_name()

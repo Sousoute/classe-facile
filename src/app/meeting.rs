@@ -321,7 +321,7 @@ impl ClasseFacileApp {
                                 this.meeting_shown[i] = !on;
                             }
                         }
-                        ui.checkbox(&mut this.meeting_class, "Moyenne de la classe");
+                        toggle(ui, &mut this.meeting_class, "Moyenne de la classe");
                     });
                     ui.add_space(6.0);
                     if axes.len() < 3 {
@@ -589,7 +589,11 @@ impl ClasseFacileApp {
                 });
             if !comment.trim().is_empty() {
                 ui.add_space(6.0);
-                ui.checkbox(&mut self.meeting_comment, "Afficher mon commentaire privé");
+                toggle(
+                    ui,
+                    &mut self.meeting_comment,
+                    "Afficher mon commentaire privé",
+                );
                 if self.meeting_comment {
                     ui.label(RichText::new(comment).color(theme::text(dark)));
                 }

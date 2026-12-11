@@ -170,7 +170,7 @@ impl ClasseFacileApp {
                 ui.label(
                     RichText::new(format!("Période : {}", self.grade_period))
                         .size(12.0)
-                        .color(ACCENT),
+                        .color(theme::accent(ui.visuals().dark_mode)),
                 );
                 ui.label(
                     RichText::new("Créer une évaluation")
@@ -298,7 +298,7 @@ impl ClasseFacileApp {
                             .family(theme::bold())
                             .color(Color32::WHITE),
                         )
-                        .fill(ACCENT)
+                        .fill(theme::accent(ui.visuals().dark_mode))
                         .corner_radius(10),
                     )
                     .clicked()
@@ -594,7 +594,10 @@ impl ClasseFacileApp {
                                 format!("Min {min:.2}"),
                                 format!("Max {max:.2}"),
                             ] {
-                                ui.label(RichText::new(label).color(ACCENT));
+                                ui.label(
+                                    RichText::new(label)
+                                        .color(theme::accent(ui.visuals().dark_mode)),
+                                );
                             }
                         });
                         ui.add_space(6.0);
@@ -785,7 +788,7 @@ impl ClasseFacileApp {
                                     let graded = scores.iter().filter(|s| s.is_some()).count();
                                     ui.label(
                                         RichText::new(format!("{graded}/{} notés", students.len()))
-                                            .color(ACCENT),
+                                            .color(theme::accent(ui.visuals().dark_mode)),
                                     );
                                 },
                             );

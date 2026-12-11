@@ -1,28 +1,117 @@
-//! Shared visual tokens and egui style for the classroom workspace.
-//! Direction « Cahier » : fond papier, encre sombre, un seul accent sarcelle.
-use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, Stroke, Vec2};
+//! Jetons visuels partagés et style egui de l'application.
+//!
+//! Direction « macOS » : fond gris très clair, cartes blanches sans bordure
+//! portées par une ombre douce, barre latérale grise, une couleur d'accent au
+//! choix (bleu système par défaut), contrôles arrondis et animations courtes.
+use eframe::egui::{
+    self, Color32, FontData, FontDefinitions, FontFamily, FontId, Shadow, Stroke, Vec2,
+};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-pub const INK: Color32 = Color32::from_rgb(24, 33, 43);
-pub const MUTED: Color32 = Color32::from_rgb(86, 97, 112);
-/// Accent unique (sarcelle) : actions principales, sélection, liens.
-pub const ACCENT: Color32 = Color32::from_rgb(27, 107, 95);
-pub const ACCENT_WASH: Color32 = Color32::from_rgb(226, 239, 235);
-pub const ACCENT_TEXT: Color32 = Color32::from_rgb(18, 76, 67);
-pub const GREEN: Color32 = Color32::from_rgb(36, 122, 77);
-pub const AMBER: Color32 = Color32::from_rgb(122, 78, 0);
-pub const AMBER_WASH: Color32 = Color32::from_rgb(250, 239, 214);
-pub const BACKGROUND: Color32 = Color32::from_rgb(244, 245, 242);
-pub const BORDER: Color32 = Color32::from_rgb(226, 229, 223);
+/// Encre du texte principal (thème clair).
+pub const INK: Color32 = Color32::from_rgb(29, 29, 31);
+pub const GREEN: Color32 = Color32::from_rgb(36, 138, 61);
+pub const AMBER: Color32 = Color32::from_rgb(150, 92, 0);
+pub const AMBER_WASH: Color32 = Color32::from_rgb(255, 243, 220);
 
-const DARK_CANVAS: Color32 = Color32::from_rgb(21, 27, 30);
-const DARK_PANEL: Color32 = Color32::from_rgb(27, 35, 38);
-const DARK_CARD: Color32 = Color32::from_rgb(32, 42, 45);
-const DARK_BORDER: Color32 = Color32::from_rgb(52, 66, 68);
-const DARK_TEXT: Color32 = Color32::from_rgb(228, 234, 231);
-const DARK_MUTED: Color32 = Color32::from_rgb(158, 172, 168);
-const DARK_ACCENT: Color32 = Color32::from_rgb(102, 196, 178);
-const DARK_ACCENT_WASH: Color32 = Color32::from_rgb(30, 59, 55);
+const LIGHT_CANVAS: Color32 = Color32::from_rgb(245, 245, 247);
+const LIGHT_SIDEBAR: Color32 = Color32::from_rgb(236, 236, 239);
+const LIGHT_SECONDARY: Color32 = Color32::from_rgb(110, 110, 115);
+const LIGHT_SEPARATOR: Color32 = Color32::from_rgb(222, 222, 227);
+const LIGHT_FILL: Color32 = Color32::from_rgb(233, 233, 237);
+
+const DARK_CANVAS: Color32 = Color32::from_rgb(22, 22, 24);
+const DARK_SIDEBAR: Color32 = Color32::from_rgb(32, 32, 35);
+const DARK_CARD: Color32 = Color32::from_rgb(38, 38, 41);
+const DARK_ELEVATED: Color32 = Color32::from_rgb(48, 48, 52);
+const DARK_SEPARATOR: Color32 = Color32::from_rgb(62, 62, 66);
+const DARK_TEXT: Color32 = Color32::from_rgb(245, 245, 247);
+const DARK_SECONDARY: Color32 = Color32::from_rgb(160, 160, 166);
+const DARK_FILL: Color32 = Color32::from_rgb(58, 58, 62);
+
+/// Couleurs d'accent proposées, comme dans les réglages de macOS.
+pub struct AccentColor {
+    pub name: &'static str,
+    light: Color32,
+    dark: Color32,
+}
+
+pub const ACCENTS: [AccentColor; 8] = [
+    AccentColor {
+        name: "Bleu",
+        light: Color32::from_rgb(0, 113, 227),
+        dark: Color32::from_rgb(10, 132, 255),
+    },
+    AccentColor {
+        name: "Violet",
+        light: Color32::from_rgb(137, 68, 171),
+        dark: Color32::from_rgb(191, 90, 242),
+    },
+    AccentColor {
+        name: "Rose",
+        light: Color32::from_rgb(214, 36, 99),
+        dark: Color32::from_rgb(255, 55, 95),
+    },
+    AccentColor {
+        name: "Rouge",
+        light: Color32::from_rgb(215, 46, 38),
+        dark: Color32::from_rgb(255, 69, 58),
+    },
+    AccentColor {
+        name: "Orange",
+        light: Color32::from_rgb(201, 98, 0),
+        dark: Color32::from_rgb(255, 159, 10),
+    },
+    AccentColor {
+        name: "Vert",
+        light: Color32::from_rgb(36, 138, 61),
+        dark: Color32::from_rgb(48, 209, 88),
+    },
+    AccentColor {
+        name: "Sarcelle",
+        light: Color32::from_rgb(27, 107, 95),
+        dark: Color32::from_rgb(102, 196, 178),
+    },
+    AccentColor {
+        name: "Graphite",
+        light: Color32::from_rgb(88, 88, 94),
+        dark: Color32::from_rgb(152, 152, 158),
+    },
+];
+
+static ACCENT_CHOICE: AtomicUsize = AtomicUsize::new(0);
+static REDUCE_MOTION: AtomicBool = AtomicBool::new(false);
+
+pub fn set_accent(index: usize) {
+    ACCENT_CHOICE.store(index.min(ACCENTS.len() - 1), Ordering::Relaxed);
+}
+
+pub fn set_reduce_motion(on: bool) {
+    REDUCE_MOTION.store(on, Ordering::Relaxed);
+}
+
+/// Durée d'une animation, nulle si l'utilisateur les a réduites.
+pub fn motion(seconds: f32) -> f32 {
+    if REDUCE_MOTION.load(Ordering::Relaxed) {
+        0.0
+    } else {
+        seconds
+    }
+}
+
+/// Courbe « ease out » douce, proche des animations du système.
+pub fn ease_out(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
+}
+
+/// Mélange de deux couleurs opaques (`t` = part de `b`).
+pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let l = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round() as u8;
+    Color32::from_rgb(l(a.r(), b.r()), l(a.g(), b.g()), l(a.b(), b.b()))
+}
 
 const BOLD: &str = "inter-semibold";
 
@@ -68,8 +157,13 @@ pub fn card_fill(dark: bool) -> Color32 {
     if dark { DARK_CARD } else { Color32::WHITE }
 }
 
+/// Filet de séparation, très discret.
 pub fn border(dark: bool) -> Color32 {
-    if dark { DARK_BORDER } else { BORDER }
+    if dark {
+        DARK_SEPARATOR
+    } else {
+        LIGHT_SEPARATOR
+    }
 }
 
 pub fn text(dark: bool) -> Color32 {
@@ -77,61 +171,72 @@ pub fn text(dark: bool) -> Color32 {
 }
 
 pub fn muted(dark: bool) -> Color32 {
-    if dark { DARK_MUTED } else { MUTED }
+    if dark {
+        DARK_SECONDARY
+    } else {
+        LIGHT_SECONDARY
+    }
 }
 
 pub fn accent(dark: bool) -> Color32 {
-    if dark { DARK_ACCENT } else { ACCENT }
+    let choice = &ACCENTS[ACCENT_CHOICE.load(Ordering::Relaxed).min(ACCENTS.len() - 1)];
+    if dark { choice.dark } else { choice.light }
 }
 
-/// Texte posé sur l’accent : blanc en clair, encre sombre en thème sombre (accent pâle).
-pub fn on_accent(dark: bool) -> Color32 {
-    if dark { DARK_CANVAS } else { Color32::WHITE }
+/// Texte posé sur l’accent.
+pub fn on_accent(_dark: bool) -> Color32 {
+    Color32::WHITE
 }
 
+/// Accent lisible en texte sur le fond des cartes.
 pub fn accent_text(dark: bool) -> Color32 {
-    if dark { DARK_ACCENT } else { ACCENT_TEXT }
+    if dark {
+        accent(true)
+    } else {
+        mix(accent(false), INK, 0.15)
+    }
+}
+
+pub fn sidebar_fill(dark: bool) -> Color32 {
+    if dark { DARK_SIDEBAR } else { LIGHT_SIDEBAR }
 }
 
 pub fn nav_text(dark: bool) -> Color32 {
-    if dark {
-        DARK_MUTED
-    } else {
-        Color32::from_rgb(62, 72, 85)
-    }
+    text(dark)
 }
 
 pub fn hover_fill(dark: bool) -> Color32 {
     if dark {
-        DARK_PANEL
+        Color32::from_rgb(50, 50, 54)
     } else {
-        Color32::from_rgb(241, 243, 239)
+        Color32::from_rgb(226, 226, 230)
     }
+}
+
+/// Fond d'un contrôle neutre (bouton gris, case de saisie posée sur une carte).
+pub fn control_fill(dark: bool) -> Color32 {
+    if dark { DARK_FILL } else { LIGHT_FILL }
 }
 
 pub fn subtle_fill(dark: bool) -> Color32 {
     if dark {
-        DARK_PANEL
+        DARK_ELEVATED
     } else {
-        Color32::from_rgb(248, 249, 247)
+        Color32::from_rgb(247, 247, 249)
     }
 }
 
 pub fn track(dark: bool) -> Color32 {
-    if dark {
-        DARK_BORDER
-    } else {
-        Color32::from_rgb(232, 235, 230)
-    }
+    if dark { DARK_FILL } else { LIGHT_FILL }
 }
 
 pub fn canvas(dark: bool) -> Color32 {
-    if dark { DARK_CANVAS } else { BACKGROUND }
+    if dark { DARK_CANVAS } else { LIGHT_CANVAS }
 }
 
 pub fn warn_fill(dark: bool) -> Color32 {
     if dark {
-        Color32::from_rgb(58, 46, 22)
+        Color32::from_rgb(66, 50, 20)
     } else {
         AMBER_WASH
     }
@@ -139,59 +244,133 @@ pub fn warn_fill(dark: bool) -> Color32 {
 
 pub fn warn_text(dark: bool) -> Color32 {
     if dark {
-        Color32::from_rgb(240, 200, 120)
+        Color32::from_rgb(255, 204, 102)
     } else {
         AMBER
     }
 }
 
+/// Lavis de l'accent : sélection discrète, pastilles.
 pub fn selected_fill(dark: bool) -> Color32 {
-    if dark { DARK_ACCENT_WASH } else { ACCENT_WASH }
+    if dark {
+        mix(DARK_CARD, accent(true), 0.28)
+    } else {
+        mix(Color32::WHITE, accent(false), 0.13)
+    }
+}
+
+/// Ombre portée des cartes.
+pub fn card_shadow(dark: bool) -> Shadow {
+    Shadow {
+        offset: [0, 2],
+        blur: 14,
+        spread: 0,
+        color: if dark {
+            Color32::from_black_alpha(70)
+        } else {
+            Color32::from_black_alpha(16)
+        },
+    }
 }
 
 pub fn apply(ctx: &egui::Context, dark: bool) {
     let mut style = (*ctx.global_style()).clone();
-    style.visuals = if dark {
+    let mut visuals = if dark {
         egui::Visuals::dark()
     } else {
         egui::Visuals::light()
     };
-    style.visuals.panel_fill = if dark { DARK_CANVAS } else { BACKGROUND };
-    style.visuals.window_fill = if dark { DARK_PANEL } else { Color32::WHITE };
-    style.visuals.faint_bg_color = if dark {
-        DARK_PANEL
-    } else {
-        Color32::from_rgb(249, 250, 247)
+    let accent = accent(dark);
+    visuals.panel_fill = canvas(dark);
+    visuals.window_fill = if dark { DARK_CARD } else { Color32::WHITE };
+    visuals.window_stroke = Stroke::new(1.0, border(dark));
+    visuals.window_corner_radius = egui::CornerRadius::same(14);
+    visuals.window_shadow = Shadow {
+        offset: [0, 12],
+        blur: 40,
+        spread: 0,
+        color: Color32::from_black_alpha(if dark { 120 } else { 45 }),
     };
-    style.visuals.extreme_bg_color = if dark { DARK_CANVAS } else { Color32::WHITE };
-    style.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, border(dark));
-    style.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, text(dark));
-    style.visuals.widgets.inactive.bg_fill = if dark { DARK_CARD } else { Color32::WHITE };
-    style.visuals.widgets.inactive.weak_bg_fill = if dark { DARK_PANEL } else { BACKGROUND };
-    style.visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, border(dark));
-    style.visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, text(dark));
-    style.visuals.widgets.hovered.bg_fill = if dark { DARK_ACCENT_WASH } else { ACCENT_WASH };
-    style.visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, accent(dark));
-    style.visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, text(dark));
-    style.visuals.widgets.active.bg_fill = if dark { DARK_ACCENT } else { ACCENT };
-    style.visuals.widgets.active.bg_stroke = Stroke::new(1.0, accent(dark));
-    style.visuals.widgets.active.fg_stroke = Stroke::new(1.0, on_accent(dark));
-    style.visuals.selection.bg_fill = if dark { DARK_ACCENT_WASH } else { ACCENT_WASH };
-    style.visuals.selection.stroke = Stroke::new(1.0, accent_text(dark));
-    style.visuals.hyperlink_color = accent(dark);
+    visuals.popup_shadow = Shadow {
+        offset: [0, 6],
+        blur: 20,
+        spread: 0,
+        color: Color32::from_black_alpha(if dark { 110 } else { 35 }),
+    };
+    visuals.menu_corner_radius = egui::CornerRadius::same(10);
+    visuals.faint_bg_color = subtle_fill(dark);
+    visuals.extreme_bg_color = if dark { DARK_CANVAS } else { Color32::WHITE };
+    visuals.code_bg_color = control_fill(dark);
+    // Champs de saisie gris, comme les champs de recherche de macOS : visibles
+    // sur le fond de la fenêtre comme sur les cartes blanches.
+    visuals.text_edit_bg_color = Some(control_fill(dark));
+    visuals.widgets.noninteractive.bg_fill = card_fill(dark);
+    visuals.widgets.noninteractive.weak_bg_fill = card_fill(dark);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, border(dark));
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, text(dark));
+    let neutral = control_fill(dark);
+    let hovered = if dark {
+        Color32::from_rgb(70, 70, 75)
+    } else {
+        Color32::from_rgb(221, 221, 226)
+    };
+    let pressed = if dark {
+        Color32::from_rgb(84, 84, 90)
+    } else {
+        Color32::from_rgb(208, 208, 214)
+    };
+    visuals.widgets.inactive.bg_fill = neutral;
+    visuals.widgets.inactive.weak_bg_fill = neutral;
+    visuals.widgets.inactive.bg_stroke = Stroke::NONE;
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, text(dark));
+    visuals.widgets.hovered.bg_fill = hovered;
+    visuals.widgets.hovered.weak_bg_fill = hovered;
+    visuals.widgets.hovered.bg_stroke = Stroke::NONE;
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, text(dark));
+    visuals.widgets.hovered.expansion = 0.0;
+    visuals.widgets.active.bg_fill = pressed;
+    visuals.widgets.active.weak_bg_fill = pressed;
+    visuals.widgets.active.bg_stroke = Stroke::NONE;
+    visuals.widgets.active.fg_stroke = Stroke::new(1.0, text(dark));
+    visuals.widgets.active.expansion = 0.0;
+    visuals.widgets.open.bg_fill = hovered;
+    // Sert aussi de barre de titre à la fenêtre au premier plan : discrète.
+    visuals.widgets.open.weak_bg_fill = neutral;
+    visuals.widgets.open.bg_stroke = Stroke::NONE;
+    visuals.widgets.open.fg_stroke = Stroke::new(1.0, text(dark));
+    visuals.selection.bg_fill = selected_fill(dark);
+    // En sombre, l'accent pur se lit mal sur son propre lavis : on l'éclaircit.
+    let selected_text = if dark {
+        mix(accent, Color32::WHITE, 0.45)
+    } else {
+        accent
+    };
+    visuals.selection.stroke = Stroke::new(1.5, selected_text);
+    visuals.hyperlink_color = accent;
+    visuals.text_cursor.stroke = Stroke::new(2.0, accent);
+    visuals.slider_trailing_fill = true;
+    visuals.handle_shape = egui::style::HandleShape::Circle;
+    visuals.striped = false;
     for widget in [
-        &mut style.visuals.widgets.noninteractive,
-        &mut style.visuals.widgets.inactive,
-        &mut style.visuals.widgets.hovered,
-        &mut style.visuals.widgets.active,
-        &mut style.visuals.widgets.open,
+        &mut visuals.widgets.noninteractive,
+        &mut visuals.widgets.inactive,
+        &mut visuals.widgets.hovered,
+        &mut visuals.widgets.active,
+        &mut visuals.widgets.open,
     ] {
-        widget.corner_radius = egui::CornerRadius::same(10);
+        widget.corner_radius = egui::CornerRadius::same(8);
     }
-    style.spacing.item_spacing = Vec2::new(12.0, 10.0);
-    style.spacing.button_padding = Vec2::new(13.0, 9.0);
+    style.visuals = visuals;
+    style.spacing.item_spacing = Vec2::new(10.0, 10.0);
+    style.spacing.button_padding = Vec2::new(14.0, 8.0);
     style.spacing.indent = 20.0;
-    style.spacing.interact_size = Vec2::new(40.0, 38.0);
+    style.spacing.interact_size = Vec2::new(40.0, 34.0);
+    style.spacing.menu_margin = egui::Margin::same(6);
+    style.spacing.window_margin = egui::Margin::same(18);
+    style.spacing.scroll = egui::style::ScrollStyle::floating();
+    style.spacing.scroll.floating_width = 6.0;
+    style.spacing.scroll.bar_width = 8.0;
+    style.animation_time = motion(0.18);
     style
         .text_styles
         .insert(egui::TextStyle::Body, FontId::proportional(14.0));
@@ -209,4 +388,18 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
         FontId::proportional(30.0),
     );
     ctx.set_global_style(style);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn melange_et_courbe() {
+        assert_eq!(mix(Color32::BLACK, Color32::WHITE, 0.0), Color32::BLACK);
+        assert_eq!(mix(Color32::BLACK, Color32::WHITE, 1.0), Color32::WHITE);
+        assert_eq!(ease_out(0.0), 0.0);
+        assert_eq!(ease_out(1.0), 1.0);
+        assert!(ease_out(0.5) > 0.5, "démarre vite, ralentit à la fin");
+    }
 }

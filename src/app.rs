@@ -2,7 +2,7 @@ use crate::icons::{self, Icon};
 use crate::model::*;
 use crate::stats::*;
 use crate::storage::*;
-use crate::theme::{self, ACCENT, ACCENT_WASH, BACKGROUND, GREEN, INK};
+use crate::theme::{self, GREEN, INK};
 use crate::{server, voice, wheel};
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, RichText, Stroke, Vec2};
 use std::{
@@ -26,8 +26,11 @@ mod quiz_media;
 mod roulette;
 mod rubrics;
 mod seating;
+mod settings;
 mod students;
 mod timer;
+mod widgets;
+use widgets::toggle;
 
 pub(crate) fn discover_lan_ip() -> String {
     std::net::UdpSocket::bind("0.0.0.0:0")
@@ -111,6 +114,9 @@ pub(crate) struct ClasseFacileApp {
     show_new_quiz_folder: bool,
     renaming_quiz_folder: bool,
     page: Page,
+    /// Page affichée et début de son apparition (fondu).
+    shown_page: Page,
+    page_since: std::time::Instant,
     student_search: String,
     selected_student: Option<usize>,
     draft: StudentDraft,
@@ -224,6 +230,8 @@ pub(crate) struct ClasseFacileApp {
     settings_open: bool,
     student_erase_confirmed: bool,
     notice: Option<String>,
+    /// Moment où la notification courante est apparue.
+    notice_at: std::time::Instant,
     storage_alert: Option<String>,
     portal: Option<crate::portal::PortalHandle>,
     portal_results: Option<mpsc::Receiver<crate::portal::PortalSubmission>>,
@@ -270,6 +278,8 @@ impl Default for ClasseFacileApp {
             show_new_quiz_folder: false,
             renaming_quiz_folder: false,
             page: Page::Accueil,
+            shown_page: Page::Accueil,
+            page_since: std::time::Instant::now(),
             student_search: String::new(),
             selected_student: None,
             draft: StudentDraft::default(),
@@ -365,6 +375,7 @@ impl Default for ClasseFacileApp {
             settings_open: false,
             student_erase_confirmed: false,
             notice: None,
+            notice_at: std::time::Instant::now(),
             storage_alert: None,
             portal: None,
             portal_results: None,
@@ -389,6 +400,8 @@ impl Default for ClasseFacileApp {
         };
         // Le thème choisi est gardé d'une séance à l'autre.
         app.dark_theme = app.data.dark_theme;
+        theme::set_accent(app.data.accent);
+        theme::set_reduce_motion(app.data.reduce_motion);
         if app.data.portal_enabled {
             app.start_portal();
         }
@@ -706,55 +719,42 @@ impl ClasseFacileApp {
     }
     pub(crate) fn toast(&mut self, message: impl Into<String>) {
         self.notice = Some(message.into());
+        self.notice_at = std::time::Instant::now();
     }
     pub(crate) fn heading(ui: &mut egui::Ui, title: &str, sub: &str) {
         let dark = ui.visuals().dark_mode;
         ui.label(
             RichText::new(title)
-                .size(27.0)
+                .size(28.0)
                 .family(theme::bold())
                 .color(theme::text(dark)),
         );
-        ui.add_space(3.0);
+        ui.add_space(2.0);
         ui.label(RichText::new(sub).size(14.0).color(theme::muted(dark)));
     }
+    /// Carte blanche portée par une ombre douce, sans bordure (thème clair).
     pub(crate) fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+        let dark = ui.visuals().dark_mode;
         egui::Frame::new()
-            .fill(theme::card_fill(ui.visuals().dark_mode))
-            .stroke(Stroke::new(1.0, theme::border(ui.visuals().dark_mode)))
-            .corner_radius(CornerRadius::same(16))
+            .fill(theme::card_fill(dark))
+            .stroke(if dark {
+                Stroke::new(1.0, theme::border(true).gamma_multiply(0.6))
+            } else {
+                Stroke::NONE
+            })
+            .shadow(theme::card_shadow(dark))
+            .corner_radius(CornerRadius::same(14))
             .inner_margin(egui::Margin::same(20))
             .show(ui, add)
             .inner
     }
     /// Bouton d’action principale à largeur naturelle (barres d’outils, bandeaux).
     pub(crate) fn accent_button(ui: &mut egui::Ui, text: &str) -> bool {
-        let dark = ui.visuals().dark_mode;
-        ui.add(
-            egui::Button::new(
-                RichText::new(text)
-                    .family(theme::bold())
-                    .color(theme::on_accent(dark)),
-            )
-            .fill(theme::accent(dark))
-            .corner_radius(10)
-            .min_size(Vec2::new(0.0, 40.0)),
-        )
-        .clicked()
+        widgets::filled_button(ui, text, None, 34.0).clicked()
     }
     pub(crate) fn primary(ui: &mut egui::Ui, text: &str) -> bool {
-        let dark = ui.visuals().dark_mode;
-        ui.add_sized(
-            [ui.available_width().min(260.0), 43.0],
-            egui::Button::new(
-                RichText::new(text)
-                    .family(theme::bold())
-                    .color(theme::on_accent(dark)),
-            )
-            .fill(theme::accent(dark))
-            .corner_radius(11),
-        )
-        .clicked()
+        let width = ui.available_width().min(260.0);
+        widgets::filled_button(ui, text, Some(width), 40.0).clicked()
     }
     pub(crate) fn photo_bytes(&mut self, path: &str) -> Option<Vec<u8>> {
         if self.textures.iter().any(|(p, _)| p == path) {
@@ -771,7 +771,7 @@ impl ClasseFacileApp {
         let wash = if dark {
             Color32::from_rgb(30, 59, 55)
         } else {
-            ACCENT_WASH
+            theme::selected_fill(ui.visuals().dark_mode)
         };
         let ink = theme::accent(dark).gamma_multiply(0.75);
         painter.rect_filled(rect, CornerRadius::same(12), wash);

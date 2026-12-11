@@ -198,6 +198,8 @@ impl ClasseFacileApp {
             ui.add(
                 egui::TextEdit::singleline(&mut self.library_search)
                     .hint_text("Rechercher un livre, un élève…")
+                    .vertical_align(egui::Align::Center)
+                    .margin(egui::Margin::symmetric(10, 4))
                     .desired_width(220.0),
             );
             if Self::accent_button(ui, "+ Ajouter un livre") {
@@ -450,7 +452,7 @@ impl ClasseFacileApp {
             }
             ui.separator();
             if !tags.is_empty() {
-                ui.checkbox(&mut self.library_group, "Ranger par étiquette");
+                toggle(ui, &mut self.library_group, "Ranger par étiquette");
             }
             let selecting = self.library_selection.is_some();
             if ui
@@ -1318,7 +1320,7 @@ impl ClasseFacileApp {
                             draft.copies += 1;
                         }
                         ui.add_space(16.0);
-                        ui.checkbox(&mut draft.rally, "Livre du rallye lecture");
+                        toggle(ui, &mut draft.rally, "Livre du rallye lecture");
                     });
                     ui.add_space(6.0);
                     ui.label("Étiquettes (classes)");

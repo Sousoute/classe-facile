@@ -7,6 +7,18 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Nouvelle apparence inspirée de macOS : barre latérale grise organisée en sections (Classe, En classe, Suivi), cartes blanches sans bordure avec ombre douce, boutons neutres et bouton principal coloré, champs de saisie gris, titres plus grands, fenêtres arrondies. Le thème sombre suit la même logique.
+- Accueil repensé : date du jour, tuiles de chiffres clés avec pastilles colorées, six raccourcis (Élèves, Carnet de notes, Plan de classe, QCM, Minuteur, Roulette) qui se soulèvent au survol.
+- Paramètres réorganisés en sections : Apparence, Voix, Chiffrement, effacement des données d'un élève.
+
+### Ajouté
+
+- Animations : apparition en fondu des pages, pastille de sélection qui glisse dans la barre latérale, interrupteurs animés à la place des cases à cocher, chiffres de l'accueil qui défilent, notifications qui montent du bas puis disparaissent d'elles-mêmes.
+- Choix de la couleur d'accent (huit couleurs) dans les paramètres.
+- Option « Réduire les animations » pour les postes lents ou les personnes que le mouvement gêne.
+
 ## [1.23.0] - 2026-12-11
 
 ### Modifié

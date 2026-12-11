@@ -94,11 +94,12 @@ impl ClasseFacileApp {
                         .hint_text("Ex. Révision sur les fractions"),
                 );
                 ui.horizontal(|ui| {
-                    ui.checkbox(
+                    toggle(
+                        ui,
                         &mut self.quiz_shuffle_questions,
                         "Mélanger l’ordre des questions",
                     );
-                    ui.checkbox(&mut self.quiz_shuffle_answers, "Mélanger les réponses");
+                    toggle(ui, &mut self.quiz_shuffle_answers, "Mélanger les réponses");
                     ui.label("Temps total (min)");
                     ui.add(egui::TextEdit::singleline(&mut self.quiz_timer).desired_width(48.0))
                         .on_hover_text("0 = sans limite");
@@ -117,7 +118,7 @@ impl ClasseFacileApp {
                             self.quiz_draft_questions.len()
                         ))
                         .family(theme::bold())
-                        .color(ACCENT),
+                        .color(theme::accent(ui.visuals().dark_mode)),
                     );
                 });
                 ui.separator();
@@ -140,7 +141,7 @@ impl ClasseFacileApp {
                 }
                 for i in 0..4 {
                     ui.horizontal(|ui| {
-                        ui.checkbox(&mut self.quiz_correct_answers[i], "Bonne réponse");
+                        toggle(ui, &mut self.quiz_correct_answers[i], "Bonne réponse");
                         ui.label(format!("Réponse {}", i + 1));
                         ui.add(
                             egui::TextEdit::singleline(&mut self.quiz_choices[i])
@@ -660,7 +661,7 @@ impl ClasseFacileApp {
                             .color(if left < 30 {
                                 Color32::from_rgb(200, 50, 50)
                             } else {
-                                ACCENT
+                                theme::accent(ui.visuals().dark_mode)
                             }),
                         );
                         if left == 0 {
@@ -711,13 +712,13 @@ impl ClasseFacileApp {
                 ui.label(
                     RichText::new(format!("Adresse élève : {address}"))
                         .family(theme::bold())
-                        .color(ACCENT),
+                        .color(theme::accent(ui.visuals().dark_mode)),
                 );
                 ui.label(
                     RichText::new(format!("Code à communiquer : {}", self.quiz_session_code))
                         .size(18.0)
                         .family(theme::bold())
-                        .color(ACCENT),
+                        .color(theme::accent(ui.visuals().dark_mode)),
                 );
                 if self.qr_texture.is_none() {
                     self.qr_texture = draw_qr(ui.ctx(), address);
@@ -752,6 +753,8 @@ impl ClasseFacileApp {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.quiz_search)
                         .hint_text("Chercher un livre")
+                        .vertical_align(egui::Align::Center)
+                        .margin(egui::Margin::symmetric(10, 4))
                         .margin(egui::Margin::symmetric(10, 7))
                         .desired_width(200.0),
                 );
@@ -1239,8 +1242,8 @@ impl ClasseFacileApp {
                     }
                     let mut shuffle_questions = quiz.shuffle_questions;
                     let mut shuffle_answers = quiz.shuffle_answers;
-                    ui.checkbox(&mut shuffle_questions, "Mélanger questions");
-                    ui.checkbox(&mut shuffle_answers, "Mélanger réponses");
+                    toggle(ui, &mut shuffle_questions, "Mélanger questions");
+                    toggle(ui, &mut shuffle_answers, "Mélanger réponses");
                     if shuffle_questions != quiz.shuffle_questions
                         || shuffle_answers != quiz.shuffle_answers
                     {
@@ -1294,7 +1297,7 @@ impl ClasseFacileApp {
                     ui.label(RichText::new(error).color(Color32::from_rgb(190, 67, 67)));
                 }
                 if let Some(session)=quiz.sessions.iter().rev().find(|s|s.code==self.quiz_session_code) {
-                    ui.label(RichText::new(format!("Résultats reçus : {} / {}",session.results.len(),quiz_students)).family(theme::bold()).color(ACCENT));
+                    ui.label(RichText::new(format!("Résultats reçus : {} / {}",session.results.len(),quiz_students)).family(theme::bold()).color(theme::accent(ui.visuals().dark_mode)));
                     ui.horizontal_wrapped(|ui|{for result in &session.results{ui.label(format!("{} : {}/{}",result.student,result.score,quiz.questions.len()));}});
                     if !session.results.is_empty() && ui.button("Importer les notes au carnet").clicked(){self.push_undo_snapshot();self.import_quiz_results(i);}
                     for (question_index,counts) in session.question_stats.iter().enumerate(){let total=counts.iter().sum::<usize>();let correct=quiz.questions.get(question_index).map(|q|if q.correct_answers.is_empty(){vec![q.correct]}else{q.correct_answers.clone()}).unwrap_or_default();let correct_count=correct.iter().filter_map(|choice|counts.get(*choice)).sum::<usize>();ui.label(format!("Q{} : {} réponse(s), {} correcte(s)",question_index+1,total,correct_count));}
@@ -1303,7 +1306,7 @@ impl ClasseFacileApp {
                     ui.separator();
                     ui.label(RichText::new("Session en classe active").family(theme::bold()).color(GREEN));
                     ui.label(RichText::new(format!("À communiquer à la classe : {}", self.server_address.as_deref().unwrap_or("URL locale indisponible"))).size(13.0).color(theme::text(ui.visuals().dark_mode)));
-                    ui.label(RichText::new(format!("Code d’accès : {}", quiz.sessions.iter().find(|s|s.active).map(|s|s.code.as_str()).unwrap_or("—"))).size(18.0).family(theme::bold()).color(ACCENT));
+                    ui.label(RichText::new(format!("Code d’accès : {}", quiz.sessions.iter().find(|s|s.active).map(|s|s.code.as_str()).unwrap_or("—"))).size(18.0).family(theme::bold()).color(theme::accent(ui.visuals().dark_mode)));
                     ui.label(RichText::new("Les élèves ouvrent l’adresse dans leur navigateur, sur le même réseau que cet ordinateur.").size(12.0).color(theme::muted(ui.visuals().dark_mode)));
                 }
                 if self.selected_quiz == Some(i) {
@@ -1327,18 +1330,18 @@ impl ClasseFacileApp {
                                 self.quiz_answer + 1,
                                 quiz.questions.len()
                             ))
-                            .color(ACCENT),
+                            .color(theme::accent(ui.visuals().dark_mode)),
                         );
                         ui.label(RichText::new(&q.prompt).size(16.0).family(theme::bold()).color(theme::text(ui.visuals().dark_mode)));
                         for (choice, text) in q.choices.iter().enumerate() {
-                            if q.correct_answers.len()>1 {let mut selected=self.quiz_preview_answers.get(self.quiz_answer).cloned().unwrap_or_default();let mut value=selected.contains(&choice);if ui.checkbox(&mut value,text).changed(){if value{selected.push(choice);}else{selected.retain(|n|*n!=choice);}if self.quiz_preview_answers.len()<=self.quiz_answer{self.quiz_preview_answers.resize(self.quiz_answer+1,vec![]);}self.quiz_preview_answers[self.quiz_answer]=selected;}}
+                            if q.correct_answers.len()>1 {let mut selected=self.quiz_preview_answers.get(self.quiz_answer).cloned().unwrap_or_default();let mut value=selected.contains(&choice);if toggle(ui, &mut value,text).changed(){if value{selected.push(choice);}else{selected.retain(|n|*n!=choice);}if self.quiz_preview_answers.len()<=self.quiz_answer{self.quiz_preview_answers.resize(self.quiz_answer+1,vec![]);}self.quiz_preview_answers[self.quiz_answer]=selected;}}
                             else {ui.radio_value(&mut self.quiz_selected_answer,Some(choice),text);}
                         }
                         if ui
                             .add_enabled(
                                 self.quiz_selected_answer.is_some() || q.correct_answers.len()>1 && !self.quiz_preview_answers.get(self.quiz_answer).is_none_or(|selected|selected.is_empty()),
                                 egui::Button::new("Valider la réponse  →")
-                                    .fill(ACCENT)
+                                    .fill(theme::accent(ui.visuals().dark_mode))
                                     .corner_radius(9),
                             )
                             .clicked()
