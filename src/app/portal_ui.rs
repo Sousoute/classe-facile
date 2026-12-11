@@ -129,24 +129,26 @@ impl ClasseFacileApp {
         self.toast("Nouvelle tentative autorisée.");
     }
 
-    /// Fichier HTML imprimable : une carte par élève avec son code personnel.
+    /// Cartes à imprimer recto verso (PDF) : photo et nom au recto, code au verso.
     pub(crate) fn export_access_cards(&mut self) {
         if ensure_portal_ids(&mut self.data) {
             save(&self.data);
         }
         let Some(class) = self.current() else { return };
-        let html = access_cards_html(class);
+        let pdf = access_cards(class);
         let Some(path) = rfd::FileDialog::new()
-            .set_file_name(format!("codes-rallye-{}.html", class.name))
-            .add_filter("Page web", &["html"])
+            .set_file_name(format!("cartes-qcm-{}.pdf", class.name))
+            .add_filter("PDF", &["pdf"])
             .save_file()
         else {
             return;
         };
-        match fs::write(&path, html) {
+        match fs::write(&path, pdf) {
             Ok(()) => {
                 crate::desktop::open_with_system(&path);
-                self.toast("Cartes enregistrées : imprimez-les depuis le navigateur.");
+                self.toast(
+                    "Cartes enregistrées : imprimez en recto verso, retournement sur le bord long.",
+                );
             }
             Err(error) => self.toast(format!("Enregistrement impossible : {error}")),
         }
@@ -217,7 +219,7 @@ impl ClasseFacileApp {
                     }
                     if ui
                         .button("Imprimer les cartes")
-                        .on_hover_text("Une carte par élève avec son code personnel")
+                        .on_hover_text("PDF à imprimer recto verso : photo et nom au recto, code au verso")
                         .clicked()
                     {
                         self.export_access_cards();
@@ -362,42 +364,20 @@ pub(crate) fn score_color_text(score: usize, total: usize) -> Color32 {
     }
 }
 
-fn escape_html(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
-pub(crate) fn access_cards_html(class: &Classroom) -> String {
+/// Une carte par élève, dans l'ordre alphabétique.
+pub(crate) fn access_cards(class: &Classroom) -> Vec<u8> {
     let mut students = class.students.iter().collect::<Vec<_>>();
     students.sort_by_key(|s| (s.last.to_lowercase(), s.first.to_lowercase()));
-    let cards = students
+    let cards: Vec<crate::cards_pdf::Card> = students
         .iter()
-        .map(|s| {
-            format!(
-                "<div class=\"card\"><div class=\"cls\">{class}</div><div class=\"name\">{first} {last}</div>\
-                 <div class=\"lbl\">Mon code personnel</div><div class=\"code\">{code}</div>\
-                 <div class=\"url\">Adresse : affichée par ton professeur</div></div>",
-                class = escape_html(&class.name),
-                first = escape_html(&s.first),
-                last = escape_html(&s.last),
-                code = escape_html(&s.access_code),
-            )
+        .map(|s| crate::cards_pdf::Card {
+            first: s.first.clone(),
+            last: s.last.clone(),
+            code: s.access_code.clone(),
+            photo: s.photo.clone(),
         })
-        .collect::<String>();
-    format!(
-        "<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"><title>Codes rallye — {title}</title>\
-         <style>body{{font-family:system-ui,sans-serif;margin:12mm}}h1{{font-size:16px}}\
-         .grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm}}\
-         .card{{border:1px dashed #888;border-radius:4mm;padding:5mm;break-inside:avoid}}\
-         .cls{{font-size:11px;color:#555}}.name{{font-size:16px;font-weight:700;margin:2mm 0}}\
-         .lbl{{font-size:11px;color:#555}}.code{{font-family:monospace;font-size:26px;font-weight:700;letter-spacing:3px}}\
-         .url{{font-size:10px;color:#555;margin-top:2mm}}@media print{{h1{{display:none}}}}</style></head>\
-         <body><h1>Rallye lecture — {title} : découpez les cartes et donnez-les aux élèves.</h1>\
-         <div class=\"grid\">{cards}</div></body></html>",
-        title = escape_html(&class.name),
-    )
+        .collect();
+    crate::cards_pdf::access_cards_pdf(&class.name, &cards)
 }
 
 #[cfg(test)]
@@ -405,21 +385,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn access_cards_list_every_student_with_escaped_names() {
+    fn access_cards_list_every_student_alphabetically() {
         let mut class = Classroom::new("6e <A>".into());
-        class.students = vec![Student {
-            id: 1,
-            first: "Zoé".into(),
-            last: "O'Brien & Cie".into(),
-            photo: None,
-            access_code: "K7M2P".into(),
-            spoken: String::new(),
+        let student = |id, first: &str, last: &str, code: &str| Student {
+            id,
+            first: first.into(),
+            last: last.into(),
+            access_code: code.into(),
             ..Default::default()
-        }];
-        let html = access_cards_html(&class);
-        assert!(html.contains("K7M2P"));
-        assert!(html.contains("O'Brien &amp; Cie"));
-        assert!(html.contains("6e &lt;A&gt;"));
-        assert!(!html.contains("<A>"));
+        };
+        class.students = vec![
+            student(1, "Zoé", "Martin", "K7M2P"),
+            student(2, "Léo", "Abel", "QW3RT"),
+        ];
+        let pdf = access_cards(&class);
+        let pages = pdf_extract::extract_text_from_mem_by_pages(&pdf).unwrap();
+        assert_eq!(pages.len(), 2);
+        let (abel, martin) = (
+            pages[0].find("ABEL").unwrap(),
+            pages[0].find("MARTIN").unwrap(),
+        );
+        assert!(abel < martin);
+        assert!(pages[1].contains("K 7 M 2 P") && pages[1].contains("Q W 3 R T"));
+        assert!(pages[0].contains("6e <A>"));
     }
 }

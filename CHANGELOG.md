@@ -7,6 +7,10 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Cartes de connexion du portail QCM : un PDF à imprimer recto verso remplace la page web. Recto : photo (ou initiales), nom et prénom ; verso : le code en gros caractères. Le verso est disposé en miroir pour tomber au dos de la bonne carte avec une impression « retournement sur le bord long ». Dix cartes par feuille A4, traits de coupe pointillés ; les noms longs passent sur deux lignes.
+
 ## [1.22.0] - 2026-12-10
 
 ### Ajouté
