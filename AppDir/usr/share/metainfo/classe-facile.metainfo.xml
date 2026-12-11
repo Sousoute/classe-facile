@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.23.0" date="2026-12-11">
+      <description><p>Cartes de connexion du portail QCM en PDF à imprimer recto verso : photo, nom et prénom au recto, code en gros au verso.</p></description>
+    </release>
     <release version="1.22.0" date="2026-12-10">
       <description><p>Évaluations nationales : import des fiches scannées (barres mesurées sur l’image, élève reconnu par son nom), vue de la classe par domaine avec groupes de besoin, fiche de chaque élève modifiable et affichée en réunion parents.</p></description>
     </release>

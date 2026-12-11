@@ -8,6 +8,7 @@
 mod app;
 mod bank;
 mod bulletin;
+mod cards_pdf;
 mod desktop;
 mod export;
 mod icons;
