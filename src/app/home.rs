@@ -39,7 +39,7 @@ impl ClasseFacileApp {
                                         .family(theme::bold())
                                         .color(Color32::WHITE),
                                 )
-                                .fill(ACCENT)
+                                .fill(theme::accent(ui.visuals().dark_mode))
                                 .corner_radius(10),
                             )
                             .clicked()
@@ -75,103 +75,151 @@ impl ClasseFacileApp {
             1 => "dont 1 en retard".to_owned(),
             n => format!("dont {n} en retard"),
         };
+        let dark = ui.visuals().dark_mode;
+        ui.label(
+            RichText::new(crate::library::long_date(&today).to_uppercase())
+                .size(12.5)
+                .family(theme::bold())
+                .color(theme::muted(dark)),
+        );
+        ui.add_space(2.0);
         Self::heading(
             ui,
-            &format!("Bonjour, voici votre classe {name} 👋"),
+            &format!("Bonjour, voici la {name}"),
             "Tout ce dont vous avez besoin pour préparer et suivre votre classe.",
         );
         ui.add_space(22.0);
-        ui.columns(3, |cols| {
-            for (i, (title, value, icon, color, desc)) in [
+        // Les chiffres montent jusqu'à leur valeur à l'ouverture de la page.
+        let count = widgets::progress(ui.ctx(), self.page_since, 0.7);
+        let counted = |n: usize| ((n as f32 * count).round() as usize).to_string();
+        let gap = 14.0;
+        let width = ((ui.available_width() - 2.0 * gap) / 3.0).max(180.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for (icon, color, title, value, detail) in [
                 (
-                    "Élèves",
-                    students.to_string(),
                     Icon::Users,
-                    ACCENT,
-                    "dans la classe",
+                    theme::accent(dark),
+                    "Élèves",
+                    counted(students),
+                    "dans la classe".to_owned(),
                 ),
                 (
-                    "Évaluations",
-                    grades.to_string(),
                     Icon::Grades,
-                    GREEN,
-                    "dans le carnet",
+                    Color32::from_rgb(52, 170, 90),
+                    "Évaluations",
+                    counted(grades),
+                    "dans le carnet".to_owned(),
                 ),
                 (
-                    "Livres prêtés",
-                    lent.len().to_string(),
                     Icon::Library,
-                    Color32::from_rgb(237, 151, 62),
-                    late_text.as_str(),
+                    Color32::from_rgb(255, 149, 0),
+                    "Livres prêtés",
+                    counted(lent.len()),
+                    late_text.clone(),
                 ),
-            ]
-            .iter()
-            .enumerate()
-            {
-                Self::card(&mut cols[i], |ui| {
-                    ui.horizontal(|ui| {
-                        let (rect, _) =
-                            ui.allocate_exact_size(Vec2::splat(22.0), egui::Sense::hover());
-                        icons::paint(ui.painter(), rect, *icon, *color);
-                        ui.label(
-                            RichText::new(*title)
-                                .size(14.0)
-                                .color(theme::muted(ui.visuals().dark_mode)),
-                        );
-                    });
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new(value)
-                            .size(32.0)
-                            .family(theme::bold())
-                            .color(theme::text(ui.visuals().dark_mode)),
-                    );
-                    ui.label(
-                        RichText::new(*desc)
-                            .size(12.0)
-                            .color(theme::muted(ui.visuals().dark_mode)),
-                    );
-                });
+            ] {
+                widgets::tile(
+                    ui,
+                    Vec2::new(width, 150.0),
+                    icon,
+                    color,
+                    title,
+                    &detail,
+                    Some(&value),
+                );
             }
         });
-        ui.add_space(20.0);
-        Self::card(ui, |ui| {
-            ui.label(
-                RichText::new("Accès rapide")
-                    .size(17.0)
-                    .family(theme::bold())
-                    .color(theme::text(ui.visuals().dark_mode)),
-            );
-            ui.add_space(12.0);
-            ui.horizontal_wrapped(|ui| {
-                for (page, text) in [
-                    (Page::Eleves, "Ajouter ou consulter les élèves"),
-                    (Page::Notes, "Saisir une évaluation"),
-                    (Page::Plan, "Organiser le plan de classe"),
-                    (Page::Qcm, "Créer un QCM"),
-                ] {
-                    if ui
-                        .add(
-                            egui::Button::new(text)
-                                .fill(theme::selected_fill(ui.visuals().dark_mode))
-                                .corner_radius(10)
-                                .min_size(Vec2::new(210.0, 46.0)),
-                        )
-                        .clicked()
+        ui.add_space(26.0);
+        ui.label(
+            RichText::new("Accès rapide")
+                .size(19.0)
+                .family(theme::bold())
+                .color(theme::text(dark)),
+        );
+        ui.add_space(10.0);
+        let mut go = None;
+        for row in [
+            [
+                (
+                    Page::Eleves,
+                    Icon::Users,
+                    Color32::from_rgb(0, 122, 255),
+                    "Élèves",
+                    "Ajouter, consulter, photos",
+                ),
+                (
+                    Page::Notes,
+                    Icon::Grades,
+                    Color32::from_rgb(52, 170, 90),
+                    "Carnet de notes",
+                    "Saisir une évaluation",
+                ),
+                (
+                    Page::Plan,
+                    Icon::Seating,
+                    Color32::from_rgb(88, 86, 214),
+                    "Plan de classe",
+                    "Placer les élèves",
+                ),
+            ],
+            [
+                (
+                    Page::Qcm,
+                    Icon::Book,
+                    Color32::from_rgb(255, 59, 48),
+                    "QCM & rallye",
+                    "Créer, lancer un QCM",
+                ),
+                (
+                    Page::Minuteur,
+                    Icon::Timer,
+                    Color32::from_rgb(255, 149, 0),
+                    "Minuteur",
+                    "Projeter un temps de travail",
+                ),
+                (
+                    Page::Roulette,
+                    Icon::Wheel,
+                    Color32::from_rgb(175, 82, 222),
+                    "Roulette",
+                    "Tirer un élève au sort",
+                ),
+            ],
+        ] {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = gap;
+                for (page, icon, color, title, detail) in row {
+                    if widgets::tile(
+                        ui,
+                        Vec2::new(width, 120.0),
+                        icon,
+                        color,
+                        title,
+                        detail,
+                        None,
+                    )
+                    .clicked()
                     {
-                        self.page = page;
+                        go = Some(page);
                     }
                 }
             });
-        });
-        ui.add_space(18.0);
-        Self::card(ui, |ui| {
+            ui.add_space(gap);
+        }
+        if let Some(page) = go {
+            self.page = page;
+        }
+        ui.add_space(12.0);
+        ui.horizontal(|ui| {
             ui.label(
-                RichText::new("Vos données restent chez vous")
-                    .family(theme::bold())
-                    .color(theme::text(ui.visuals().dark_mode)),
+                RichText::new(
+                    "Vos données restent chez vous : le carnet est enregistré sur cet ordinateur. \
+                     Pensez à en garder une copie de sauvegarde.",
+                )
+                .size(12.5)
+                .color(theme::muted(dark)),
             );
-            ui.label(RichText::new("Le carnet est enregistré sur cet ordinateur. Pensez à conserver une copie de sauvegarde.").size(13.0).color(theme::muted(ui.visuals().dark_mode)));
         });
     }
 }

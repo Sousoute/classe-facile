@@ -440,6 +440,39 @@ pub(crate) fn format_iso(days: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// « jeudi 11 décembre » : la date du jour en toutes lettres.
+pub(crate) fn long_date(iso: &str) -> String {
+    const DAYS: [&str; 7] = [
+        "jeudi", "vendredi", "samedi", "dimanche", "lundi", "mardi", "mercredi",
+    ];
+    const MONTHS: [&str; 12] = [
+        "janvier",
+        "février",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "août",
+        "septembre",
+        "octobre",
+        "novembre",
+        "décembre",
+    ];
+    let Some(days) = parse_date(iso) else {
+        return String::new();
+    };
+    let (_, m, d) = civil_from_days(days);
+    // Le 1er janvier 1970 était un jeudi.
+    let weekday = DAYS[days.rem_euclid(7) as usize];
+    let day = if d == 1 {
+        "1er".to_string()
+    } else {
+        d.to_string()
+    };
+    format!("{weekday} {day} {}", MONTHS[(m - 1) as usize])
+}
+
 /// Date du jour (heure de Paris approchée : UTC + 1 h, + 2 h en été).
 pub(crate) fn today() -> String {
     let secs = std::time::SystemTime::now()
@@ -463,6 +496,13 @@ pub(crate) fn display_date(iso: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn date_en_toutes_lettres() {
+        assert_eq!(long_date("2026-12-11"), "vendredi 11 décembre");
+        assert_eq!(long_date("2027-01-01"), "vendredi 1er janvier");
+        assert_eq!(long_date("2026-12-14"), "lundi 14 décembre");
+    }
 
     fn lea() -> Borrower<'static> {
         Borrower {

@@ -225,11 +225,11 @@ impl ClasseFacileApp {
                     let width = 380.0_f32.min(ui.available_width());
                     ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
                     let mut digits = !self.timer.hide_digits;
-                    if ui.checkbox(&mut digits, "Afficher les chiffres").changed() {
+                    if toggle(ui, &mut digits, "Afficher les chiffres").changed() {
                         self.timer.hide_digits = !digits;
                     }
                     let mut sound = self.data.timer_sound;
-                    if ui.checkbox(&mut sound, "Son à la fin").changed() {
+                    if toggle(ui, &mut sound, "Son à la fin").changed() {
                         self.data.timer_sound = sound;
                         save(&self.data);
                     }

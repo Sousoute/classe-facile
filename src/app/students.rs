@@ -71,7 +71,9 @@ impl ClasseFacileApp {
             ui.add_sized(
                 [ui.available_width().min(320.0), 38.0],
                 egui::TextEdit::singleline(&mut self.student_search)
-                    .hint_text("Rechercher un élève…"),
+                    .hint_text("Rechercher un élève…")
+                    .vertical_align(egui::Align::Center)
+                    .margin(egui::Margin::symmetric(10, 4)),
             );
             if ui
                 .add(
@@ -80,7 +82,7 @@ impl ClasseFacileApp {
                             .family(theme::bold())
                             .color(Color32::WHITE),
                     )
-                    .fill(ACCENT)
+                    .fill(theme::accent(ui.visuals().dark_mode))
                     .corner_radius(10)
                     .min_size(Vec2::new(150.0, 38.0)),
                 )
@@ -222,7 +224,7 @@ impl ClasseFacileApp {
                                     .family(theme::bold())
                                     .color(Color32::WHITE),
                             )
-                            .fill(ACCENT)
+                            .fill(theme::accent(ui.visuals().dark_mode))
                             .corner_radius(10),
                         )
                         .clicked()

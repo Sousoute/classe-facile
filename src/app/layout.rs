@@ -1,108 +1,224 @@
 use super::*;
 
 impl ClasseFacileApp {
-    /// Entrée de navigation : icône dessinée + libellé, fond lavé quand active.
-    fn nav_item(ui: &mut egui::Ui, icon: Icon, label: &str, selected: bool) -> egui::Response {
+    /// Entrée de la barre latérale : icône teintée d'accent, libellé, survol
+    /// adouci. La pastille de sélection est dessinée à part, sous les entrées.
+    fn nav_row(ui: &mut egui::Ui) -> (egui::Rect, egui::Response) {
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), 30.0), egui::Sense::click())
+    }
+
+    /// Dessine une entrée ; `selected` (0 à 1) : part de la pastille qui la couvre.
+    fn paint_nav(
+        ui: &egui::Ui,
+        rect: egui::Rect,
+        response: &egui::Response,
+        icon: Icon,
+        label: &str,
+        selected: f32,
+    ) {
         let dark = ui.visuals().dark_mode;
-        let (rect, response) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), 38.0), egui::Sense::click());
-        let fill = if selected {
-            theme::selected_fill(dark)
-        } else if response.hovered() {
-            theme::hover_fill(dark)
-        } else {
-            Color32::TRANSPARENT
-        };
-        ui.painter().rect_filled(rect, 8.0, fill);
-        let color = if selected {
-            theme::accent_text(dark)
-        } else {
-            theme::nav_text(dark)
-        };
-        let icon_rect = egui::Rect::from_center_size(
-            Pos2::new(rect.left() + 22.0, rect.center().y),
-            Vec2::splat(19.0),
+        let hover = ui.ctx().animate_bool_with_time(
+            response.id.with("hover"),
+            response.hovered(),
+            theme::motion(0.12),
         );
-        icons::paint(ui.painter(), icon_rect, icon, color);
+        if hover > 0.0 && selected < 0.5 {
+            ui.painter().rect_filled(
+                rect,
+                7.0,
+                theme::hover_fill(dark).gamma_multiply(hover * (1.0 - selected)),
+            );
+        }
+        let icon_color = theme::mix(theme::accent(dark), Color32::WHITE, selected);
+        let text_color = theme::mix(theme::nav_text(dark), Color32::WHITE, selected);
+        icons::paint(
+            ui.painter(),
+            egui::Rect::from_center_size(
+                Pos2::new(rect.left() + 19.0, rect.center().y),
+                Vec2::splat(17.0),
+            ),
+            icon,
+            icon_color,
+        );
         ui.painter().text(
-            Pos2::new(rect.left() + 42.0, rect.center().y),
+            Pos2::new(rect.left() + 37.0, rect.center().y),
             egui::Align2::LEFT_CENTER,
             label,
-            if selected {
-                theme::bold_font(14.0)
-            } else {
-                FontId::proportional(14.0)
-            },
-            color,
+            FontId::proportional(13.5),
+            text_color,
         );
         if response.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
-        response
+    }
+
+    /// Notification en pastille, en bas au centre : elle glisse vers le haut
+    /// en apparaissant, reste le temps de la lire puis s'efface.
+    fn show_toast(&mut self, ctx: &egui::Context, message: &str) {
+        let dark = self.dark_theme;
+        let shown = self.notice_at.elapsed().as_secs_f32();
+        let stay = (2.6 + message.chars().count() as f32 * 0.035).min(7.0);
+        let fade = theme::motion(0.3).max(0.01);
+        if shown > stay + fade {
+            self.notice = None;
+            return;
+        }
+        let enter = widgets::progress(ctx, self.notice_at, 0.28);
+        let leave = ((shown - stay) / fade).clamp(0.0, 1.0);
+        let opacity = enter * (1.0 - leave);
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        let offset = (1.0 - enter) * 18.0 + leave * 8.0;
+        egui::Area::new(egui::Id::new("toast"))
+            .anchor(egui::Align2::CENTER_BOTTOM, [0.0, -26.0 + offset])
+            .interactable(false)
+            .order(egui::Order::Tooltip)
+            .show(ctx, |ui| {
+                ui.multiply_opacity(opacity);
+                egui::Frame::new()
+                    .fill(if dark {
+                        Color32::from_rgb(58, 58, 62)
+                    } else {
+                        Color32::from_rgb(36, 36, 40)
+                    })
+                    .corner_radius(20)
+                    .shadow(egui::epaint::Shadow {
+                        offset: [0, 6],
+                        blur: 24,
+                        spread: 0,
+                        color: Color32::from_black_alpha(60),
+                    })
+                    .inner_margin(egui::Margin::symmetric(18, 10))
+                    .show(ui, |ui| {
+                        ui.set_max_width(520.0);
+                        ui.label(RichText::new(message).color(Color32::WHITE));
+                    });
+            });
     }
 
     pub(crate) fn sidebar(&mut self, root_ui: &mut egui::Ui) {
         let dark = self.dark_theme;
         // New panel ID resets any stale persisted width/position from earlier layouts.
-        egui::Panel::left("sidebar_cahier")
+        egui::Panel::left("sidebar_mac")
             .resizable(false)
-            .exact_size(240.0)
+            .exact_size(232.0)
             .frame(
                 egui::Frame::new()
-                    .fill(theme::card_fill(dark))
-                    .inner_margin(egui::Margin::symmetric(14, 22))
+                    .fill(theme::sidebar_fill(dark))
+                    .inner_margin(egui::Margin {
+                        left: 12,
+                        right: 12,
+                        top: 18,
+                        bottom: 12,
+                    })
                     .stroke(Stroke::new(1.0, theme::border(dark))),
             )
             .show(root_ui, |ui| {
                 ui.set_clip_rect(ui.max_rect());
-                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.spacing_mut().item_spacing.y = 0.0;
                 ui.horizontal(|ui| {
                     ui.add_space(6.0);
                     let logo = self.logo_texture(ui.ctx());
-                    ui.add(egui::Image::new(&logo).fit_to_exact_size(Vec2::splat(34.0)));
-                    ui.add_space(4.0);
+                    ui.add(egui::Image::new(&logo).fit_to_exact_size(Vec2::splat(30.0)));
+                    ui.add_space(2.0);
                     ui.label(
                         RichText::new("Classe Facile")
-                            .size(17.0)
+                            .size(16.0)
                             .family(theme::bold())
                             .color(theme::text(dark)),
                     );
                 });
-                ui.add_space(20.0);
+                ui.add_space(16.0);
                 self.class_switcher(ui);
-                ui.add_space(18.0);
-                for (page, icon, label) in [
-                    (Page::Accueil, Icon::Home, "Vue d’ensemble"),
-                    (Page::Eleves, Icon::Users, "Élèves"),
-                    (Page::Notes, Icon::Grades, "Carnet de notes"),
-                    (Page::Plan, Icon::Seating, "Plan de classe"),
-                    (Page::Roulette, Icon::Wheel, "Roulette"),
-                    (Page::Qcm, Icon::Book, "QCM & rallye"),
-                    (Page::Bibliotheque, Icon::Library, "Bibliothèque"),
-                    (Page::Banque, Icon::Bank, "Banque"),
-                    (Page::Minuteur, Icon::Timer, "Minuteur"),
-                    (Page::Evaluations, Icon::Levels, "Évaluations nationales"),
-                    (Page::Reunion, Icon::Radar, "Réunion parents"),
+                // Les entrées d'abord (pour connaître leur place), puis la
+                // pastille qui glisse vers la page choisie, puis les libellés.
+                let pill = ui.painter().add(egui::Shape::Noop);
+                let mut rows = Vec::new();
+                for (section, pages) in [
+                    (
+                        "Classe",
+                        &[
+                            (Page::Accueil, Icon::Home, "Vue d’ensemble"),
+                            (Page::Eleves, Icon::Users, "Élèves"),
+                            (Page::Notes, Icon::Grades, "Carnet de notes"),
+                            (Page::Plan, Icon::Seating, "Plan de classe"),
+                        ][..],
+                    ),
+                    (
+                        "En classe",
+                        &[
+                            (Page::Roulette, Icon::Wheel, "Roulette"),
+                            (Page::Minuteur, Icon::Timer, "Minuteur"),
+                            (Page::Banque, Icon::Bank, "Banque"),
+                            (Page::Qcm, Icon::Book, "QCM & rallye"),
+                            (Page::Bibliotheque, Icon::Library, "Bibliothèque"),
+                        ][..],
+                    ),
+                    (
+                        "Suivi",
+                        &[
+                            (Page::Evaluations, Icon::Levels, "Évaluations nationales"),
+                            (Page::Reunion, Icon::Radar, "Réunion parents"),
+                        ][..],
+                    ),
                 ] {
+                    ui.add_space(14.0);
+                    ui.horizontal(|ui| {
+                        ui.add_space(10.0);
+                        ui.label(
+                            RichText::new(section)
+                                .size(11.5)
+                                .family(theme::bold())
+                                .color(theme::muted(dark)),
+                        );
+                    });
+                    ui.add_space(4.0);
+                    for &(page, icon, label) in pages {
+                        let (rect, response) = Self::nav_row(ui);
+                        if response.clicked() {
+                            self.page = page;
+                        }
+                        rows.push((page, icon, label, rect, response));
+                    }
+                }
+                let target = rows
+                    .iter()
+                    .find(|r| r.0 == self.page)
+                    .map(|r| r.3)
+                    .unwrap_or(rows[0].3);
+                let ctx = ui.ctx().clone();
+                let y = ctx.animate_value_with_time(
+                    egui::Id::new("nav_pill"),
+                    target.top(),
+                    theme::motion(0.22),
+                );
+                let pill_rect =
+                    egui::Rect::from_min_size(Pos2::new(target.left(), y), target.size());
+                ui.painter().set(
+                    pill,
+                    egui::Shape::rect_filled(pill_rect, 7.0, theme::accent(dark)),
+                );
+                for (page, icon, label, rect, response) in &rows {
                     // Minuteur en marche : le temps restant reste visible partout.
                     let running;
-                    let label = if page == Page::Minuteur && self.timer.is_running() {
+                    let label = if *page == Page::Minuteur && self.timer.is_running() {
                         running = format!("Minuteur · {}", self.timer.clock());
                         running.as_str()
                     } else {
                         label
                     };
-                    if Self::nav_item(ui, icon, label, self.page == page).clicked() {
-                        self.page = page;
-                    }
+                    let overlap = 1.0 - ((rect.top() - y).abs() / rect.height()).min(1.0);
+                    Self::paint_nav(ui, *rect, response, *icon, label, overlap);
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-                    ui.label(
-                        RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION")))
-                            .size(11.0)
-                            .color(theme::muted(dark)),
-                    );
-                    ui.add_space(8.0);
+                    ui.horizontal(|ui| {
+                        ui.add_space(10.0);
+                        ui.label(
+                            RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION")))
+                                .size(11.0)
+                                .color(theme::muted(dark)),
+                        );
+                    });
+                    ui.add_space(10.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 6.0;
                         let half = (ui.available_width() - 6.0) / 2.0;
@@ -111,36 +227,46 @@ impl ClasseFacileApp {
                             (Icon::Redo, "Rétablir", "Rétablir · Ctrl+Y", true),
                         ] {
                             let (rect, response) =
-                                ui.allocate_exact_size(Vec2::new(half, 34.0), egui::Sense::click());
-                            let fill = if response.hovered() {
-                                theme::hover_fill(dark)
-                            } else {
-                                Color32::TRANSPARENT
-                            };
-                            ui.painter().rect(
+                                ui.allocate_exact_size(Vec2::new(half, 30.0), egui::Sense::click());
+                            let hover = ui.ctx().animate_bool_with_time(
+                                response.id.with("hover"),
+                                response.hovered(),
+                                theme::motion(0.12),
+                            );
+                            ui.painter().rect_filled(
                                 rect,
-                                8.0,
-                                fill,
-                                Stroke::new(1.0, theme::border(dark)),
-                                egui::StrokeKind::Inside,
+                                7.0,
+                                theme::mix(
+                                    theme::control_fill(dark),
+                                    theme::hover_fill(dark),
+                                    hover,
+                                )
+                                .gamma_multiply(if dark {
+                                    1.0
+                                } else {
+                                    0.9
+                                }),
                             );
                             let color = theme::nav_text(dark);
                             icons::paint(
                                 ui.painter(),
                                 egui::Rect::from_center_size(
-                                    Pos2::new(rect.left() + 18.0, rect.center().y),
-                                    Vec2::splat(15.0),
+                                    Pos2::new(rect.left() + 17.0, rect.center().y),
+                                    Vec2::splat(14.0),
                                 ),
                                 icon,
                                 color,
                             );
                             ui.painter().text(
-                                Pos2::new(rect.left() + 31.0, rect.center().y),
+                                Pos2::new(rect.left() + 30.0, rect.center().y),
                                 egui::Align2::LEFT_CENTER,
                                 label,
                                 FontId::proportional(13.0),
                                 color,
                             );
+                            if response.hovered() {
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            }
                             if response.on_hover_text(tip).clicked() {
                                 if redo {
                                     self.redo();
@@ -151,11 +277,23 @@ impl ClasseFacileApp {
                         }
                     });
                     ui.add_space(6.0);
-                    if Self::nav_item(ui, Icon::Settings, "Paramètres", self.settings_open)
-                        .clicked()
-                    {
+                    let (rect, response) = Self::nav_row(ui);
+                    if response.clicked() {
                         self.settings_open = !self.settings_open;
                     }
+                    let open = ui.ctx().animate_bool_with_time(
+                        egui::Id::new("settings_open"),
+                        self.settings_open,
+                        theme::motion(0.16),
+                    );
+                    if open > 0.0 {
+                        ui.painter().rect_filled(
+                            rect,
+                            7.0,
+                            theme::accent(dark).gamma_multiply(open),
+                        );
+                    }
+                    Self::paint_nav(ui, rect, &response, Icon::Settings, "Paramètres", open);
                     ui.add_space(6.0);
                     ui.separator();
                 });
@@ -272,7 +410,7 @@ impl ClasseFacileApp {
         let background = if self.dark_theme {
             theme::canvas(true)
         } else {
-            BACKGROUND
+            theme::canvas(self.dark_theme)
         };
         ctx.layer_painter(egui::LayerId::background()).rect_filled(
             client_rect,
@@ -283,10 +421,7 @@ impl ClasseFacileApp {
             self.sidebar(root_ui);
         }
         if self.settings_open {
-            egui::Window::new("Paramètres et protection des données").collapsible(false).resizable(true).show(&ctx,|ui|{if ui.checkbox(&mut self.dark_theme,"Thème sombre").changed(){self.data.dark_theme=self.dark_theme;save(&self.data);}ui.separator();self.voice_settings(ui);ui.separator();ui.label(RichText::new("Chiffrement optionnel du fichier de données").family(theme::bold()));if secure_store_exists(){ui.label("La sauvegarde chiffrée est active; un mot de passe sera demandé au prochain démarrage.");ui.label("⚠ Perdre ce mot de passe rendra les données irrécupérables.");ui.add(egui::TextEdit::singleline(&mut self.password_disable_confirm).password(true).hint_text("Mot de passe actuel pour désactiver"));if ui.button("Désactiver le chiffrement (créer une copie JSON)").clicked(){let encrypted=fs::read(secure_store_path()).ok();let has_password=store_password().lock().ok().is_some_and(|p|p.is_some());if let Some(bytes)=encrypted.filter(|_|has_password){if let Some(plain)=decrypt_store(&bytes,self.password_disable_confirm.as_bytes()){let temp=data_path().with_extension("json.tmp");if fs::write(&temp,plain).is_ok()&&fs::rename(temp,data_path()).is_ok(){let _=fs::remove_file(secure_store_path());if let Ok(mut saved)=store_password().lock(){*saved=None;}self.password_disable_confirm.clear();self.encryption_enabled=false;self.secure_message="Une copie JSON non chiffrée est maintenant active.".into();}else{self.secure_message="Impossible d’écrire le fichier JSON en clair.".into();}}else{self.secure_message="Mot de passe incorrect.".into();}}else{self.secure_message="Mot de passe incorrect ou fichier indisponible.".into();}}}else{ui.label("Le mot de passe ne peut pas être récupéré. Conservez-le avant activation.");ui.add(egui::TextEdit::singleline(&mut self.password_first).password(true).hint_text("Mot de passe (10 caractères minimum)"));ui.add(egui::TextEdit::singleline(&mut self.password_confirm).password(true).hint_text("Confirmer le mot de passe"));if ui.button("Activer le chiffrement").clicked(){self.save_encrypted();}}
-            ui.separator();ui.label(RichText::new("Effacer les données personnelles d’un élève").family(theme::bold()));let names=self.current().map(|c|c.students.iter().map(|s|format!("{} {}",s.first,s.last)).collect::<Vec<_>>()).unwrap_or_default();if let Some(index)=self.erase_student_pending{ui.label(format!("Confirmez l’effacement complet de {} ?",names.get(index).map(String::as_str).unwrap_or("cet élève")));ui.horizontal(|ui|{if ui.button("Annuler").clicked(){self.erase_student_pending=None;}if ui.button("Effacer définitivement").clicked(){self.student_erase_confirmed=true;}});if self.student_erase_confirmed{self.erase_student_personal_data(index);}}else{egui::ComboBox::from_id_salt("erase_student").selected_text("Choisir un élève à effacer…").show_ui(ui,|ui|{for (i,name) in names.iter().enumerate(){if ui.selectable_label(false,name).clicked(){self.erase_student_pending=Some(i);}}});}
-            if !self.secure_message.is_empty(){ui.colored_label(GREEN,&self.secure_message);}
-        });
+            self.settings_window(&ctx);
         }
         if self.class_manager_open {
             egui::Window::new("Gérer les classes")
@@ -395,7 +530,7 @@ impl ClasseFacileApp {
                                         .family(theme::bold())
                                         .color(Color32::WHITE),
                                 )
-                                .fill(ACCENT)
+                                .fill(theme::accent(self.dark_theme))
                                 .corner_radius(10),
                             )
                             .clicked()
@@ -420,31 +555,37 @@ impl ClasseFacileApp {
                 });
         }
         self.update_music();
+        if self.page != self.shown_page {
+            self.shown_page = self.page;
+            self.page_since = std::time::Instant::now();
+        }
+        // Changement de page : la nouvelle apparaît en fondu en remontant un peu.
+        let appear = widgets::progress(&ctx, self.page_since, 0.32);
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
-                    .fill(if self.dark_theme {
-                        Color32::from_rgb(23, 31, 44)
-                    } else {
-                        BACKGROUND
-                    })
-                    .inner_margin(egui::Margin::symmetric(32, 30)),
+                    .fill(theme::canvas(self.dark_theme))
+                    .inner_margin(egui::Margin::symmetric(32, 28)),
             )
             .show(root_ui, |ui| {
                 egui::ScrollArea::vertical()
-                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-                    .show(ui, |ui| match self.page {
-                        Page::Accueil => self.home(ui),
-                        Page::Eleves => self.students_page(ui),
-                        Page::Notes => self.grades_page(ui),
-                        Page::Plan => self.seating_page(ui),
-                        Page::Roulette => self.wheel_page(ui),
-                        Page::Qcm => self.quiz_page(ui),
-                        Page::Bibliotheque => self.library_page(ui),
-                        Page::Banque => self.bank_page(ui),
-                        Page::Minuteur => self.timer_page(ui),
-                        Page::Evaluations => self.national_page(ui),
-                        Page::Reunion => self.meeting_page(ui),
+                    .id_salt(("page", self.page as u8))
+                    .show(ui, |ui| {
+                        ui.multiply_opacity(appear);
+                        ui.add_space((1.0 - appear) * 14.0);
+                        match self.page {
+                            Page::Accueil => self.home(ui),
+                            Page::Eleves => self.students_page(ui),
+                            Page::Notes => self.grades_page(ui),
+                            Page::Plan => self.seating_page(ui),
+                            Page::Roulette => self.wheel_page(ui),
+                            Page::Qcm => self.quiz_page(ui),
+                            Page::Bibliotheque => self.library_page(ui),
+                            Page::Banque => self.bank_page(ui),
+                            Page::Minuteur => self.timer_page(ui),
+                            Page::Evaluations => self.national_page(ui),
+                            Page::Reunion => self.meeting_page(ui),
+                        }
                     });
             });
         if let Some(alert) = take_storage_alert() {
@@ -466,17 +607,7 @@ impl ClasseFacileApp {
         }
         if let Some(message) = self.notice.clone() {
             if !message.starts_with("seat:") && !message.starts_with("student:") {
-                egui::Area::new(egui::Id::new("toast"))
-                    .anchor(egui::Align2::RIGHT_BOTTOM, [-24.0, -20.0])
-                    .show(&ctx, |ui| {
-                        egui::Frame::new()
-                            .fill(Color32::from_rgb(28, 47, 75))
-                            .corner_radius(12)
-                            .inner_margin(egui::Margin::symmetric(16, 12))
-                            .show(ui, |ui| {
-                                ui.label(RichText::new(message).color(Color32::WHITE));
-                            });
-                    });
+                self.show_toast(&ctx, &message);
             }
         }
     }

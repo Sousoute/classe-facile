@@ -1200,7 +1200,7 @@ impl ClasseFacileApp {
             );
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.checkbox(&mut self.bank_ui.confirm_reset, "Je confirme");
+                toggle(ui, &mut self.bank_ui.confirm_reset, "Je confirme");
                 if ui
                     .add_enabled(
                         self.bank_ui.confirm_reset,
@@ -1287,7 +1287,7 @@ impl ClasseFacileApp {
             if self.data.bank_music.is_some() {
                 ui.add_space(6.0);
                 let mut on = self.data.bank_music_on;
-                if ui.checkbox(&mut on, "Jouer la musique").changed() {
+                if toggle(ui, &mut on, "Jouer la musique").changed() {
                     self.data.bank_music_on = on;
                     save(&self.data);
                 }

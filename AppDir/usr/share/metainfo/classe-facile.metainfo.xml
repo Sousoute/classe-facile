@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.24.0" date="2026-12-11">
+      <description><p>Nouvelle apparence inspirée de macOS avec animations : accueil en tuiles, barre latérale en sections, interrupteurs, couleur d’accent au choix et option « Réduire les animations ».</p></description>
+    </release>
     <release version="1.23.0" date="2026-12-11">
       <description><p>Cartes de connexion du portail QCM en PDF à imprimer recto verso : photo, nom et prénom au recto, code en gros au verso.</p></description>
     </release>

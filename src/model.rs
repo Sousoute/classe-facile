@@ -31,6 +31,12 @@ pub(crate) struct Data {
     /// Thème sombre, gardé d'une séance à l'autre.
     #[serde(default)]
     pub(crate) dark_theme: bool,
+    /// Couleur d'accent choisie (index dans `theme::ACCENTS`).
+    #[serde(default)]
+    pub(crate) accent: usize,
+    /// Animations réduites (préférence d'accessibilité).
+    #[serde(default)]
+    pub(crate) reduce_motion: bool,
     /// Musique jouée en boucle dans l'onglet Banque (copie locale du fichier).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) bank_music: Option<String>,
@@ -465,6 +471,8 @@ impl Default for Data {
             rubrics: crate::rubric::default_rubrics(),
             student_order: StudentOrder::Added,
             dark_theme: false,
+            accent: 0,
+            reduce_motion: false,
             bank_music: None,
             bank_music_on: true,
             bank_music_volume: default_music_volume(),
