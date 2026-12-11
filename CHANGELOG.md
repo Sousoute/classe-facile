@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.24.0] - 2026-12-11
+
 ### Modifié
 
 - Nouvelle apparence inspirée de macOS : barre latérale grise organisée en sections (Classe, En classe, Suivi), cartes blanches sans bordure avec ombre douce, boutons neutres et bouton principal coloré, champs de saisie gris, titres plus grands, fenêtres arrondies. Le thème sombre suit la même logique.
@@ -488,6 +490,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.24.0]: https://github.com/Sousoute/classe-facile/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/Sousoute/classe-facile/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/Sousoute/classe-facile/compare/v1.21.0...v1.22.0
 [1.21.0]: https://github.com/Sousoute/classe-facile/compare/v1.20.0...v1.21.0
