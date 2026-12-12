@@ -7,6 +7,14 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- Plan de classe : un élève sorti de son bureau et lâché à côté d'un autre bureau créait un bureau supplémentaire et laissait l'ancien vide. Il s'assoit désormais au bureau le plus proche, et s'il est lâché loin de tout bureau, il retourne à sa place.
+
+### Ajouté
+
+- Plan de classe : une croix apparaît au survol d'un bureau pour le supprimer (tous les bureaux en mode « Déplacer les bureaux », les bureaux vides sinon). Le clic droit reste possible ; « Annuler » remet le bureau.
+
 ## [1.24.0] - 2026-12-11
 
 ### Modifié
