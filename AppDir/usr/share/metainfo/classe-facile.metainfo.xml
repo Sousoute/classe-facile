@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.24.1" date="2026-12-12">
+      <description><p>Plan de classe : plus de bureau en double quand on déplace un élève, et une croix au survol pour supprimer un bureau.</p></description>
+    </release>
     <release version="1.24.0" date="2026-12-11">
       <description><p>Nouvelle apparence inspirée de macOS avec animations : accueil en tuiles, barre latérale en sections, interrupteurs, couleur d’accent au choix et option « Réduire les animations ».</p></description>
     </release>
