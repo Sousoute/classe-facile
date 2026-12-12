@@ -402,10 +402,10 @@ impl ClasseFacileApp {
                 students.iter().find(|s| s.id == id).map_or("L’élève", |s| s.first.as_str())
             ),
             (SeatMode::Students, None) => "Glissez un élève de la liste vers un bureau, ou d’un bureau à un autre pour échanger deux élèves. \
-                 Vous pouvez aussi cliquer sur un élève puis sur un bureau. Un bureau vide se déplace en le glissant."
+                 Vous pouvez aussi cliquer sur un élève puis sur un bureau. Un bureau vide se déplace en le glissant ; la croix au survol le supprime."
                 .into(),
             (SeatMode::Desks, None) => "Glissez les bureaux où vous voulez : ils s’alignent d’eux-mêmes sur leurs voisins. \
-                 L’élève assis suit son bureau. Clic droit sur un bureau pour le supprimer."
+                 L’élève assis suit son bureau. Pour supprimer un bureau : la croix qui apparaît au survol, ou clic droit."
                 .into(),
         };
         ui.label(RichText::new(hint).size(12.5).color(theme::muted(dark)));
@@ -466,13 +466,25 @@ impl ClasseFacileApp {
             Some(SeatDrag::Student { id, .. }) => Some(id),
             _ => None,
         };
+        // Un élève lâché tout près d'un bureau (dans l'allée, à cheval sur le
+        // bord) va sur le bureau le plus proche : on ne vise pas au pixel près.
+        let reach = desk_px.min_elem() * 0.6;
         let drop_desk = dragging_student.and(pointer).and_then(|p| {
             desks
                 .iter()
                 .rev()
                 .find(|d| desk_rect(d).contains(p))
+                .or_else(|| {
+                    desks
+                        .iter()
+                        .map(|d| (d, desk_rect(d).distance_to_pos(p)))
+                        .filter(|(_, dist)| *dist <= reach)
+                        .min_by(|a, b| a.1.total_cmp(&b.1))
+                        .map(|(d, _)| d)
+                })
                 .map(|d| d.id)
         });
+        let mut delete_desk = None;
 
         for desk in &desks {
             let rect = desk_rect(desk);
@@ -567,6 +579,30 @@ impl ClasseFacileApp {
             if response.hovered() && self.seating_drag.is_none() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
             }
+            // Croix de suppression au survol : sur tous les bureaux en mode
+            // « Déplacer les bureaux », sur les bureaux vides sinon.
+            let removable = self.seating_mode == SeatMode::Desks || occupant.is_none();
+            let delete_badge = (removable
+                && self.seating_drag.is_none()
+                && pointer.is_some_and(|p| rect.expand(4.0).contains(p)))
+            .then(|| {
+                let size = (desk_px.min_elem() * 0.36).clamp(16.0, 22.0);
+                egui::Rect::from_center_size(
+                    rect.right_top() + Vec2::new(-size * 0.25, size * 0.25),
+                    Vec2::splat(size),
+                )
+            });
+            let badge_response = delete_badge.map(|badge| {
+                ui.interact(
+                    badge,
+                    egui::Id::new(("desk_delete", active, desk.id)),
+                    egui::Sense::click(),
+                )
+                .on_hover_text("Supprimer ce bureau")
+            });
+            if badge_response.as_ref().is_some_and(|r| r.clicked()) {
+                delete_desk = Some(desk.id);
+            }
 
             // Dessin.
             let being_moved =
@@ -621,6 +657,34 @@ impl ClasseFacileApp {
                     );
                 }
             }
+            if let (Some(badge), Some(r)) = (delete_badge, &badge_response) {
+                let fill = if r.hovered() {
+                    Color32::from_rgb(255, 59, 48)
+                } else {
+                    Color32::from_gray(if dark { 120 } else { 110 })
+                };
+                painter.circle_filled(
+                    badge.center(),
+                    badge.width() / 2.0 + 1.5,
+                    theme::card_fill(dark),
+                );
+                painter.circle_filled(badge.center(), badge.width() / 2.0, fill);
+                let arm = badge.width() * 0.2;
+                let c = badge.center();
+                for (a, b) in [
+                    (Vec2::new(-arm, -arm), Vec2::new(arm, arm)),
+                    (Vec2::new(-arm, arm), Vec2::new(arm, -arm)),
+                ] {
+                    painter.line_segment([c + a, c + b], Stroke::new(1.8, Color32::WHITE));
+                }
+                if r.hovered() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                }
+            }
+        }
+        if let Some(id) = delete_desk {
+            self.edit_plan(|plan, _| plan.desk_positions.retain(|d| d.id != id));
+            self.toast("Bureau supprimé. « Annuler » le remet en place.".to_owned());
         }
         if desks.is_empty() {
             painter.text(
@@ -744,8 +808,9 @@ impl ClasseFacileApp {
                         if from_desk.is_some() {
                             self.edit_plan(|plan, _| plan::unseat(plan, id));
                         }
-                    } else if room.contains(p) {
-                        // Déposé sur le sol : un nouveau bureau apparaît sous le pointeur.
+                    } else if from_desk.is_none() && room.contains(p) {
+                        // Seul un élève qui n'avait pas de place reçoit un nouveau
+                        // bureau sous le pointeur ; venu d'un bureau, il y retourne.
                         let (x, y) = plan::clamp(
                             (p.x - room.left()) / room.width() - dw / 2.0,
                             (p.y - room.top()) / room.height() - dh / 2.0,
