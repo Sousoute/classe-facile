@@ -60,6 +60,10 @@ Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs 
 
 Les photos choisies sont copiées dans `~/.local/share/classe-facile/photos` pour qu'elles restent disponibles même si le fichier original est déplacé.
 
+## Envoyer les notes vers Pronote
+
+Pronote n'offre pas d'accès direct aux enseignants ; Classe Facile passe donc par le presse-papiers. Dans le carnet de notes, « Copier pour Pronote… » (carte « Modifier l'évaluation » ou clic droit sur l'en-tête) copie la colonne d'une évaluation, une valeur par ligne, dans l'ordre alphabétique de Pronote (nom puis prénom, sans tenir compte des accents). ABS → A, DISP → D, NR → W (non rendu compté 0) ; case vide sans note. Dans Pronote, créez le devoir avec le même barème, cliquez la case du premier élève et collez. Vérifiez que les deux listes comptent les mêmes élèves : un élève de plus ou de moins décale la colonne.
+
 ## Classement des QCM
 
 Dans **QCM en ligne**, utilisez la liste **Dossier** pour filtrer les questionnaires. Créez des dossiers (par exemple `6e`, `Livre X`, `Chapitre 2`), choisissez le dossier courant avant de créer un QCM ou changez le dossier d’un questionnaire avec sa liste déroulante. Vous pouvez aussi renommer un dossier ; les QCM qui y sont classés suivent le nouveau nom. Les dossiers sont indépendants pour chaque classe. La suppression d’un dossier conserve ses questionnaires, qui passent dans **Sans dossier**.

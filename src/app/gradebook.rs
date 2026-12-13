@@ -65,6 +65,7 @@ pub(crate) struct SheetRequests {
     pub(crate) edit: Option<usize>,
     pub(crate) delete: Option<usize>,
     pub(crate) eval: Option<(usize, Option<u64>)>,
+    pub(crate) pronote: Option<usize>,
 }
 
 struct Column {
@@ -694,6 +695,10 @@ impl ClasseFacileApp {
                                     if column.rubric && ui.button("Évaluer avec la grille").clicked()
                                     {
                                         requests.eval = Some((column.index, None));
+                                        ui.close();
+                                    }
+                                    if ui.button("Copier pour Pronote…").clicked() {
+                                        requests.pronote = Some(column.index);
                                         ui.close();
                                     }
                                     if ui.button("Trier par cette note").clicked() {

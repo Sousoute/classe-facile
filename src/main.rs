@@ -20,6 +20,7 @@ mod national;
 mod plan;
 mod portal;
 mod profile;
+mod pronote;
 mod rubric;
 mod server;
 mod stats;

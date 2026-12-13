@@ -7,6 +7,10 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Copier pour Pronote : depuis une évaluation (bouton dans « Modifier l'évaluation » ou clic droit sur l'en-tête de colonne), la colonne de notes est copiée dans l'ordre alphabétique des élèves de Pronote, prête à coller dans un devoir. ABS, DISP et NR deviennent les codes Pronote A, D et W ; les notes peuvent être ramenées sur 20. Un aperçu numéroté permet de vérifier l'ordre avant de coller.
+
 ## [1.25.0] - 2026-12-13
 
 ### Ajouté
