@@ -18,6 +18,14 @@ Téléchargez la dernière AppImage depuis la page [Releases GitHub](https://git
 
 Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cela nécessite Rust/Cargo, `mksquashfs` (paquet `squashfs-tools`) et une connexion Internet au premier lancement, qui télécharge `appimagetool`. Pour rester compatible avec Zorin OS, construisez sur Ubuntu 22.04 ou une version antérieure (glibc ≤ 2.35) ; le script refuse désormais une AppImage qui requiert une glibc plus récente.
 
+### Mac (Apple Silicon et Intel)
+
+Téléchargez `Classe-Facile-macOS.dmg` depuis la même page, ouvrez-le et glissez « Classe Facile » sur « Applications ». L'application n'est pas notarisée par Apple : au premier lancement, autorisez-la dans Réglages Système → Confidentialité et sécurité → « Ouvrir quand même » (détails dans « Première ouverture.txt » du DMG). Pour construire le DMG sur un Mac : `./scripts/build-dmg.sh`.
+
+### Changer d'ordinateur
+
+Paramètres → Changer d'ordinateur → « Exporter mon profil… » crée un fichier `.classefacile` qui contient toutes les données et les fichiers qu'elles citent (photos, couvertures, PDF, sons), protégé par un mot de passe si vous en donnez un. Sur l'autre ordinateur, Linux ou Mac, « Importer un profil… » (sur l'écran d'accueil d'une installation neuve, ou dans les Paramètres) recopie les fichiers dans le dossier de l'application et réécrit les chemins pour cette machine. Avant de remplacer des données existantes, l'application garde une copie du fichier actuel (`….avant-import-<horodatage>`).
+
 ### Depuis les sources
 
 Installez Rust depuis [rustup.rs](https://rustup.rs/) si nécessaire, ouvrez un terminal dans le dossier du dépôt (`classe-facile`), puis lancez `cargo run --release`. Les tests se lancent avec `cargo test`.
@@ -28,7 +36,7 @@ La voix d'accueil et l'annonce des prénoms utilisent [Piper](https://github.com
 
 ### Publier une version
 
-Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release AppImage » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG. Une fusion qui ne change pas le numéro ne publie rien.
+Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release AppImage » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG, puis y ajoute le DMG pour Mac. Une fusion qui ne change pas le numéro ne publie rien.
 
 ## Fonctions disponibles
 

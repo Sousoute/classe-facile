@@ -56,6 +56,8 @@ impl ClasseFacileApp {
                     });
                 });
             });
+            ui.add_space(14.0);
+            Self::card(ui, |ui| self.welcome_import(ui));
             return;
         };
         let (name, students, grades) =

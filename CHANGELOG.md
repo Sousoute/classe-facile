@@ -7,6 +7,13 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.25.0] - 2026-12-13
+
+### Ajouté
+
+- Changer d'ordinateur : Paramètres → « Exporter mon profil… » crée un seul fichier `.classefacile` avec toutes les données et tous les fichiers qu'elles citent (photos, couvertures, PDF de bulletins et d'évaluations, sons), protégé par mot de passe si on le souhaite. « Importer un profil… » le reprend sur une autre machine, Linux ou Mac : les fichiers sont recopiés et les chemins réécrits pour la nouvelle machine. Le bouton d'import apparaît aussi sur l'écran d'accueil d'une installation neuve. Avant de remplacer des données existantes, une copie du fichier actuel est gardée.
+- Retour de la version Mac : un DMG universel (Apple Silicon et Intel) est de nouveau publié avec chaque version, à côté de l'AppImage.
+
 ## [1.24.1] - 2026-12-12
 
 ### Corrigé
@@ -500,6 +507,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.25.0]: https://github.com/Sousoute/classe-facile/compare/v1.24.1...v1.25.0
 [1.24.1]: https://github.com/Sousoute/classe-facile/compare/v1.24.0...v1.24.1
 [1.24.0]: https://github.com/Sousoute/classe-facile/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/Sousoute/classe-facile/compare/v1.22.0...v1.23.0
