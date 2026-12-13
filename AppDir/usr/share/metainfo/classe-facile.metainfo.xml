@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.26.0" date="2026-12-13">
+      <description><p>Copier pour Pronote : la colonne de notes d’une évaluation, dans l’ordre de Pronote, avec les codes A, D et W, prête à coller dans un devoir.</p></description>
+    </release>
     <release version="1.25.0" date="2026-12-13">
       <description><p>Changer d’ordinateur : export et import du profil complet (données, photos, PDF, sons) dans un seul fichier, vers Linux ou Mac. Retour de la version Mac.</p></description>
     </release>
