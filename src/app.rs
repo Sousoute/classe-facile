@@ -29,6 +29,7 @@ mod seating;
 mod settings;
 mod students;
 mod timer;
+mod transfer;
 mod widgets;
 use widgets::toggle;
 
@@ -143,6 +144,7 @@ pub(crate) struct ClasseFacileApp {
     password_confirm: String,
     secure_message: String,
     erase_student_pending: Option<usize>,
+    transfer: transfer::Transfer,
     edit_grade: Option<usize>,
     delete_grade_pending: Option<usize>,
     edit_grade_scores: Vec<String>,
@@ -306,6 +308,7 @@ impl Default for ClasseFacileApp {
             password_confirm: String::new(),
             secure_message: String::new(),
             erase_student_pending: None,
+            transfer: Default::default(),
             edit_grade: None,
             delete_grade_pending: None,
             edit_grade_scores: vec![],

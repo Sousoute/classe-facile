@@ -93,6 +93,11 @@ Pour une voix plus belle (accent de France) : Réglages Système → Accessibili
 « Audrey » (version Premium si proposée), puis relancez Classe Facile.
 Sans cela, l’application utilise Amélie (accent québécois).
 
+Vous venez d’un autre ordinateur ? Sur l’ancien : Paramètres → Changer
+d’ordinateur → « Exporter mon profil… ». Sur ce Mac, au premier lancement :
+« Importer un profil… » sur l’écran d’accueil. Classes, notes, photos, PDF,
+sons et réglages reviennent tels quels.
+
 Vos données sont dans le fichier caché ~/.classe-facile.json.
 TXT
 

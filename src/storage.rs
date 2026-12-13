@@ -128,6 +128,29 @@ pub(crate) fn take_storage_alert() -> Option<String> {
         .ok()
         .and_then(|mut alert| alert.take())
 }
+/// Avant d'importer un profil : garde une copie du fichier de données actuel
+/// (chiffré ou non, tel quel) sous le nom `….avant-import-<horodatage>`.
+pub(crate) fn keep_copy_before_import() -> Result<(), String> {
+    let path = if secure_store_exists() {
+        secure_store_path()
+    } else {
+        data_path()
+    };
+    if !path.exists() {
+        return Ok(());
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    let target = path.with_file_name(format!(
+        "{}.avant-import-{stamp}",
+        path.file_name().unwrap_or_default().to_string_lossy()
+    ));
+    fs::copy(&path, target)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
 pub(crate) fn quarantine_corrupt_file(path: &std::path::Path) -> std::io::Result<()> {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

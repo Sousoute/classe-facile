@@ -19,6 +19,7 @@ mod music;
 mod national;
 mod plan;
 mod portal;
+mod profile;
 mod rubric;
 mod server;
 mod stats;
