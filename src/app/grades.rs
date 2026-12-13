@@ -56,6 +56,8 @@ impl ClasseFacileApp {
         self.edit_grade_scores = scores;
     }
     pub(crate) fn grades_page(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        self.pronote_window(&ctx);
         if self.rubric_eval.is_some() {
             self.rubric_eval_page(ui);
             return;
@@ -522,6 +524,9 @@ impl ClasseFacileApp {
                         {
                             requested_eval = Some((real_index, None));
                         }
+                        if ui.button("Copier pour Pronote…").clicked() {
+                            self.pronote_grade = Some(real_index);
+                        }
                         if ui.button("Supprimer…").clicked() {
                             requested_delete_grade = Some(real_index);
                         }
@@ -537,6 +542,9 @@ impl ClasseFacileApp {
             requested_edit = requested_edit.or(sheet.edit);
             requested_delete_grade = requested_delete_grade.or(sheet.delete);
             requested_eval = requested_eval.or(sheet.eval);
+            if sheet.pronote.is_some() {
+                self.pronote_grade = sheet.pronote;
+            }
             ui.add_space(4.0);
             ui.label(
                 RichText::new(
@@ -820,6 +828,7 @@ impl ClasseFacileApp {
         }
         if let Some(index) = requested_delete_grade {
             self.delete_grade_pending = Some(index);
+            self.pronote_grade = None;
         }
         if let Some(index) = requested_edit {
             self.begin_edit_grade(index);

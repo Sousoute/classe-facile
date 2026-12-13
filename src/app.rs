@@ -21,6 +21,7 @@ mod library;
 mod meeting;
 mod national;
 mod portal_ui;
+mod pronote_ui;
 mod quiz;
 mod quiz_media;
 mod roulette;
@@ -145,6 +146,8 @@ pub(crate) struct ClasseFacileApp {
     secure_message: String,
     erase_student_pending: Option<usize>,
     transfer: transfer::Transfer,
+    pronote_grade: Option<usize>,
+    pronote_on_20: bool,
     edit_grade: Option<usize>,
     delete_grade_pending: Option<usize>,
     edit_grade_scores: Vec<String>,
@@ -309,6 +312,8 @@ impl Default for ClasseFacileApp {
             secure_message: String::new(),
             erase_student_pending: None,
             transfer: Default::default(),
+            pronote_grade: None,
+            pronote_on_20: false,
             edit_grade: None,
             delete_grade_pending: None,
             edit_grade_scores: vec![],
