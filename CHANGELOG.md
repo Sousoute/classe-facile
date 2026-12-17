@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.27.0] - 2026-12-17
+
 ### Ajouté
 
 - Sauvegardes quotidiennes : chaque jour, avant la première modification, une copie des données est gardée (30 jours). Paramètres → Sauvegardes permet de revenir à un jour précédent ; une copie des données du moment est conservée.
@@ -524,6 +526,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.27.0]: https://github.com/Sousoute/classe-facile/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/Sousoute/classe-facile/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/Sousoute/classe-facile/compare/v1.24.1...v1.25.0
 [1.24.1]: https://github.com/Sousoute/classe-facile/compare/v1.24.0...v1.24.1
