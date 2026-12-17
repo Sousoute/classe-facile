@@ -115,6 +115,10 @@ impl ClasseFacileApp {
         Self::settings_group(ui, |ui| self.voice_settings(ui));
 
         ui.add_space(10.0);
+        Self::settings_section(ui, "Sauvegardes");
+        Self::settings_group(ui, |ui| self.backup_settings(ui));
+
+        ui.add_space(10.0);
         Self::settings_section(ui, "Changer d’ordinateur");
         Self::settings_group(ui, |ui| self.transfer_settings(ui));
 

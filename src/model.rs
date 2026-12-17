@@ -50,6 +50,14 @@ pub(crate) struct Data {
     /// Petit carillon quand le minuteur arrive à zéro.
     #[serde(default = "default_true")]
     pub(crate) timer_sound: bool,
+    /// Dossier où déposer chaque jour un profil complet (clé USB, dossier
+    /// synchronisé). Propre à cet ordinateur : vidé à l'import d'un profil.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) backup_folder: Option<String>,
+    /// Version de Classe Facile qui a écrit le fichier (renseignée à
+    /// l'enregistrement) : une version plus ancienne refuse de l'écraser.
+    #[serde(default)]
+    pub(crate) version: String,
 }
 
 fn default_timer_seconds() -> u32 {
@@ -478,6 +486,8 @@ impl Default for Data {
             bank_music_volume: default_music_volume(),
             timer_seconds: default_timer_seconds(),
             timer_sound: true,
+            backup_folder: None,
+            version: String::new(),
         }
     }
 }

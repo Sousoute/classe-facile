@@ -23,6 +23,7 @@ mod profile;
 mod pronote;
 mod rubric;
 mod server;
+mod snapshots;
 mod stats;
 mod storage;
 mod theme;

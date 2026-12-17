@@ -83,6 +83,12 @@ pub(crate) fn load() -> Data {
     match result {
         Ok(mut data) => {
             migrate_data(&mut data);
+            if let Err(reason) = check_version(&data) {
+                set_storage_alert(format!("{reason} Rien ne sera enregistré d’ici là."));
+                if let Ok(mut lock) = READ_ONLY.lock() {
+                    *lock = Some(reason);
+                }
+            }
             if data.classes.iter().any(|class| {
                 class.name == "0"
                     && class.students.is_empty()
@@ -128,9 +134,10 @@ pub(crate) fn take_storage_alert() -> Option<String> {
         .ok()
         .and_then(|mut alert| alert.take())
 }
-/// Avant d'importer un profil : garde une copie du fichier de données actuel
-/// (chiffré ou non, tel quel) sous le nom `….avant-import-<horodatage>`.
-pub(crate) fn keep_copy_before_import() -> Result<(), String> {
+/// Avant de remplacer toutes les données (import d'un profil, retour à une
+/// sauvegarde) : garde une copie du fichier actuel, chiffré ou non, tel quel,
+/// sous le nom `….avant-<what>-<horodatage>`.
+pub(crate) fn keep_copy_before(what: &str) -> Result<(), String> {
     let path = if secure_store_exists() {
         secure_store_path()
     } else {
@@ -144,7 +151,7 @@ pub(crate) fn keep_copy_before_import() -> Result<(), String> {
         .unwrap_or_default()
         .as_secs();
     let target = path.with_file_name(format!(
-        "{}.avant-import-{stamp}",
+        "{}.avant-{what}-{stamp}",
         path.file_name().unwrap_or_default().to_string_lossy()
     ));
     fs::copy(&path, target)
@@ -167,25 +174,63 @@ pub(crate) fn save(data: &Data) {
         set_storage_alert(format!("Sauvegarde impossible : {error}"));
     }
 }
+/// Fichier écrit par une version plus récente : on ne l'écrase pas, pour ne
+/// pas perdre ce que cette version ne connaît pas.
+static READ_ONLY: Mutex<Option<String>> = Mutex::new(None);
+/// L'échec de la copie externe n'est signalé qu'une fois par séance.
+static EXTERNAL_WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Refuse un fichier venu d'une version plus récente de Classe Facile.
+pub(crate) fn check_version(data: &Data) -> Result<(), String> {
+    if crate::snapshots::is_newer(&data.version, VERSION) {
+        Err(format!(
+            "Ces données viennent de Classe Facile {}, plus récente que cette version ({VERSION}). \
+             Mettez Classe Facile à jour pour les ouvrir sans rien perdre.",
+            data.version
+        ))
+    } else {
+        Ok(())
+    }
+}
+
 pub(crate) fn save_inner(data: &Data) -> Result<(), String> {
-    let json = serde_json::to_vec_pretty(data).map_err(|error| error.to_string())?;
+    if let Some(reason) = READ_ONLY.lock().map_err(|e| e.to_string())?.clone() {
+        return Err(reason);
+    }
+    let mut value = serde_json::to_value(data).map_err(|error| error.to_string())?;
+    value["version"] = serde_json::Value::String(VERSION.into());
+    let json = serde_json::to_vec_pretty(&value).map_err(|error| error.to_string())?;
     let encrypted = secure_store_exists();
     let destination = if encrypted {
         secure_store_path()
     } else {
         data_path()
     };
-    let bytes = if encrypted {
+    let password = if encrypted {
         let saved = store_password().lock().map_err(|error| error.to_string())?;
-        let password = saved
-            .as_ref()
-            .ok_or_else(|| "Mot de passe de sauvegarde indisponible.".to_owned())?;
-        encrypt_store(&json, password.as_bytes())
-            .ok_or_else(|| "Chiffrement de sauvegarde impossible.".to_owned())?
+        Some(
+            saved
+                .clone()
+                .ok_or_else(|| "Mot de passe de sauvegarde indisponible.".to_owned())?,
+        )
     } else {
-        json
+        None
     };
+    let bytes = match &password {
+        Some(password) => encrypt_store(&json, password.as_bytes())
+            .ok_or_else(|| "Chiffrement de sauvegarde impossible.".to_owned())?,
+        None => json,
+    };
+    let today = crate::library::today();
     if destination.exists() {
+        // L'état d'avant la première modification du jour.
+        if let Err(error) =
+            crate::snapshots::take_daily(&crate::snapshots::snapshot_dir(), &destination, &today)
+        {
+            set_storage_alert(format!("Sauvegarde du jour impossible : {error}"));
+        }
         rotate_backups(&destination)?;
     } else if !encrypted && backup_path(&destination, 1).exists() {
         return Err("Une sauvegarde de récupération existe déjà; restaurez ou retirez-la avant de créer un nouveau fichier.".into());
@@ -193,9 +238,26 @@ pub(crate) fn save_inner(data: &Data) -> Result<(), String> {
     if let Some(parent) = destination.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    let temp = destination.with_extension("tmp");
-    fs::write(&temp, bytes).map_err(|error| error.to_string())?;
-    fs::rename(&temp, &destination).map_err(|error| error.to_string())
+    crate::snapshots::write_durably(&destination, &bytes)?;
+    if let Some(folder) = &data.backup_folder {
+        match crate::snapshots::export_daily(
+            std::path::Path::new(folder),
+            data,
+            &today,
+            password.as_deref(),
+        ) {
+            Ok(_) => EXTERNAL_WARNED.store(false, std::sync::atomic::Ordering::Relaxed),
+            Err(error) => {
+                if !EXTERNAL_WARNED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    set_storage_alert(format!(
+                        "Copie du jour vers le dossier de sauvegarde impossible : {error}. \
+                         Vos données sont bien enregistrées sur cet ordinateur."
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
 }
 pub(crate) fn rotate_backups(destination: &std::path::Path) -> Result<(), String> {
     for rotation in (1..=3).rev() {

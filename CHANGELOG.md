@@ -7,6 +7,17 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Sauvegardes quotidiennes : chaque jour, avant la première modification, une copie des données est gardée (30 jours). Paramètres → Sauvegardes permet de revenir à un jour précédent ; une copie des données du moment est conservée.
+- Copie quotidienne vers un dossier choisi (clé USB, dossier synchronisé) : un profil complet `.classefacile`, photos et PDF compris, chiffré si le chiffrement des données est activé ; les 7 derniers sont gardés. Bouton « Sauvegarder maintenant ».
+
+### Modifié
+
+- Enregistrement forcé sur le disque avant remplacement du fichier : une coupure de courant ne peut plus laisser un fichier de données vide.
+- Le fichier de données porte le numéro de version qui l'a écrit. Une version plus ancienne de Classe Facile l'ouvre sans l'écraser (rien n'est enregistré tant qu'elle n'est pas mise à jour) et refuse d'importer un profil plus récent : plus de perte silencieuse entre deux ordinateurs qui n'ont pas la même version.
+- Importer un profil conserve le dossier de sauvegarde choisi sur cet ordinateur.
+
 ## [1.26.0] - 2026-12-13
 
 ### Ajouté
