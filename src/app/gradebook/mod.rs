@@ -59,6 +59,8 @@ pub(crate) struct Sheet {
     sort: SheetSort,
     /// Onglet en cours de création (`None`) ou de renommage : (ancien nom, texte).
     tab_draft: Option<(Option<String>, String)>,
+    /// Le champ du nom d'onglet doit prendre le curseur à la prochaine image.
+    tab_focus: Option<tabs::TabFocus>,
 }
 
 impl Sheet {

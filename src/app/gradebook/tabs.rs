@@ -3,6 +3,15 @@
 
 use super::*;
 
+/// Où placer le curseur quand le champ du nom d'onglet le reprend.
+#[derive(Clone, Copy)]
+pub(super) enum TabFocus {
+    /// Champ qui s'ouvre : l'ancien nom est sélectionné, on tape le nouveau.
+    SelectAll,
+    /// Nom refusé : curseur à la fin, pour le corriger sans tout retaper.
+    End,
+}
+
 /// Demande faite depuis un onglet (menu du clic droit).
 enum TabAction {
     Rename(String),
@@ -35,10 +44,14 @@ impl ClasseFacileApp {
                 .clicked()
             {
                 self.sheet.tab_draft = Some((None, String::new()));
+                self.sheet.tab_focus = Some(TabFocus::SelectAll);
             }
         });
         match action {
-            Some(TabAction::Rename(old)) => self.sheet.tab_draft = Some((Some(old.clone()), old)),
+            Some(TabAction::Rename(old)) => {
+                self.sheet.tab_draft = Some((Some(old.clone()), old));
+                self.sheet.tab_focus = Some(TabFocus::SelectAll);
+            }
             Some(TabAction::Remove(name)) => self.remove_tab(&name),
             None => {}
         }
@@ -130,7 +143,10 @@ impl ClasseFacileApp {
     }
 
     /// Champ « Nom de l'onglet » (création) ou « Nouveau nom » (renommage).
+    /// Le champ prend le curseur dès qu'il s'ouvre (en renommage, l'ancien nom
+    /// est sélectionné : on tape directement le nouveau) ; Échap annule.
     fn tab_editor(&mut self, ui: &mut egui::Ui, periods: &[String]) {
+        let focus = std::mem::take(&mut self.sheet.tab_focus);
         let Some((old, text)) = &mut self.sheet.tab_draft else {
             return;
         };
@@ -142,20 +158,39 @@ impl ClasseFacileApp {
             } else {
                 "Nom de l'onglet"
             });
-            let response = ui.add(
-                egui::TextEdit::singleline(text)
-                    .hint_text("Ex. Grammaire T1")
-                    .desired_width(200.0),
-            );
-            submit = response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let mut output = egui::TextEdit::singleline(text)
+                .hint_text("Ex. Grammaire T1")
+                .desired_width(200.0)
+                .show(ui);
+            let response = output.response.clone();
+            if let Some(focus) = focus {
+                response.request_focus();
+                let len = text.chars().count();
+                let start = match focus {
+                    TabFocus::SelectAll => 0,
+                    TabFocus::End => len,
+                };
+                output
+                    .state
+                    .cursor
+                    .set_char_range(Some(egui::text::CCursorRange::two(
+                        egui::text::CCursor::new(start),
+                        egui::text::CCursor::new(len),
+                    )));
+                output.state.store(ui.ctx(), response.id);
+            }
+            let left = response.lost_focus();
+            submit = left && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            close = left && ui.input(|i| i.key_pressed(egui::Key::Escape));
             submit |= ui.button("Valider").clicked();
-            close = ui.button("Annuler").clicked();
+            close |= ui.button("Annuler").clicked();
         });
         let name = text.trim().to_owned();
         if submit {
             let taken = periods.contains(&name) && old.as_deref() != Some(name.as_str());
             if name.is_empty() || taken {
                 self.toast("Choisissez un nom d'onglet qui n'existe pas déjà.");
+                self.sheet.tab_focus = Some(TabFocus::End);
             } else {
                 self.save_tab(old.as_deref(), &name);
                 close = true;

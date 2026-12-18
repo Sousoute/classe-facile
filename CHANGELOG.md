@@ -7,6 +7,10 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Carnet de notes : le champ du nom d'onglet (« + » ou clic droit, « Renommer l'onglet ») prend le curseur dès qu'il s'ouvre ; on tape le nom sans cliquer dedans. En renommage, l'ancien nom est sélectionné et la frappe le remplace. Après un nom refusé, le curseur reste en fin de texte pour le corriger. Échap ferme le champ.
+
 ## [1.28.0] - 2026-12-18
 
 ### Corrigé
