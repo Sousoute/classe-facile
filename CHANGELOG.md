@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.28.1] - 2026-12-18
+
 ### Modifié
 
 - Carnet de notes : le champ du nom d'onglet (« + » ou clic droit, « Renommer l'onglet ») prend le curseur dès qu'il s'ouvre ; on tape le nom sans cliquer dedans. En renommage, l'ancien nom est sélectionné et la frappe le remplace. Après un nom refusé, le curseur reste en fin de texte pour le corriger. Échap ferme le champ.
@@ -582,6 +584,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.28.1]: https://github.com/Sousoute/classe-facile/compare/v1.28.0...v1.28.1
 [1.28.0]: https://github.com/Sousoute/classe-facile/compare/v1.27.2...v1.28.0
 [1.27.2]: https://github.com/Sousoute/classe-facile/compare/v1.27.1...v1.27.2
 [1.27.1]: https://github.com/Sousoute/classe-facile/compare/v1.27.0...v1.27.1
