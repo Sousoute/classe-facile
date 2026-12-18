@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.28.0" date="2026-12-18">
+      <description><p>Corrections : une réponse au portail n’efface plus les notes saisies à la main dans la colonne du rallye ; banque, réunion parents, QCM et bibliothèque ne mélangent plus les classes ; une action refusée n’efface plus « Rétablir ».</p></description>
+    </release>
     <release version="1.27.2" date="2026-12-18">
       <description><p>Correction : au changement de classe, une appréciation en cours pouvait s’enregistrer sur un élève de l’autre classe. Saisie de ABS, DISP et NR dans la vue « Par évaluation ».</p></description>
     </release>

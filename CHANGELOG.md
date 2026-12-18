@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.28.0] - 2026-12-18
+
 ### Corrigé
 
 - Création d'un QCM : après une question à plusieurs bonnes réponses, ces réponses restaient cochées de force dans toutes les questions suivantes, qui enregistraient donc de mauvaises bonnes réponses. Chaque nouvelle question repart désormais de zéro.
@@ -576,6 +578,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.28.0]: https://github.com/Sousoute/classe-facile/compare/v1.27.2...v1.28.0
 [1.27.2]: https://github.com/Sousoute/classe-facile/compare/v1.27.1...v1.27.2
 [1.27.1]: https://github.com/Sousoute/classe-facile/compare/v1.27.0...v1.27.1
 [1.27.0]: https://github.com/Sousoute/classe-facile/compare/v1.26.0...v1.27.0
