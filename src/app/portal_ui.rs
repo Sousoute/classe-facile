@@ -4,7 +4,7 @@ use crate::portal::{self, PortalSnapshot};
 impl ClasseFacileApp {
     /// Période donnée aux colonnes créées automatiquement par le portail.
     pub(crate) fn portal_period(&self) -> String {
-        if self.selected_period != "Tous les trimestres" && !self.selected_period.is_empty() {
+        if self.selected_period != gradebook::ALL_TABS && !self.selected_period.is_empty() {
             return self.selected_period.clone();
         }
         self.current()

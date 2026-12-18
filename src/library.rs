@@ -143,6 +143,39 @@ impl Loan {
     }
 }
 
+/// Livres affichés : tous, ceux d'une étiquette, ou ceux sans étiquette.
+#[derive(Clone, PartialEq, Eq, Default, Debug)]
+pub(crate) enum TagFilter {
+    #[default]
+    All,
+    Untagged,
+    Tag(String),
+}
+
+/// Étiquettes existantes, puis noms des classes qui n'en sont pas encore,
+/// sans doublon et dans l'ordre d'affichage.
+pub(crate) fn tag_suggestions<'a>(
+    existing: impl IntoIterator<Item = &'a str>,
+    classes: impl IntoIterator<Item = &'a str>,
+) -> Vec<String> {
+    let mut all: Vec<String> = Vec::new();
+    for tag in existing.into_iter().chain(classes) {
+        add_tag(&mut all, tag);
+    }
+    all.sort_by(|a, b| tag_order(a, b));
+    all
+}
+
+/// Rangs des classes dont le livre porte l'étiquette : son jeu leur est réservé.
+pub(crate) fn reserved_classes(book: &Book, classes: &[String]) -> Vec<usize> {
+    classes
+        .iter()
+        .enumerate()
+        .filter(|(_, name)| book.has_tag(name))
+        .map(|(i, _)| i)
+        .collect()
+}
+
 pub(crate) struct Borrower<'a> {
     pub(crate) id: u64,
     pub(crate) name: String,
@@ -245,6 +278,93 @@ impl Library {
             created.push(self.add_book(copy));
         }
         created
+    }
+
+    /// Livres qui répondent à la recherche (titre, auteur, ISBN, étiquettes)
+    /// et au filtre, par ordre alphabétique.
+    pub(crate) fn shown_books(&self, search: &str, filter: &TagFilter) -> Vec<&Book> {
+        let query = normalize(search);
+        let mut books: Vec<&Book> = self
+            .books
+            .iter()
+            .filter(|b| {
+                query.is_empty()
+                    || normalize(&format!(
+                        "{} {} {} {}",
+                        b.title,
+                        b.author,
+                        b.isbn,
+                        b.tags.join(" ")
+                    ))
+                    .contains(&query)
+            })
+            .filter(|b| match filter {
+                TagFilter::All => true,
+                TagFilter::Untagged => b.tags.is_empty(),
+                TagFilter::Tag(tag) => b.has_tag(tag),
+            })
+            .collect();
+        books.sort_by_key(|b| normalize(&b.title));
+        books
+    }
+
+    pub(crate) fn untagged(&self) -> usize {
+        self.books.iter().filter(|b| b.tags.is_empty()).count()
+    }
+
+    /// Prêts en cours (`open`, les plus anciennes échéances d'abord, donc les
+    /// retards en tête) ou rendus (les plus récents d'abord), filtrés par
+    /// élève, classe ou titre.
+    pub(crate) fn find_loans(&self, search: &str, open: bool) -> Vec<&Loan> {
+        let query = normalize(search);
+        let mut loans: Vec<&Loan> = self
+            .loans
+            .iter()
+            .filter(|l| l.is_open() == open)
+            .filter(|l| {
+                query.is_empty()
+                    || normalize(&format!(
+                        "{} {} {}",
+                        l.student_name,
+                        l.class_name,
+                        self.book(l.book_id).map_or("", |b| b.title.as_str())
+                    ))
+                    .contains(&query)
+            })
+            .collect();
+        if open {
+            loans.sort_by(|a, b| a.due.cmp(&b.due));
+        } else {
+            loans.sort_by(|a, b| b.back.cmp(&a.back));
+        }
+        loans
+    }
+
+    /// Prêts rendus de ce livre, du plus ancien au plus récent.
+    pub(crate) fn past_loans(&self, book_id: u64) -> Vec<&Loan> {
+        self.loans
+            .iter()
+            .filter(|l| l.book_id == book_id && !l.is_open())
+            .collect()
+    }
+
+    /// Enregistre une fiche : remplace le livre de même identifiant, ou
+    /// l'ajoute. Jamais moins d'exemplaires que de livres prêtés. Rend
+    /// l'identifiant du livre.
+    pub(crate) fn save_book(&mut self, mut book: Book) -> u64 {
+        let out = self.open_loans(book.id).count() as u32;
+        book.copies = book.copies.max(out).max(1);
+        match self
+            .books
+            .iter_mut()
+            .find(|b| b.id == book.id && book.id != 0)
+        {
+            Some(existing) => {
+                *existing = book;
+                existing.id
+            }
+            None => self.add_book(book),
+        }
     }
 
     pub(crate) fn remove_tag(&mut self, tag: &str) {
@@ -679,6 +799,119 @@ mod tests {
         assert!(
             lib.split_sets(&[horla], "Jeu A", "jeu a", |_| false)
                 .is_empty()
+        );
+    }
+
+    #[test]
+    fn recherche_et_filtre_des_livres() {
+        let mut lib = Library::default();
+        let zadig = lib.add_book(Book {
+            title: "Zadig".into(),
+            author: "Voltaire".into(),
+            tags: vec!["5A".into()],
+            ..Default::default()
+        });
+        lib.add_book(Book {
+            title: "Émile et les détectives".into(),
+            ..Default::default()
+        });
+        lib.add_book(Book {
+            title: "Contes".into(),
+            isbn: "978-2".into(),
+            tags: vec!["6C".into()],
+            ..Default::default()
+        });
+        let titles = |books: Vec<&Book>| books.iter().map(|b| b.title.clone()).collect::<Vec<_>>();
+        assert_eq!(
+            titles(lib.shown_books("", &TagFilter::All)),
+            ["Contes", "Émile et les détectives", "Zadig"]
+        );
+        assert_eq!(
+            titles(lib.shown_books("voltaire", &TagFilter::All)),
+            ["Zadig"]
+        );
+        assert_eq!(titles(lib.shown_books("emile", &TagFilter::All)).len(), 1);
+        assert_eq!(titles(lib.shown_books("6c", &TagFilter::All)), ["Contes"]);
+        assert_eq!(
+            titles(lib.shown_books("", &TagFilter::Tag("5a".into()))),
+            ["Zadig"]
+        );
+        assert_eq!(
+            titles(lib.shown_books("", &TagFilter::Untagged)),
+            ["Émile et les détectives"]
+        );
+        assert_eq!(lib.untagged(), 1);
+        assert_eq!(
+            reserved_classes(lib.book(zadig).unwrap(), &["6C".into(), "5a".into()]),
+            [1]
+        );
+    }
+
+    #[test]
+    fn prets_en_cours_et_rendus_tries_et_filtres() {
+        let mut lib = Library::default();
+        let book = lib.add_book(Book {
+            title: "Zadig".into(),
+            copies: 3,
+            ..Default::default()
+        });
+        let borrower = |id, name: &str| Borrower {
+            id,
+            name: name.into(),
+            class_name: "5A",
+        };
+        let first = lib.lend(book, &borrower(1, "Ana"), "2026-11-01").unwrap();
+        lib.lend(book, &borrower(2, "Bob"), "2026-10-01").unwrap();
+        let third = lib.lend(book, &borrower(3, "Chloé"), "2026-12-01").unwrap();
+        lib.give_back(first, "2026-11-20");
+        lib.give_back(third, "2026-12-05");
+        let names = |loans: Vec<&Loan>| {
+            loans
+                .iter()
+                .map(|l| l.student_name.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(lib.find_loans("", true)), ["Bob"]);
+        assert_eq!(names(lib.find_loans("", false)), ["Chloé", "Ana"]);
+        assert_eq!(names(lib.find_loans("zadig ana", false)).len(), 0);
+        assert_eq!(names(lib.find_loans("chloe", false)), ["Chloé"]);
+        assert_eq!(names(lib.past_loans(book)), ["Ana", "Chloé"]);
+    }
+
+    #[test]
+    fn enregistrer_une_fiche() {
+        let mut lib = Library::default();
+        let id = lib.save_book(Book {
+            title: "Zadig".into(),
+            copies: 0,
+            ..Default::default()
+        });
+        assert_eq!(lib.book(id).unwrap().copies, 1);
+        lib.save_book(Book {
+            id,
+            title: "Zadig".into(),
+            copies: 2,
+            ..Default::default()
+        });
+        lib.lend(id, &lea(), "2026-12-01").unwrap();
+        // Modifiée : même fiche, mais pas moins d'exemplaires que de prêtés.
+        let same = lib.save_book(Book {
+            id,
+            title: "Zadig ou la Destinée".into(),
+            copies: 0,
+            ..Default::default()
+        });
+        assert_eq!(same, id);
+        assert_eq!(lib.books.len(), 1);
+        assert_eq!(lib.book(id).unwrap().title, "Zadig ou la Destinée");
+        assert_eq!(lib.book(id).unwrap().copies, 1);
+    }
+
+    #[test]
+    fn suggestions_d_etiquettes() {
+        assert_eq!(
+            tag_suggestions(["6C", "Rallye"], ["10A", "6c", "5B"]),
+            ["5B", "6C", "10A", "Rallye"]
         );
     }
 }

@@ -7,6 +7,41 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.28.0] - 2026-12-18
+
+### Corrigé
+
+- Création d'un QCM : après une question à plusieurs bonnes réponses, ces réponses restaient cochées de force dans toutes les questions suivantes, qui enregistraient donc de mauvaises bonnes réponses. Chaque nouvelle question repart désormais de zéro.
+- QCM créés ou importés avant la première ouverture du portail : ils partageaient le même identifiant ; ouvrir la fiche de l'un ouvrait celle des autres, et renommer l'un pouvait renommer un autre. Chaque QCM reçoit maintenant son identifiant dès sa création.
+- Bibliothèque : un prêt, une suppression de livre ou un dédoublement en deux jeux refusés (« plus aucun exemplaire », « encore prêté », « déjà leurs deux jeux ») effaçaient l'historique « Rétablir » : une modification qu'on venait d'annuler ne pouvait plus être rétablie. Une action refusée ne touche plus à l'historique.
+- « Remplacer depuis un JSON » : un fichier dont une seule question n'indiquait pas ses bonnes réponses ramenait toutes les questions à une bonne réponse unique. Le fichier est désormais vérifié comme à l'import (question par question, plusieurs QCM refusés), et la couverture du livre est conservée si le fichier n'en a pas.
+- Banque : des élèves choisis avec « Choisir des élèves » restaient choisis après un changement de classe ; « Gain pour 2 élève(s) » créditait alors, dans la banque de la nouvelle classe, des élèves de l'ancienne. La sélection, la fiche ouverte, le donateur, l'élève mystère et la case « Je confirme » de la remise à zéro sont désormais oubliés en changeant de classe, et un gain ne va qu'aux élèves de la classe affichée.
+- Banque : un don refusé (« Le porte-monnaie ne contient que 0 € ») ou un achat refusé effaçait l'historique « Rétablir ». Une action refusée ne touche plus à l'historique.
+- Banque : une frappe dans un champ (objectif, récompense, motif) moins de deux secondes après « Annuler » se fondait dans l'étape précédente ; le « Annuler » suivant défaisait aussi l'action d'avant (par exemple un euro collectif). Chaque champ forme maintenant sa propre étape, et une annulation en ouvre une nouvelle.
+- Réunion parents : une correction de bulletin ouverte restait affichée après un changement de classe, sous un autre élève ; « Enregistrer » annonçait « Bulletin enregistré » sans rien enregistrer. La saisie ne s'affiche plus que sous son propre élève, elle se ferme si son bulletin est retiré, et un bulletin disparu est signalé au lieu d'un faux succès.
+- Réunion parents : sur l'araignée, les noms de matières longs (« Arts plast. ») étaient rognés par le bord du graphique. Le graphique leur laisse la place.
+- Réunion parents : la fiche des évaluations nationales débordait à droite de la carte (barres coupées) et « À besoins » chevauchait « Fragile ». La fiche se resserre dans la place disponible, avec les noms courts des domaines (« Oral », « Écrit »…, nom complet au survol).
+- Portail élèves : quand la réponse du portail se perdait sur le wifi du collège, l'élève qui touchait « Réessayer l'envoi » lisait « Temps écoulé : ta réponse précédente n'a pas été comptée », alors qu'elle l'avait été. Seule une réponse vraiment arrivée trop tard est annoncée hors délai. Si c'était la dernière question, l'élève retrouve sa note au lieu d'un message « tentative plus valable » ; la note n'est jamais envoyée deux fois au carnet.
+- Rallye lecture : chaque réponse reçue du portail réécrivait toute la colonne du livre dans le carnet. Une note saisie à la main (QCM fait sur papier, note corrigée par l'enseignant) était effacée ou remise à la note du portail, et un « NR » disparaissait de la moyenne, dès qu'un autre élève envoyait son rallye. Seule la note de l'élève qui vient de répondre est désormais écrite.
+
+### Modifié
+
+- QCM & rallye : en changeant de classe, le dossier affiché revient à « Tous les QCM » et la fiche dépliée, l'aperçu ou le renommage en cours sont abandonnés ; le brouillon de QCM est conservé.
+- QCM & rallye : renommer un livre, changer son mélange ou remplacer ses questions met aussitôt à jour le portail élèves s'il est ouvert.
+- Bibliothèque : après un changement, un ajout ou une suppression de classe, le prêt propose de nouveau la classe active (les rangs des classes ont pu changer).
+- Réunion parents : « Afficher mon commentaire privé » vaut pour l'élève affiché seulement, comme « Afficher aussi les retraits » : en passant à l'élève suivant, devant ses parents, son commentaire est de nouveau masqué.
+- Réunion parents : un bulletin joint dont le nom de fichier indique un autre trimestre (« …_T3.pdf » rangé au Trimestre 1) est signalé.
+- Évaluations nationales : en changeant de classe, le groupe affiché, la fiche ouverte et un import en cours de vérification sont abandonnés (les élèves de l'import ont été reconnus dans l'autre classe) ; la matière choisie reste. Choisir dans une fiche le niveau qu'elle a déjà ne crée plus d'étape « Annuler » vide.
+- Réorganisation interne des données (classes, notes, plans, QCM, portail et migration des anciens fichiers séparés).
+- Réorganisation interne du portail élèves (état, tentative chronométrée, transport HTTP et tests séparés).
+- Réorganisation interne de l'écran Évaluations nationales (code découpé en parties courtes ; groupes, corrections de fiche et vérification de l'import testés à part).
+- Réorganisation interne de l'écran Réunion parents (code découpé en parties courtes, saisie d'un bulletin, évolutions et moyennes du carnet testées à part).
+- Réorganisation interne de la banque (code découpé en parties courtes, motifs, semaine et messages testés à part).
+- Réorganisation interne de la bibliothèque (code découpé en parties courtes, recherche, tri des prêts et enregistrement d'une fiche testés à part).
+- Réorganisation interne de l'écran QCM & rallye (code découpé en parties courtes, règles testées à part).
+- Carnet de notes, vue « Tableau » : en changeant de classe, un onglet qui n'existe pas dans la nouvelle classe laisse place à « Tout » au lieu d'un tableau vide ; une case en cours de saisie est abandonnée.
+- Réorganisation interne du tableau de notes (code découpé en parties courtes, tri et déplacement au clavier testés à part), sans changement visible.
+
 ## [1.27.2] - 2026-12-18
 
 ### Corrigé
@@ -543,6 +578,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.28.0]: https://github.com/Sousoute/classe-facile/compare/v1.27.2...v1.28.0
 [1.27.2]: https://github.com/Sousoute/classe-facile/compare/v1.27.1...v1.27.2
 [1.27.1]: https://github.com/Sousoute/classe-facile/compare/v1.27.0...v1.27.1
 [1.27.0]: https://github.com/Sousoute/classe-facile/compare/v1.26.0...v1.27.0

@@ -66,14 +66,6 @@ pub(crate) fn draw_qr(ctx: &egui::Context, text: &str) -> Option<egui::TextureHa
     };
     Some(ctx.load_texture("session_qr", image, Default::default()))
 }
-/// Filtre du tableau des livres du rallye.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum QuizFilter {
-    All,
-    Open,
-    Draft,
-}
-
 #[derive(PartialEq, Clone, Copy)]
 pub(crate) enum Page {
     Accueil,
@@ -111,12 +103,7 @@ pub(crate) struct ClasseFacileApp {
     /// Période choisie pour le prochain LSU joint.
     student_delete_pending: Option<usize>,
     delete_student_confirmed: bool,
-    delete_quiz: Option<usize>,
     quiz_session_code: String,
-    selected_quiz_folder: String,
-    new_quiz_folder: String,
-    show_new_quiz_folder: bool,
-    renaming_quiz_folder: bool,
     page: Page,
     /// Page affichée et début de son apparition (fondu).
     shown_page: Page,
@@ -144,21 +131,6 @@ pub(crate) struct ClasseFacileApp {
     gradebook_compact: bool,
     new_class_name: String,
     class_icon: String,
-    selected_quiz: Option<usize>,
-    quiz_title: String,
-    quiz_question: String,
-    quiz_choices: [String; 4],
-    quiz_correct: usize,
-    quiz_correct_answers: [bool; 4],
-    quiz_shuffle_questions: bool,
-    quiz_shuffle_answers: bool,
-    quiz_timer: String,
-    quiz_question_timer: String,
-    quiz_draft_questions: Vec<Question>,
-    quiz_answer: usize,
-    quiz_selected_answer: Option<usize>,
-    quiz_preview_answers: Vec<Vec<usize>>,
-    quiz_result: Option<(usize, usize)>,
     new_class_dialog: bool,
     class_manager_open: bool,
     class_edit_index: Option<usize>,
@@ -166,27 +138,11 @@ pub(crate) struct ClasseFacileApp {
     class_delete_pending: Option<String>,
     qr_texture: Option<egui::TextureHandle>,
     seating: seating::Seating,
-    library_tab: library::LibraryTab,
-    library_search: String,
-    /// Livre dont la fiche est ouverte.
-    library_book: Option<u64>,
-    /// Étiquette (classe) dont on affiche les livres.
-    library_filter: library::TagFilter,
-    library_group: bool,
-    /// Mode sélection : les livres cochés, pour leur poser une étiquette.
-    library_selection: Option<Vec<u64>>,
-    library_bulk_tag: String,
-    /// Étiquette en cours de renommage : (ancien nom, nouveau nom).
-    tag_rename: Option<(String, String)>,
-    /// « Créer un second jeu » en cours : noms des deux jeux.
-    set_split: Option<(String, String)>,
-    book_draft: Option<library::BookDraft>,
-    lend_class: usize,
-    lend_student: Option<u64>,
-    /// Livre pour lequel la classe du prêt a été choisie d'après ses étiquettes.
-    lend_for: Option<u64>,
+    /// Écran Bibliothèque : onglet, recherche, fiche ouverte, prêt en cours…
+    shelf: library::Shelf,
     /// Écran Banque : onglet, sélection, élève ouvert…
     bank_ui: bank::BankUi,
+    meeting: meeting::Meeting,
     /// Musique de l'onglet Banque.
     music: crate::music::Music,
     /// Minuteur de séance (continue de tourner sur les autres pages).
@@ -195,16 +151,8 @@ pub(crate) struct ClasseFacileApp {
     rubric_eval: Option<(usize, u64)>,
     /// Réunion parents : élève affiché, trimestres tracés, moyenne de classe,
     /// commentaire privé montré, correction des moyennes en cours.
-    meeting_student: Option<u64>,
-    meeting_shown: [bool; 3],
-    meeting_class: bool,
-    meeting_comment: bool,
-    bulletin_draft: Option<meeting::BulletinDraft>,
-    /// Case du carnet en cours de saisie.
-    sheet_edit: Option<gradebook::CellEdit>,
-    sheet_sort: gradebook::SheetSort,
-    /// Onglet en cours de création (None) ou de renommage (Some(ancien nom)).
-    tab_draft: Option<(Option<String>, String)>,
+    /// Tableau du carnet : case en saisie, tri, onglet en cours de nommage.
+    sheet: gradebook::Sheet,
     rubric_editor: Option<rubrics::RubricEditor>,
     show_rubrics: bool,
     settings_open: bool,
@@ -220,13 +168,9 @@ pub(crate) struct ClasseFacileApp {
     portal_last_sync: Option<std::time::Instant>,
     portal_codes_open: bool,
     portal_qr_open: bool,
-    quiz_search: String,
-    quiz_filter: QuizFilter,
-    quiz_expanded: Option<u64>,
-    /// QCM en cours de renommage : (identifiant, nouveau titre).
-    quiz_renaming: Option<(u64, String)>,
+    /// Écran « QCM & rallye » : formulaire, aperçu, filtres, dossiers.
+    rallye: quiz::Rallye,
     /// Réunion parents : retraits de la banque montrés.
-    meeting_bank_losses: Option<u64>,
     national: national::NationalUi,
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
@@ -251,12 +195,7 @@ impl Default for ClasseFacileApp {
             student_form_edit: false,
             student_delete_pending: None,
             delete_student_confirmed: false,
-            delete_quiz: None,
             quiz_session_code: String::new(),
-            selected_quiz_folder: "Tous les QCM".into(),
-            new_quiz_folder: String::new(),
-            show_new_quiz_folder: false,
-            renaming_quiz_folder: false,
             page: Page::Accueil,
             shown_page: Page::Accueil,
             page_since: std::time::Instant::now(),
@@ -265,7 +204,7 @@ impl Default for ClasseFacileApp {
             draft: StudentDraft::default(),
             student_message: String::new(),
             grades: Default::default(),
-            selected_period: "Tous les trimestres".into(),
+            selected_period: gradebook::ALL_TABS.into(),
             dark_theme: false,
             undo_stack: vec![],
             redo_stack: vec![],
@@ -282,21 +221,6 @@ impl Default for ClasseFacileApp {
             gradebook_compact: false,
             new_class_name: String::new(),
             class_icon: "📘".into(),
-            selected_quiz: None,
-            quiz_title: String::new(),
-            quiz_question: String::new(),
-            quiz_choices: Default::default(),
-            quiz_correct: 0,
-            quiz_correct_answers: [false; 4],
-            quiz_shuffle_questions: false,
-            quiz_shuffle_answers: false,
-            quiz_timer: "0".into(),
-            quiz_question_timer: "0".into(),
-            quiz_draft_questions: vec![],
-            quiz_answer: 0,
-            quiz_selected_answer: None,
-            quiz_preview_answers: vec![],
-            quiz_result: None,
             new_class_dialog: false,
             class_manager_open: false,
             class_edit_index: None,
@@ -304,31 +228,13 @@ impl Default for ClasseFacileApp {
             class_delete_pending: None,
             qr_texture: None,
             seating: Default::default(),
-            library_tab: Default::default(),
-            library_search: String::new(),
-            library_book: None,
-            library_filter: Default::default(),
-            library_group: true,
-            library_selection: None,
-            library_bulk_tag: String::new(),
-            tag_rename: None,
-            set_split: None,
-            book_draft: None,
-            lend_class: usize::MAX,
-            lend_student: None,
-            lend_for: None,
+            shelf: Default::default(),
             bank_ui: Default::default(),
+            meeting: Default::default(),
             music: Default::default(),
             timer: Default::default(),
             rubric_eval: None,
-            meeting_student: None,
-            meeting_shown: [true; 3],
-            meeting_class: true,
-            meeting_comment: false,
-            bulletin_draft: None,
-            sheet_edit: None,
-            sheet_sort: Default::default(),
-            tab_draft: None,
+            sheet: Default::default(),
             rubric_editor: None,
             show_rubrics: false,
             settings_open: false,
@@ -343,11 +249,7 @@ impl Default for ClasseFacileApp {
             portal_last_sync: None,
             portal_codes_open: false,
             portal_qr_open: false,
-            quiz_search: String::new(),
-            quiz_filter: QuizFilter::All,
-            quiz_expanded: None,
-            quiz_renaming: None,
-            meeting_bank_losses: None,
+            rallye: Default::default(),
             national: Default::default(),
             textures: vec![],
             wheel_spin: None,
@@ -499,8 +401,21 @@ impl ClasseFacileApp {
     /// l'ancienne classe sont abandonnés.
     pub(crate) fn class_changed(&mut self) {
         self.grades.forget_class();
+        self.sheet.forget_class();
+        self.rallye.forget_class();
+        self.shelf.forget_class();
+        self.bank_ui.forget_class();
+        self.meeting.forget_class();
+        self.national.forget_class();
         self.pronote_grade = None;
         self.rubric_eval = None;
+        // Un onglet propre à l'ancienne classe laisserait un tableau vide.
+        let tab_exists = self
+            .current()
+            .is_some_and(|c| c.periods.contains(&self.selected_period));
+        if !tab_exists {
+            self.selected_period = gradebook::ALL_TABS.into();
+        }
     }
     pub(crate) fn push_undo_snapshot(&mut self) {
         self.undo_stack.push(self.data.clone());
