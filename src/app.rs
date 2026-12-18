@@ -409,6 +409,13 @@ impl ClasseFacileApp {
         self.national.forget_class();
         self.pronote_grade = None;
         self.rubric_eval = None;
+        if self
+            .rubric_editor
+            .as_ref()
+            .is_some_and(|e| e.is_for_grade())
+        {
+            self.rubric_editor = None;
+        }
         // Un onglet propre à l'ancienne classe laisserait un tableau vide.
         let tab_exists = self
             .current()

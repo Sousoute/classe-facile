@@ -253,6 +253,17 @@ pub(crate) fn default_rubrics() -> Vec<Rubric> {
     ]
 }
 
+/// Retrouve la grille modèle qu'on était en train de modifier. Son rang a pu
+/// changer entre-temps (une autre grille dupliquée ou supprimée au-dessus,
+/// « Annuler ») : on la reconnaît à son contenu d'origine, au rang attendu
+/// d'abord. `None` si elle n'existe plus telle quelle.
+pub(crate) fn find_template(rubrics: &[Rubric], index: usize, original: &Rubric) -> Option<usize> {
+    if rubrics.get(index) == Some(original) {
+        return Some(index);
+    }
+    rubrics.iter().position(|r| r == original)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -294,5 +305,20 @@ mod tests {
         assert_eq!(rubric.criteria[0].descriptors.len(), 2);
         rubric.criteria[0].weight = 0.0;
         assert!(rubric.check().is_err());
+    }
+
+    #[test]
+    fn une_grille_modifiee_est_retrouvee_meme_si_son_rang_a_change() {
+        let mut rubrics = default_rubrics();
+        let edited = rubrics[1].clone();
+        assert_eq!(find_template(&rubrics, 1, &edited), Some(1));
+        // Une autre grille dupliquée au-dessus : la grille modifiée descend.
+        let mut copy = rubrics[0].clone();
+        copy.name.push_str(" (copie)");
+        rubrics.insert(1, copy);
+        assert_eq!(find_template(&rubrics, 1, &edited), Some(2));
+        // Supprimée entre-temps : rien à écraser.
+        rubrics.remove(2);
+        assert_eq!(find_template(&rubrics, 1, &edited), None);
     }
 }
