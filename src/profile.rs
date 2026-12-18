@@ -59,6 +59,9 @@ pub(crate) fn pack(data: &Data, password: Option<&str>) -> Result<Packed, String
             return;
         }
         let path = Path::new(text.as_str());
+        if path.is_dir() {
+            return;
+        }
         if !path.is_file() {
             if !missing.contains(text) {
                 missing.push(text.clone());
@@ -164,7 +167,10 @@ pub(crate) fn unpack(
     });
     let mut data: Data =
         serde_json::from_value(value).map_err(|e| UnpackError::Invalid(e.to_string()))?;
+    crate::storage::check_version(&data).map_err(UnpackError::Invalid)?;
     crate::model::migrate_data(&mut data);
+    // Le dossier de sauvegarde désigne un emplacement de l'ancien ordinateur.
+    data.backup_folder = None;
     Ok((data, written.len()))
 }
 
@@ -313,6 +319,27 @@ mod tests {
             back.classes[0].students[0].photo.as_deref(),
             Some("/nulle/part/photo.jpg")
         );
+    }
+
+    #[test]
+    fn profil_d_une_version_plus_recente_refuse() {
+        let dir = scratch("recent");
+        let mut data = sample(&dir);
+        data.backup_folder = Some(dir.to_string_lossy().into_owned());
+        let packed = pack(&data, None).unwrap();
+        assert!(
+            packed.missing.is_empty(),
+            "un dossier n’est pas un fichier manquant"
+        );
+        let (back, _) = unpack(&packed.bytes, None, &dir.join("a")).unwrap();
+        assert_eq!(back.backup_folder, None);
+
+        data.version = "99.0.0".into();
+        let packed = pack(&data, None).unwrap();
+        match unpack(&packed.bytes, None, &dir.join("b")) {
+            Err(UnpackError::Invalid(reason)) => assert!(reason.contains("99.0.0")),
+            _ => panic!("un profil plus récent doit être refusé"),
+        }
     }
 
     #[test]

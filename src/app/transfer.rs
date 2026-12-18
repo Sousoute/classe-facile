@@ -294,7 +294,7 @@ impl ClasseFacileApp {
                 return;
             }
         };
-        if let Err(error) = keep_copy_before_import() {
+        if let Err(error) = keep_copy_before("import") {
             let _ = std::fs::remove_dir_all(&folder);
             self.transfer.message = Some((
                 false,
@@ -302,15 +302,7 @@ impl ClasseFacileApp {
             ));
             return;
         }
-        self.data = data;
-        self.dark_theme = self.data.dark_theme;
-        theme::set_accent(self.data.accent);
-        theme::set_reduce_motion(self.data.reduce_motion);
-        self.undo_stack.clear();
-        self.redo_stack.clear();
-        self.textures.clear();
-        self.page = Page::Accueil;
-        save(&self.data);
+        self.replace_data(data);
         let classes = self.data.classes.len();
         self.transfer = Transfer::default();
         self.transfer.message = Some((
@@ -325,7 +317,28 @@ impl ClasseFacileApp {
     }
 }
 
-fn size_text(bytes: usize) -> String {
+impl ClasseFacileApp {
+    /// Remplace toutes les données (profil importé, retour à une sauvegarde).
+    /// Le dossier de sauvegarde, propre à cet ordinateur, est conservé.
+    pub(crate) fn replace_data(&mut self, mut data: Data) {
+        data.backup_folder = self.data.backup_folder.take();
+        self.data = data;
+        self.data.active_class = self
+            .data
+            .active_class
+            .min(self.data.classes.len().saturating_sub(1));
+        self.dark_theme = self.data.dark_theme;
+        theme::set_accent(self.data.accent);
+        theme::set_reduce_motion(self.data.reduce_motion);
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.textures.clear();
+        self.page = Page::Accueil;
+        save(&self.data);
+    }
+}
+
+pub(crate) fn size_text(bytes: usize) -> String {
     let mb = bytes as f64 / 1_048_576.0;
     if mb >= 1.0 {
         format!("{mb:.1} Mo").replace('.', ",")

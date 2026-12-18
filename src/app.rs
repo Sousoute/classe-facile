@@ -12,6 +12,7 @@ use std::{
     thread,
 };
 
+mod backups_ui;
 mod bank;
 mod gradebook;
 mod grades;
@@ -146,6 +147,7 @@ pub(crate) struct ClasseFacileApp {
     secure_message: String,
     erase_student_pending: Option<usize>,
     transfer: transfer::Transfer,
+    backups: backups_ui::Backups,
     pronote_grade: Option<usize>,
     pronote_on_20: bool,
     edit_grade: Option<usize>,
@@ -312,6 +314,7 @@ impl Default for ClasseFacileApp {
             secure_message: String::new(),
             erase_student_pending: None,
             transfer: Default::default(),
+            backups: Default::default(),
             pronote_grade: None,
             pronote_on_20: false,
             edit_grade: None,
