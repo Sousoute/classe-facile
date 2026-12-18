@@ -138,25 +138,8 @@ pub(crate) struct ClasseFacileApp {
     class_delete_pending: Option<String>,
     qr_texture: Option<egui::TextureHandle>,
     seating: seating::Seating,
-    library_tab: library::LibraryTab,
-    library_search: String,
-    /// Livre dont la fiche est ouverte.
-    library_book: Option<u64>,
-    /// Étiquette (classe) dont on affiche les livres.
-    library_filter: library::TagFilter,
-    library_group: bool,
-    /// Mode sélection : les livres cochés, pour leur poser une étiquette.
-    library_selection: Option<Vec<u64>>,
-    library_bulk_tag: String,
-    /// Étiquette en cours de renommage : (ancien nom, nouveau nom).
-    tag_rename: Option<(String, String)>,
-    /// « Créer un second jeu » en cours : noms des deux jeux.
-    set_split: Option<(String, String)>,
-    book_draft: Option<library::BookDraft>,
-    lend_class: usize,
-    lend_student: Option<u64>,
-    /// Livre pour lequel la classe du prêt a été choisie d'après ses étiquettes.
-    lend_for: Option<u64>,
+    /// Écran Bibliothèque : onglet, recherche, fiche ouverte, prêt en cours…
+    shelf: library::Shelf,
     /// Écran Banque : onglet, sélection, élève ouvert…
     bank_ui: bank::BankUi,
     /// Musique de l'onglet Banque.
@@ -250,19 +233,7 @@ impl Default for ClasseFacileApp {
             class_delete_pending: None,
             qr_texture: None,
             seating: Default::default(),
-            library_tab: Default::default(),
-            library_search: String::new(),
-            library_book: None,
-            library_filter: Default::default(),
-            library_group: true,
-            library_selection: None,
-            library_bulk_tag: String::new(),
-            tag_rename: None,
-            set_split: None,
-            book_draft: None,
-            lend_class: usize::MAX,
-            lend_student: None,
-            lend_for: None,
+            shelf: Default::default(),
             bank_ui: Default::default(),
             music: Default::default(),
             timer: Default::default(),
@@ -442,6 +413,7 @@ impl ClasseFacileApp {
         self.grades.forget_class();
         self.sheet.forget_class();
         self.rallye.forget_class();
+        self.shelf.forget_class();
         self.pronote_grade = None;
         self.rubric_eval = None;
         // Un onglet propre à l'ancienne classe laisserait un tableau vide.
