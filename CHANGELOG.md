@@ -7,6 +7,10 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Réorganisation interne du plan de classe (code découpé en parties courtes, règles de placement testées à part), sans changement visible.
+
 ## [1.27.0] - 2026-12-17
 
 ### Ajouté
