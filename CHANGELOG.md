@@ -7,6 +7,17 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.27.2] - 2026-12-18
+
+### Corrigé
+
+- Carnet de notes : en passant d'une classe à une autre de même effectif, l'appréciation en cours de l'ancienne classe restait affichée et « Enregistrer » l'attribuait à un élève de la nouvelle classe. Même risque pour une évaluation en cours de modification. Ces brouillons sont désormais abandonnés au changement de classe.
+
+### Modifié
+
+- Vue « Par évaluation » : ABS, DISP et NR se saisissent aussi dans la création et la modification d'une évaluation (ils étaient refusés) et s'affichent tels quels ; les notes s'écrivent avec une virgule.
+- Réorganisation interne du carnet de notes (code découpé en parties courtes, règles testées à part).
+
 ## [1.27.1] - 2026-12-18
 
 ### Modifié
@@ -532,6 +543,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.27.2]: https://github.com/Sousoute/classe-facile/compare/v1.27.1...v1.27.2
 [1.27.1]: https://github.com/Sousoute/classe-facile/compare/v1.27.0...v1.27.1
 [1.27.0]: https://github.com/Sousoute/classe-facile/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/Sousoute/classe-facile/compare/v1.25.0...v1.26.0

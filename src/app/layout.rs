@@ -382,6 +382,7 @@ impl ClasseFacileApp {
             } else {
                 self.push_undo_snapshot();
                 self.data.active_class = active;
+                self.class_changed();
                 self.selected_student = None;
                 self.page = Page::Accueil;
                 save(&self.data);
@@ -482,6 +483,7 @@ impl ClasseFacileApp {
                                             else if self.data.active_class > remove_index { self.data.active_class -= 1; }
                                             else if self.data.active_class == remove_index { self.data.active_class = remove_index.min(self.data.classes.len() - 1); }
                                         }
+                                        self.class_changed();
                                         self.page = Page::Accueil;
                                         self.selected_student = None;
                                         save(&self.data);
@@ -542,6 +544,7 @@ impl ClasseFacileApp {
                                 class.icon = self.class_icon.clone();
                                 self.data.classes.push(class);
                                 self.data.active_class = self.data.classes.len() - 1;
+                                self.class_changed();
                                 self.page = Page::Accueil;
                                 save(&self.data);
                                 self.toast("Votre classe est prête !");

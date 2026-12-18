@@ -10,10 +10,9 @@ impl ClasseFacileApp {
         save(&self.data);
     }
 
-    /// Range les élèves selon l'ordre choisi. Les saisies en cours, rangées
-    /// par position (notes d'une évaluation, appréciations), suivent leur
-    /// élève ; les choix par position (fiche ouverte, suppression) sont
-    /// abandonnés.
+    /// Range les élèves selon l'ordre choisi. Les saisies en cours du carnet
+    /// sont rangées par élève et n'en souffrent pas ; les choix par position
+    /// (fiche ouverte, suppression) sont abandonnés.
     pub(crate) fn resort_students(&mut self) {
         let ids = |app: &Self| -> Vec<u64> {
             app.current()
@@ -26,28 +25,6 @@ impl ClasseFacileApp {
         if before == after {
             return;
         }
-        let follow = |buffer: &mut Vec<String>| {
-            if buffer.len() == before.len() {
-                let old = std::mem::take(buffer);
-                *buffer = after
-                    .iter()
-                    .map(|id| {
-                        before
-                            .iter()
-                            .position(|b| b == id)
-                            .map(|i| old[i].clone())
-                            .unwrap_or_default()
-                    })
-                    .collect();
-            }
-        };
-        follow(&mut self.grade_scores);
-        follow(&mut self.edit_grade_scores);
-        follow(&mut self.appreciation_texts);
-        self.appreciation_student = before
-            .get(self.appreciation_student)
-            .and_then(|id| after.iter().position(|a| a == id))
-            .unwrap_or(0);
         self.edit_student = None;
         self.student_delete_pending = None;
         self.erase_student_pending = None;
@@ -91,7 +68,7 @@ impl ClasseFacileApp {
                 self.draft = StudentDraft::default();
                 self.edit_student = None;
                 self.student_form_edit = false;
-                self.grade_message.clear();
+                self.student_message.clear();
                 self.selected_student = Some(usize::MAX);
             }
         });
@@ -272,10 +249,10 @@ impl ClasseFacileApp {
                             self.selected_student = None;
                             self.edit_student = None;
                             self.student_form_edit = false;
-                            self.grade_message.clear();
+                            self.student_message.clear();
                             self.toast("Fiche élève enregistrée.");
                         } else {
-                            self.grade_message =
+                            self.student_message =
                                 "Saisissez le prénom et le nom pour continuer.".into();
                         }
                     }
@@ -283,11 +260,11 @@ impl ClasseFacileApp {
                         self.selected_student = None;
                         self.edit_student = None;
                         self.student_form_edit = false;
-                        self.grade_message.clear();
+                        self.student_message.clear();
                     }
                 });
-                if !self.grade_message.is_empty() {
-                    ui.colored_label(Color32::from_rgb(190, 67, 67), &self.grade_message);
+                if !self.student_message.is_empty() {
+                    ui.colored_label(Color32::from_rgb(190, 67, 67), &self.student_message);
                 }
             });
             ui.add_space(12.0);
@@ -394,7 +371,7 @@ impl ClasseFacileApp {
                                 };
                                 self.edit_student = Some(id);
                                 self.student_form_edit = true;
-                                self.grade_message.clear();
+                                self.student_message.clear();
                                 self.selected_student = Some(usize::MAX);
                             }
                             if ui

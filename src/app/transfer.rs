@@ -333,6 +333,7 @@ impl ClasseFacileApp {
         self.undo_stack.clear();
         self.redo_stack.clear();
         self.textures.clear();
+        self.class_changed();
         self.page = Page::Accueil;
         save(&self.data);
     }

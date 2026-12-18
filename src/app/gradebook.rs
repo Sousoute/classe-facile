@@ -167,7 +167,7 @@ impl ClasseFacileApp {
                     ));
                 if response.clicked() {
                     self.selected_period = period.clone();
-                    self.grade_period = period.clone();
+                    self.grades.tab_chosen(period);
                 }
                 response.context_menu(|ui| {
                     if ui.button("Renommer l'onglet").clicked() {
@@ -251,12 +251,7 @@ impl ClasseFacileApp {
                     if old.is_none() || old.as_deref() == Some(self.selected_period.as_str()) {
                         self.selected_period = name.clone();
                     }
-                    if old.as_deref() == Some(self.grade_period.as_str()) || old.is_none() {
-                        self.grade_period = name.clone();
-                    }
-                    if old.as_deref() == Some(self.appreciation_period.as_str()) {
-                        self.appreciation_period = name.clone();
-                    }
+                    self.grades.period_renamed(old.as_deref(), &name);
                     save(&self.data);
                     close = true;
                 }
