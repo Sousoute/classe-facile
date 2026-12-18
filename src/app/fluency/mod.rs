@@ -118,6 +118,7 @@ impl ClasseFacileApp {
         let dark = ui.visuals().dark_mode;
         let period = self.fluency_period();
         let order = self.data.student_order;
+        let year = self.current().and_then(Classroom::school_year);
         let rows: Vec<(u64, String, Vec<Run>)> = self
             .current()
             .map(|c| {
@@ -149,6 +150,21 @@ impl ClasseFacileApp {
                     "Une passation par trimestre : l'élève lit le texte pendant une minute, \
                      vous touchez les mots mal lus. Les scores paraissent dans « Réunion parents ».",
                 )
+                .size(12.0)
+                .color(theme::muted(dark)),
+            );
+            ui.label(
+                RichText::new(format!(
+                    "Repères du programme : {} mots/min en fin de CM2, {} en fin de 6e. Les scores \
+                     en couleur sont {}.",
+                    fluency::END_OF_CM2,
+                    fluency::END_OF_SIXTH,
+                    if year == Some(6) {
+                        "sous le repère de fin de CM2"
+                    } else {
+                        "sous l'objectif de fin de 6e"
+                    }
+                ))
                 .size(12.0)
                 .color(theme::muted(dark)),
             );
@@ -213,7 +229,7 @@ impl ClasseFacileApp {
                     for (id, name, runs) in &rows {
                         ui.label(RichText::new(name).color(theme::text(dark)));
                         for p in PERIODS {
-                            score_cell(ui, fluency::find(runs, p), dark);
+                            score_cell(ui, fluency::find(runs, p), year, dark);
                         }
                         let label = if fluency::find(runs, period).is_some() {
                             "Refaire lire"
@@ -268,15 +284,20 @@ impl ClasseFacileApp {
 }
 
 /// Score d'un trimestre dans le tableau, détail au survol.
-fn score_cell(ui: &mut egui::Ui, run: Option<&Run>, dark: bool) {
+fn score_cell(ui: &mut egui::Ui, run: Option<&Run>, year: Option<u8>, dark: bool) {
     match run {
         Some(run) => {
+            let status = fluency::Benchmark::of(run.wcpm(), year);
             ui.label(
                 RichText::new(run.wcpm().to_string())
                     .family(theme::bold())
-                    .color(theme::text(dark)),
+                    .color(if status.is_alert() {
+                        theme::warn_text(dark)
+                    } else {
+                        theme::text(dark)
+                    }),
             )
-            .on_hover_text(run_details(run));
+            .on_hover_text(format!("{}\n{}", run_details(run), status.sentence()));
         }
         None => {
             ui.label(RichText::new("—").color(theme::muted(dark)));

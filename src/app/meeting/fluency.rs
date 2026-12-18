@@ -1,7 +1,7 @@
 //! Fluence de lecture sur la fiche : un score par trimestre, face à la
 //! médiane de la classe.
 use super::*;
-use crate::fluency::Run;
+use crate::fluency::{Benchmark, END_OF_SIXTH, Run};
 
 /// Mots mal lus montrés aux parents : quelques exemples suffisent.
 const MISREAD_SHOWN: usize = 15;
@@ -41,7 +41,9 @@ impl ClasseFacileApp {
             .flat_map(|s| s.fluency.iter().map(Run::wcpm))
             .max()
             .unwrap_or(0)
-            .max(100) as f32;
+            .max(END_OF_SIXTH + 20) as f32;
+        let goal = theme::warn_text(dark);
+        let benchmark = |run: &Run| Benchmark::of(run.wcpm(), class.school_year());
         let runs: Vec<(usize, &Run)> = PERIODS
             .iter()
             .enumerate()
@@ -104,6 +106,15 @@ impl ClasseFacileApp {
                             Stroke::new(2.0, CLASS),
                         );
                     }
+                    painter.extend(egui::Shape::dashed_line(
+                        &[
+                            Pos2::new(x(END_OF_SIXTH), rect.top() - 4.0),
+                            Pos2::new(x(END_OF_SIXTH), rect.bottom() + 4.0),
+                        ],
+                        Stroke::new(1.5, goal),
+                        3.0,
+                        2.0,
+                    ));
                     bar.on_hover_text(&tip);
                     ui.label(
                         RichText::new(format!("{} mots/min", run.wcpm()))
@@ -115,35 +126,49 @@ impl ClasseFacileApp {
                         .on_hover_text("Précision : part des mots lus sans erreur");
                 });
             }
-            ui.horizontal_wrapped(|ui| {
-                if let Some(&(first_i, first)) = runs.first().filter(|_| runs.len() > 1) {
-                    let delta = i64::from(last.wcpm()) - i64::from(first.wcpm());
-                    let since = short_period(PERIODS[first_i]);
-                    let (text, color) = match delta {
-                        d if d > 0 => (format!("↑ +{d} mots/min depuis le {since}"), GREEN),
-                        d if d < 0 => (
-                            format!("↓ −{} mots/min depuis le {since}", -d),
-                            theme::warn_text(dark),
-                        ),
-                        _ => (format!("= stable depuis le {since}"), muted),
-                    };
-                    ui.label(RichText::new(text).family(theme::bold()).color(color));
-                    ui.add_space(8.0);
-                }
+            if let Some(&(first_i, first)) = runs.first().filter(|_| runs.len() > 1) {
+                let delta = i64::from(last.wcpm()) - i64::from(first.wcpm());
+                let since = short_period(PERIODS[first_i]);
+                let (text, color) = match delta {
+                    d if d > 0 => (format!("↑ +{d} mots/min depuis le {since}"), GREEN),
+                    d if d < 0 => (
+                        format!("↓ −{} mots/min depuis le {since}", -d),
+                        theme::warn_text(dark),
+                    ),
+                    _ => (format!("= stable depuis le {since}"), muted),
+                };
+                ui.label(RichText::new(text).family(theme::bold()).color(color));
+            }
+            ui.horizontal(|ui| {
                 if medians.iter().any(Option::is_some) {
-                    // Le même trait que sur les barres (la police n'a pas « │ »).
-                    let (tick, _) = ui.allocate_exact_size(Vec2::new(6.0, 14.0), egui::Sense::hover());
-                    ui.painter().line_segment(
-                        [tick.center_top(), tick.center_bottom()],
-                        Stroke::new(2.0, CLASS),
-                    );
-                    ui.label(
-                        RichText::new("médiane de la classe")
-                            .size(12.0)
-                            .color(CLASS),
-                    );
+                    legend_tick(ui, CLASS, false);
+                    ui.label(RichText::new("médiane de la classe").size(12.0).color(CLASS));
+                    ui.add_space(10.0);
                 }
+                legend_tick(ui, goal, true);
+                ui.label(
+                    RichText::new(format!("objectif de fin de 6e : {END_OF_SIXTH}"))
+                        .size(12.0)
+                        .color(goal),
+                )
+                .on_hover_text(
+                    "Programme de français du cycle 3 : lire correctement en ciblant 110 mots \
+                     par minute en moyenne en fin de CM1, 120 en fin de CM2, 130 en fin de 6e.",
+                );
             });
+            let status = benchmark(last);
+            ui.label(
+                RichText::new(format!(
+                    "{} : {}",
+                    short_period(PERIODS[last_i]),
+                    status.sentence()
+                ))
+                .color(match status {
+                    Benchmark::Reached => GREEN,
+                    s if s.is_alert() => theme::warn_text(dark),
+                    _ => theme::text(dark),
+                }),
+            );
             let texts: std::collections::BTreeSet<_> =
                 runs.iter().map(|(_, r)| &r.text_title).collect();
             if texts.len() > 1 {
@@ -170,5 +195,21 @@ impl ClasseFacileApp {
                 );
             }
         });
+    }
+}
+
+/// Le trait d'une légende, comme sur les barres (la police n'a pas « │ »).
+fn legend_tick(ui: &mut egui::Ui, color: Color32, dashed: bool) {
+    let (tick, _) = ui.allocate_exact_size(Vec2::new(6.0, 14.0), egui::Sense::hover());
+    let points = [tick.center_top(), tick.center_bottom()];
+    if dashed {
+        ui.painter().extend(egui::Shape::dashed_line(
+            &points,
+            Stroke::new(1.5, color),
+            3.0,
+            2.0,
+        ));
+    } else {
+        ui.painter().line_segment(points, Stroke::new(2.0, color));
     }
 }

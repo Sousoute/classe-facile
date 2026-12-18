@@ -621,3 +621,15 @@ fn une_reponse_au_portail_ne_touche_pas_aux_notes_des_autres_eleves() {
     assert_eq!(grade.cell_text(3), "NR");
     assert_eq!(grade.cell_text(4), "6");
 }
+
+#[test]
+fn le_niveau_de_la_classe_se_lit_dans_son_nom() {
+    for name in ["6e A", "6ème B", "6A", "601", "Sixième 2", " 6°3"] {
+        assert_eq!(school_year(name), Some(6), "{name}");
+    }
+    assert_eq!(school_year("5e B"), Some(5));
+    assert_eq!(school_year("302"), Some(3));
+    for name in ["Atelier lecture", "2nde 4", "62", "1ère", ""] {
+        assert_eq!(school_year(name), None, "{name}");
+    }
+}

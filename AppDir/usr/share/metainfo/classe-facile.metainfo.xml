@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.29.0" date="2026-12-18">
+      <description><p>Nouveau : fluence de lecture. Textes importés d’un PDF ou collés, passation chronométrée d’une minute avec les mots mal lus, score en mots correctement lus par minute à chaque trimestre, médiane de la classe et repères du programme (120 en fin de CM2, 130 en fin de 6e). Les scores paraissent dans « Réunion parents », sous le graphique araignée.</p></description>
+    </release>
     <release version="1.28.2" date="2026-12-18">
       <description><p>Corrections : après « Annuler » qui change de classe, une fiche élève ouverte ou une suppression en attente ne touche plus l’élève de même rang dans l’autre classe ; une grille d’évaluation n’en écrase plus une autre.</p></description>
     </release>

@@ -100,6 +100,57 @@ impl Run {
     }
 }
 
+/// Repères du programme de français du cycle 3 : mots correctement lus par
+/// minute visés « en moyenne » en fin d'année (110 en CM1, 120 en CM2, 130 en 6e).
+pub(crate) const END_OF_CM2: u32 = 120;
+pub(crate) const END_OF_SIXTH: u32 = 130;
+
+/// Un score au regard des repères du programme.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Benchmark {
+    /// Objectif de fin de 6e atteint.
+    Reached,
+    /// En 6e : au-dessus du niveau de fin de CM2, en route vers 130.
+    OnTrack,
+    /// En 6e : sous le niveau attendu à l'entrée au collège.
+    BelowEntry,
+    /// Après la 6e : sous l'attendu de fin de cycle 3.
+    Below,
+}
+
+impl Benchmark {
+    /// `school_year` : 6 pour une classe de 6e, 5 pour une 5e… (inconnu : après la 6e).
+    pub(crate) fn of(wcpm: u32, school_year: Option<u8>) -> Self {
+        match (wcpm >= END_OF_SIXTH, school_year == Some(6)) {
+            (true, _) => Self::Reached,
+            (false, true) if wcpm >= END_OF_CM2 => Self::OnTrack,
+            (false, true) => Self::BelowEntry,
+            (false, false) => Self::Below,
+        }
+    }
+
+    pub(crate) fn sentence(self) -> String {
+        match self {
+            Self::Reached => format!("Objectif de fin de 6e atteint ({END_OF_SIXTH} mots/min)."),
+            Self::OnTrack => format!(
+                "Au niveau de fin de CM2 ({END_OF_CM2} mots/min) ; objectif de fin de 6e : {END_OF_SIXTH}."
+            ),
+            Self::BelowEntry => format!(
+                "Sous le repère de fin de CM2 ({END_OF_CM2} mots/min) : le déchiffrage n'est pas \
+                 encore automatique, la compréhension en pâtit."
+            ),
+            Self::Below => format!(
+                "Sous l'objectif de fin de 6e ({END_OF_SIXTH} mots/min), attendu en fin de cycle 3."
+            ),
+        }
+    }
+
+    /// Score à surveiller.
+    pub(crate) fn is_alert(self) -> bool {
+        matches!(self, Self::BelowEntry | Self::Below)
+    }
+}
+
 /// Le score de cette période, s'il existe.
 pub(crate) fn find<'a>(runs: &'a [Run], period: &str) -> Option<&'a Run> {
     runs.iter().find(|r| r.period == period)
@@ -434,5 +485,17 @@ mod tests {
         let runs = [run(2), run(5), run(2)];
         assert_eq!(usual_text(&runs), Some(2));
         assert_eq!(usual_text(&[]), None);
+    }
+
+    #[test]
+    fn reperes_du_programme_selon_le_niveau_de_la_classe() {
+        assert_eq!(Benchmark::of(131, Some(6)), Benchmark::Reached);
+        assert_eq!(Benchmark::of(130, Some(5)), Benchmark::Reached);
+        assert_eq!(Benchmark::of(125, Some(6)), Benchmark::OnTrack);
+        assert_eq!(Benchmark::of(119, Some(6)), Benchmark::BelowEntry);
+        assert_eq!(Benchmark::of(125, Some(5)), Benchmark::Below);
+        assert_eq!(Benchmark::of(125, None), Benchmark::Below);
+        assert!(Benchmark::of(100, Some(6)).is_alert());
+        assert!(!Benchmark::of(125, Some(6)).is_alert());
     }
 }
