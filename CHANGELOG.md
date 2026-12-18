@@ -19,6 +19,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Réunion parents : une correction de bulletin ouverte restait affichée après un changement de classe, sous un autre élève ; « Enregistrer » annonçait « Bulletin enregistré » sans rien enregistrer. La saisie ne s'affiche plus que sous son propre élève, elle se ferme si son bulletin est retiré, et un bulletin disparu est signalé au lieu d'un faux succès.
 - Réunion parents : sur l'araignée, les noms de matières longs (« Arts plast. ») étaient rognés par le bord du graphique. Le graphique leur laisse la place.
 - Réunion parents : la fiche des évaluations nationales débordait à droite de la carte (barres coupées) et « À besoins » chevauchait « Fragile ». La fiche se resserre dans la place disponible, avec les noms courts des domaines (« Oral », « Écrit »…, nom complet au survol).
+- Portail élèves : quand la réponse du portail se perdait sur le wifi du collège, l'élève qui touchait « Réessayer l'envoi » lisait « Temps écoulé : ta réponse précédente n'a pas été comptée », alors qu'elle l'avait été. Seule une réponse vraiment arrivée trop tard est annoncée hors délai. Si c'était la dernière question, l'élève retrouve sa note au lieu d'un message « tentative plus valable » ; la note n'est jamais envoyée deux fois au carnet.
 
 ### Modifié
 
@@ -28,6 +29,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Réunion parents : « Afficher mon commentaire privé » vaut pour l'élève affiché seulement, comme « Afficher aussi les retraits » : en passant à l'élève suivant, devant ses parents, son commentaire est de nouveau masqué.
 - Réunion parents : un bulletin joint dont le nom de fichier indique un autre trimestre (« …_T3.pdf » rangé au Trimestre 1) est signalé.
 - Évaluations nationales : en changeant de classe, le groupe affiché, la fiche ouverte et un import en cours de vérification sont abandonnés (les élèves de l'import ont été reconnus dans l'autre classe) ; la matière choisie reste. Choisir dans une fiche le niveau qu'elle a déjà ne crée plus d'étape « Annuler » vide.
+- Réorganisation interne du portail élèves (état, tentative chronométrée, transport HTTP et tests séparés).
 - Réorganisation interne de l'écran Évaluations nationales (code découpé en parties courtes ; groupes, corrections de fiche et vérification de l'import testés à part).
 - Réorganisation interne de l'écran Réunion parents (code découpé en parties courtes, saisie d'un bulletin, évolutions et moyennes du carnet testées à part).
 - Réorganisation interne de la banque (code découpé en parties courtes, motifs, semaine et messages testés à part).
