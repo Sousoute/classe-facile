@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.27.2" date="2026-12-18">
+      <description><p>Correction : au changement de classe, une appréciation en cours pouvait s’enregistrer sur un élève de l’autre classe. Saisie de ABS, DISP et NR dans la vue « Par évaluation ».</p></description>
+    </release>
     <release version="1.27.1" date="2026-12-18">
       <description><p>Réorganisation interne du plan de classe, sans changement visible.</p></description>
     </release>
