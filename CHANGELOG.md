@@ -7,6 +7,21 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.29.0] - 2026-12-18
+
+### Ajouté
+
+- Fluence de lecture (menu « Suivi ») : un score de mots correctement lus en une minute, une passation par trimestre.
+  - Textes : importez un PDF (le texte est extrait, les mots coupés en fin de ligne sont recollés, le titre est proposé) ou collez le texte, puis relisez-le. Les textes servent à toutes vos classes ; par défaut, la classe reprend le texte qu'elle a déjà lu ce trimestre, et un avertissement signale les élèves qui en ont lu un autre.
+  - Passation : chronomètre d'une minute (arrêt seul, sonnerie si le son du minuteur est activé, ou « Arrêter : texte fini »). Vous touchez les mots mal lus pendant la lecture, puis le dernier mot lu. Le score s'affiche aussitôt : mots lus, erreurs, mots correctement lus par minute et précision. Un score invraisemblable (plus de 250 mots/min) est signalé. Enfin, « Élève suivant » passe au premier élève sans score pour ce trimestre.
+  - Tableau de la classe : T1, T2, T3 et médiane par trimestre ; le détail et les mots mal lus s'affichent au survol.
+  - Réunion parents : sous le graphique araignée, les scores de l'élève par trimestre face à la médiane de la classe, avec la progression depuis le premier score et les mots mal lus à la dernière passation.
+  - Repères du programme (cycle 3) : 120 mots/min en fin de CM2, 130 en fin de 6e. Dans le tableau, les scores sous le repère sont en couleur (en 6e : sous 120 ; dans les autres classes : sous 130) ; en réunion, l'objectif de fin de 6e est tracé sur les barres et une phrase situe le dernier score. Le niveau de la classe se lit dans son nom (« 6e A », « 6ème B », « 601 »).
+
+### Modifié
+
+- Barre latérale : sur un écran bas (portable de 768 px), les entrées se resserrent pour que « Réunion parents » ne passe plus sous « Paramètres ».
+
 ## [1.28.2] - 2026-12-18
 
 ### Corrigé
@@ -598,6 +613,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.29.0]: https://github.com/Sousoute/classe-facile/compare/v1.28.2...v1.29.0
 [1.28.2]: https://github.com/Sousoute/classe-facile/compare/v1.28.1...v1.28.2
 [1.28.1]: https://github.com/Sousoute/classe-facile/compare/v1.28.0...v1.28.1
 [1.28.0]: https://github.com/Sousoute/classe-facile/compare/v1.27.2...v1.28.0

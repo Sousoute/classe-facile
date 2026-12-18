@@ -3,8 +3,11 @@ use super::*;
 impl ClasseFacileApp {
     /// Entrée de la barre latérale : icône teintée d'accent, libellé, survol
     /// adouci. La pastille de sélection est dessinée à part, sous les entrées.
-    fn nav_row(ui: &mut egui::Ui) -> (egui::Rect, egui::Response) {
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 30.0), egui::Sense::click())
+    fn nav_row(ui: &mut egui::Ui, height: f32) -> (egui::Rect, egui::Response) {
+        ui.allocate_exact_size(
+            Vec2::new(ui.available_width(), height),
+            egui::Sense::click(),
+        )
     }
 
     /// Dessine une entrée ; `selected` (0 à 1) : part de la pastille qui la couvre.
@@ -133,7 +136,7 @@ impl ClasseFacileApp {
                 // pastille qui glisse vers la page choisie, puis les libellés.
                 let pill = ui.painter().add(egui::Shape::Noop);
                 let mut rows = Vec::new();
-                for (section, pages) in [
+                let sections = [
                     (
                         "Classe",
                         &[
@@ -157,23 +160,48 @@ impl ClasseFacileApp {
                         "Suivi",
                         &[
                             (Page::Evaluations, Icon::Levels, "Évaluations nationales"),
+                            (Page::Fluence, Icon::Fluency, "Fluence de lecture"),
                             (Page::Reunion, Icon::Radar, "Réunion parents"),
                         ][..],
                     ),
-                ] {
-                    ui.add_space(14.0);
-                    ui.horizontal(|ui| {
-                        ui.add_space(10.0);
-                        ui.label(
-                            RichText::new(section)
-                                .size(11.5)
-                                .family(theme::bold())
-                                .color(theme::muted(dark)),
-                        );
+                ];
+                // Tout doit tenir au-dessus de Paramètres, même sur l'écran
+                // d'un portable (768 px) : titres et lignes se resserrent au
+                // besoin. Le haut du bas de barre est mesuré à l'image précédente.
+                let footer_id = egui::Id::new("sidebar_footer_top");
+                let footer = ui
+                    .ctx()
+                    .data(|d| d.get_temp::<f32>(footer_id))
+                    .unwrap_or(ui.max_rect().bottom() - 130.0);
+                let free = footer - ui.cursor().top() - 4.0;
+                let entries = sections.iter().map(|s| s.1.len()).sum::<usize>() as f32;
+                let n = sections.len() as f32;
+                let roomy = ui.spacing().interact_size.y;
+                let (gap, title) = if free >= n * (14.0 + roomy + 4.0) + entries * 30.0 {
+                    (14.0, roomy)
+                } else {
+                    let title = 18.0;
+                    let gap = (free - n * (title + 4.0) - entries * 30.0) / n;
+                    (gap.clamp(6.0, 14.0), title)
+                };
+                let row = ((free - n * (gap + title + 4.0)) / entries).clamp(24.0, 30.0);
+                for (section, pages) in sections {
+                    ui.add_space(gap);
+                    ui.scope(|ui| {
+                        ui.spacing_mut().interact_size.y = title;
+                        ui.horizontal(|ui| {
+                            ui.add_space(10.0);
+                            ui.label(
+                                RichText::new(section)
+                                    .size(11.5)
+                                    .family(theme::bold())
+                                    .color(theme::muted(dark)),
+                            );
+                        });
                     });
                     ui.add_space(4.0);
                     for &(page, icon, label) in pages {
-                        let (rect, response) = Self::nav_row(ui);
+                        let (rect, response) = Self::nav_row(ui, row);
                         if response.clicked() {
                             self.page = page;
                         }
@@ -277,7 +305,7 @@ impl ClasseFacileApp {
                         }
                     });
                     ui.add_space(6.0);
-                    let (rect, response) = Self::nav_row(ui);
+                    let (rect, response) = Self::nav_row(ui, 30.0);
                     if response.clicked() {
                         self.settings_open = !self.settings_open;
                     }
@@ -296,6 +324,12 @@ impl ClasseFacileApp {
                     Self::paint_nav(ui, rect, &response, Icon::Settings, "Paramètres", open);
                     ui.add_space(6.0);
                     ui.separator();
+                    let top = ui.min_rect().top();
+                    if (top - footer).abs() > 0.5 {
+                        // Fenêtre redimensionnée : le menu se replace aussitôt.
+                        ui.ctx().data_mut(|d| d.insert_temp(footer_id, top));
+                        ui.ctx().request_repaint();
+                    }
                 });
             });
     }
@@ -585,6 +619,7 @@ impl ClasseFacileApp {
                             Page::Banque => self.bank_page(ui),
                             Page::Minuteur => self.timer_page(ui),
                             Page::Evaluations => self.national_page(ui),
+                            Page::Fluence => self.fluency_page(ui),
                             Page::Reunion => self.meeting_page(ui),
                         }
                     });

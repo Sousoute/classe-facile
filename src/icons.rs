@@ -16,6 +16,7 @@ pub enum Icon {
     Bank,
     Timer,
     Levels,
+    Fluency,
     Settings,
     Undo,
     Redo,
@@ -140,6 +141,15 @@ pub fn paint(painter: &egui::Painter, rect: Rect, which: Icon, color: Color32) {
             line(&[(10.0, 2.5), (14.0, 2.5)]);
             line(&[(12.0, 2.5), (12.0, 5.5)]);
             line(&[(12.0, 13.5), (15.5, 10.0)]);
+        }
+        Icon::Fluency => {
+            // Des lignes de texte et un petit chronomètre.
+            line(&[(3.0, 5.0), (20.0, 5.0)]);
+            line(&[(3.0, 10.5), (9.0, 10.5)]);
+            line(&[(3.0, 16.0), (7.5, 16.0)]);
+            circle(15.5, 15.5, 5.2);
+            line(&[(14.0, 8.6), (17.0, 8.6)]);
+            line(&[(15.5, 15.5), (15.5, 12.6)]);
         }
         Icon::Settings => {
             circle(12.0, 12.0, 3.0);

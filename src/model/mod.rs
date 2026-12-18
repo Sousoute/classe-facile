@@ -42,6 +42,9 @@ pub(crate) struct Data {
     /// Modèles de grilles d'évaluation, communs à toutes les classes.
     #[serde(default = "crate::rubric::default_rubrics")]
     pub(crate) rubrics: Vec<crate::rubric::Rubric>,
+    /// Textes de fluence de lecture, communs à toutes les classes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) fluency_texts: Vec<crate::fluency::FluencyText>,
     /// Ordre des élèves dans toutes les classes.
     #[serde(default)]
     pub(crate) student_order: StudentOrder,
@@ -163,6 +166,9 @@ pub(crate) struct Student {
     /// Évaluations nationales (début de 6e) : français et mathématiques.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) national: Vec<crate::national::NationalEval>,
+    /// Fluence de lecture : une passation par trimestre.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) fluency: Vec<crate::fluency::Run>,
 }
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
 pub(crate) struct LsuFile {
@@ -198,7 +204,27 @@ impl Student {
     }
 }
 
+/// Niveau d'une classe d'après son nom : « 6e A », « 6ème B », « 6A », « 601 »,
+/// « Sixième 2 » donnent 6. `None` si le nom ne le dit pas.
+pub(crate) fn school_year(name: &str) -> Option<u8> {
+    let name = crate::library::normalize(name.trim());
+    for (word, year) in [("sixi", 6), ("cinqui", 5), ("quatri", 4), ("troisi", 3)] {
+        if name.starts_with(word) {
+            return Some(year);
+        }
+    }
+    let digits = name.chars().take_while(char::is_ascii_digit).count();
+    let year = name.chars().next()?.to_digit(10)? as u8;
+    // « 6 », « 6e », « 6A » ou « 601 » (niveau puis numéro de classe).
+    ((3..=6).contains(&year) && (digits == 1 || digits == 3)).then_some(year)
+}
+
 impl Classroom {
+    /// Niveau de la classe (6 pour une 6e), d'après son nom.
+    pub(crate) fn school_year(&self) -> Option<u8> {
+        school_year(&self.name)
+    }
+
     /// Range les élèves. Tri stable, sans tenir compte des accents ni des
     /// majuscules ; « Ordre d'ajout » retrouve l'ordre de création.
     pub(crate) fn sort_students(&mut self, order: StudentOrder) {
@@ -265,6 +291,7 @@ impl Default for Data {
             welcome_text: default_welcome(),
             library: Default::default(),
             rubrics: crate::rubric::default_rubrics(),
+            fluency_texts: Vec::new(),
             student_order: StudentOrder::Added,
             dark_theme: false,
             accent: 0,

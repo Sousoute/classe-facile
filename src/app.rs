@@ -14,6 +14,7 @@ use std::{
 
 mod backups_ui;
 mod bank;
+mod fluency;
 mod gradebook;
 mod grades;
 mod home;
@@ -78,6 +79,7 @@ pub(crate) enum Page {
     Banque,
     Minuteur,
     Evaluations,
+    Fluence,
     Reunion,
 }
 pub(crate) struct ClasseFacileApp {
@@ -154,6 +156,7 @@ pub(crate) struct ClasseFacileApp {
     rallye: quiz::Rallye,
     /// Réunion parents : retraits de la banque montrés.
     national: national::NationalUi,
+    fluency: fluency::FluencyUi,
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
     wheel_winner_id: Option<u64>,
@@ -226,6 +229,7 @@ impl Default for ClasseFacileApp {
             portal_qr_open: false,
             rallye: Default::default(),
             national: Default::default(),
+            fluency: Default::default(),
             textures: vec![],
             wheel_spin: None,
             wheel_winner_id: None,
@@ -376,6 +380,7 @@ impl ClasseFacileApp {
     /// l'ancienne classe sont abandonnés.
     pub(crate) fn class_changed(&mut self) {
         self.grades.forget_class();
+        self.fluency.forget_class();
         self.sheet.forget_class();
         self.rallye.forget_class();
         self.shelf.forget_class();

@@ -8,6 +8,7 @@ use std::path::Path;
 
 mod body;
 mod editor;
+mod fluency;
 mod radar;
 mod synthesis;
 
@@ -247,6 +248,7 @@ impl ClasseFacileApp {
                         }
                     }
                 });
+                self.meeting_fluency(ui, student_id);
                 self.meeting_bank(ui, student_id);
                 self.meeting_national(ui, student_id);
             });
