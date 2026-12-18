@@ -7,6 +7,11 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Carnet de notes, vue « Tableau » : en changeant de classe, un onglet qui n'existe pas dans la nouvelle classe laisse place à « Tout » au lieu d'un tableau vide ; une case en cours de saisie est abandonnée.
+- Réorganisation interne du tableau de notes (code découpé en parties courtes, tri et déplacement au clavier testés à part), sans changement visible.
+
 ## [1.27.2] - 2026-12-18
 
 ### Corrigé

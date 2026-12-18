@@ -200,11 +200,8 @@ pub(crate) struct ClasseFacileApp {
     meeting_class: bool,
     meeting_comment: bool,
     bulletin_draft: Option<meeting::BulletinDraft>,
-    /// Case du carnet en cours de saisie.
-    sheet_edit: Option<gradebook::CellEdit>,
-    sheet_sort: gradebook::SheetSort,
-    /// Onglet en cours de création (None) ou de renommage (Some(ancien nom)).
-    tab_draft: Option<(Option<String>, String)>,
+    /// Tableau du carnet : case en saisie, tri, onglet en cours de nommage.
+    sheet: gradebook::Sheet,
     rubric_editor: Option<rubrics::RubricEditor>,
     show_rubrics: bool,
     settings_open: bool,
@@ -265,7 +262,7 @@ impl Default for ClasseFacileApp {
             draft: StudentDraft::default(),
             student_message: String::new(),
             grades: Default::default(),
-            selected_period: "Tous les trimestres".into(),
+            selected_period: gradebook::ALL_TABS.into(),
             dark_theme: false,
             undo_stack: vec![],
             redo_stack: vec![],
@@ -326,9 +323,7 @@ impl Default for ClasseFacileApp {
             meeting_class: true,
             meeting_comment: false,
             bulletin_draft: None,
-            sheet_edit: None,
-            sheet_sort: Default::default(),
-            tab_draft: None,
+            sheet: Default::default(),
             rubric_editor: None,
             show_rubrics: false,
             settings_open: false,
@@ -499,8 +494,16 @@ impl ClasseFacileApp {
     /// l'ancienne classe sont abandonnés.
     pub(crate) fn class_changed(&mut self) {
         self.grades.forget_class();
+        self.sheet.forget_class();
         self.pronote_grade = None;
         self.rubric_eval = None;
+        // Un onglet propre à l'ancienne classe laisserait un tableau vide.
+        let tab_exists = self
+            .current()
+            .is_some_and(|c| c.periods.contains(&self.selected_period));
+        if !tab_exists {
+            self.selected_period = gradebook::ALL_TABS.into();
+        }
     }
     pub(crate) fn push_undo_snapshot(&mut self) {
         self.undo_stack.push(self.data.clone());

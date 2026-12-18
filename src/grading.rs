@@ -121,6 +121,91 @@ pub(crate) fn index_after_removal(index: usize, removed: usize) -> Option<usize>
     }
 }
 
+/// Ordre des lignes du tableau de notes.
+#[derive(Clone, Copy, PartialEq, Default, Debug)]
+pub(crate) enum SheetSort {
+    /// Ordre de la liste de classe.
+    #[default]
+    Class,
+    Name,
+    /// Moyenne décroissante.
+    Average,
+    /// Note décroissante dans cette évaluation (rang dans la classe).
+    Column(usize),
+}
+
+/// Rangs des élèves dans l'ordre d'affichage. Les élèves sans note (ou
+/// absents) finissent en bas ; à égalité, l'ordre de la liste est gardé.
+/// `column` : notes de l'évaluation triée, si `sort` en désigne une.
+pub(crate) fn sheet_order(
+    sort: SheetSort,
+    names: &[String],
+    averages: &[Option<f32>],
+    column: Option<&[Option<f32>]>,
+) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..names.len()).collect();
+    let descending = |values: &[Option<f32>], order: &mut Vec<usize>| {
+        order.sort_by(|a, b| {
+            values[*b]
+                .unwrap_or(-1.0)
+                .total_cmp(&values[*a].unwrap_or(-1.0))
+        });
+    };
+    match (sort, column) {
+        (SheetSort::Name, _) => order.sort_by_cached_key(|i| crate::library::normalize(&names[*i])),
+        (SheetSort::Average, _) => descending(averages, &mut order),
+        (SheetSort::Column(_), Some(scores)) => descending(scores, &mut order),
+        _ => {}
+    }
+    order
+}
+
+/// Déplacement au clavier dans le tableau.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Move {
+    Down,
+    Up,
+    Right,
+    Left,
+}
+
+/// Case atteinte depuis `(colonne, ligne)`. Les colonnes `skip` (évaluations
+/// à grille, qui se remplissent ailleurs) sont sautées de gauche à droite ;
+/// `None` au bord du tableau.
+pub(crate) fn next_cell(
+    skip: &[bool],
+    lines: usize,
+    from: (usize, usize),
+    direction: Move,
+) -> Option<(usize, usize)> {
+    let (mut col, mut line) = (from.0 as isize, from.1 as isize);
+    loop {
+        match direction {
+            Move::Down => line += 1,
+            Move::Up => line -= 1,
+            Move::Right => col += 1,
+            Move::Left => col -= 1,
+        }
+        if col < 0 || line < 0 || col >= skip.len() as isize || line >= lines as isize {
+            return None;
+        }
+        if !skip[col as usize] {
+            return Some((col as usize, line as usize));
+        }
+        if matches!(direction, Move::Down | Move::Up) {
+            return None;
+        }
+    }
+}
+
+/// Moyenne simple ; `None` sans valeur.
+pub(crate) fn mean(values: impl IntoIterator<Item = f32>) -> Option<f32> {
+    let (sum, count) = values
+        .into_iter()
+        .fold((0.0, 0usize), |(s, c), v| (s + v, c + 1));
+    (count > 0).then(|| sum / count as f32)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,5 +316,51 @@ mod tests {
         assert_eq!(index_after_removal(1, 3), Some(1));
         assert_eq!(index_after_removal(3, 3), None);
         assert_eq!(index_after_removal(5, 3), Some(4));
+    }
+
+    #[test]
+    fn ordre_du_tableau() {
+        let names: Vec<String> = ["Zoé", "Élise", "adam"].map(String::from).to_vec();
+        let averages = [Some(12.0), None, Some(15.0)];
+        assert_eq!(
+            sheet_order(SheetSort::Class, &names, &averages, None),
+            [0, 1, 2]
+        );
+        assert_eq!(
+            sheet_order(SheetSort::Name, &names, &averages, None),
+            [2, 1, 0]
+        );
+        assert_eq!(
+            sheet_order(SheetSort::Average, &names, &averages, None),
+            [2, 0, 1]
+        );
+        let column = [None, Some(5.0), Some(5.0)];
+        assert_eq!(
+            sheet_order(SheetSort::Column(3), &names, &averages, Some(&column)),
+            [1, 2, 0]
+        );
+        // Évaluation disparue : ordre de la liste.
+        assert_eq!(
+            sheet_order(SheetSort::Column(3), &names, &averages, None),
+            [0, 1, 2]
+        );
+    }
+
+    #[test]
+    fn case_suivante_saute_les_grilles() {
+        let skip = [false, true, false];
+        assert_eq!(next_cell(&skip, 3, (0, 0), Move::Right), Some((2, 0)));
+        assert_eq!(next_cell(&skip, 3, (2, 1), Move::Left), Some((0, 1)));
+        assert_eq!(next_cell(&skip, 3, (0, 1), Move::Down), Some((0, 2)));
+        assert_eq!(next_cell(&skip, 3, (0, 2), Move::Down), None);
+        assert_eq!(next_cell(&skip, 3, (0, 0), Move::Up), None);
+        assert_eq!(next_cell(&skip, 3, (2, 0), Move::Right), None);
+        assert_eq!(next_cell(&[false, true], 3, (0, 0), Move::Right), None);
+    }
+
+    #[test]
+    fn moyenne_simple() {
+        assert_eq!(mean([10.0, 15.0]), Some(12.5));
+        assert_eq!(mean([]), None);
     }
 }
