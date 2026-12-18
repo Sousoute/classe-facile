@@ -22,6 +22,7 @@ mod plan;
 mod portal;
 mod profile;
 mod pronote;
+mod rallye;
 mod rubric;
 mod server;
 mod snapshots;

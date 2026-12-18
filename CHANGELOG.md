@@ -7,7 +7,17 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- Création d'un QCM : après une question à plusieurs bonnes réponses, ces réponses restaient cochées de force dans toutes les questions suivantes, qui enregistraient donc de mauvaises bonnes réponses. Chaque nouvelle question repart désormais de zéro.
+- QCM créés ou importés avant la première ouverture du portail : ils partageaient le même identifiant ; ouvrir la fiche de l'un ouvrait celle des autres, et renommer l'un pouvait renommer un autre. Chaque QCM reçoit maintenant son identifiant dès sa création.
+- « Remplacer depuis un JSON » : un fichier dont une seule question n'indiquait pas ses bonnes réponses ramenait toutes les questions à une bonne réponse unique. Le fichier est désormais vérifié comme à l'import (question par question, plusieurs QCM refusés), et la couverture du livre est conservée si le fichier n'en a pas.
+
 ### Modifié
+
+- QCM & rallye : en changeant de classe, le dossier affiché revient à « Tous les QCM » et la fiche dépliée, l'aperçu ou le renommage en cours sont abandonnés ; le brouillon de QCM est conservé.
+- QCM & rallye : renommer un livre, changer son mélange ou remplacer ses questions met aussitôt à jour le portail élèves s'il est ouvert.
+- Réorganisation interne de l'écran QCM & rallye (code découpé en parties courtes, règles testées à part).
 
 - Carnet de notes, vue « Tableau » : en changeant de classe, un onglet qui n'existe pas dans la nouvelle classe laisse place à « Tout » au lieu d'un tableau vide ; une case en cours de saisie est abandonnée.
 - Réorganisation interne du tableau de notes (code découpé en parties courtes, tri et déplacement au clavier testés à part), sans changement visible.

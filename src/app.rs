@@ -66,14 +66,6 @@ pub(crate) fn draw_qr(ctx: &egui::Context, text: &str) -> Option<egui::TextureHa
     };
     Some(ctx.load_texture("session_qr", image, Default::default()))
 }
-/// Filtre du tableau des livres du rallye.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum QuizFilter {
-    All,
-    Open,
-    Draft,
-}
-
 #[derive(PartialEq, Clone, Copy)]
 pub(crate) enum Page {
     Accueil,
@@ -111,12 +103,7 @@ pub(crate) struct ClasseFacileApp {
     /// Période choisie pour le prochain LSU joint.
     student_delete_pending: Option<usize>,
     delete_student_confirmed: bool,
-    delete_quiz: Option<usize>,
     quiz_session_code: String,
-    selected_quiz_folder: String,
-    new_quiz_folder: String,
-    show_new_quiz_folder: bool,
-    renaming_quiz_folder: bool,
     page: Page,
     /// Page affichée et début de son apparition (fondu).
     shown_page: Page,
@@ -144,21 +131,6 @@ pub(crate) struct ClasseFacileApp {
     gradebook_compact: bool,
     new_class_name: String,
     class_icon: String,
-    selected_quiz: Option<usize>,
-    quiz_title: String,
-    quiz_question: String,
-    quiz_choices: [String; 4],
-    quiz_correct: usize,
-    quiz_correct_answers: [bool; 4],
-    quiz_shuffle_questions: bool,
-    quiz_shuffle_answers: bool,
-    quiz_timer: String,
-    quiz_question_timer: String,
-    quiz_draft_questions: Vec<Question>,
-    quiz_answer: usize,
-    quiz_selected_answer: Option<usize>,
-    quiz_preview_answers: Vec<Vec<usize>>,
-    quiz_result: Option<(usize, usize)>,
     new_class_dialog: bool,
     class_manager_open: bool,
     class_edit_index: Option<usize>,
@@ -217,11 +189,8 @@ pub(crate) struct ClasseFacileApp {
     portal_last_sync: Option<std::time::Instant>,
     portal_codes_open: bool,
     portal_qr_open: bool,
-    quiz_search: String,
-    quiz_filter: QuizFilter,
-    quiz_expanded: Option<u64>,
-    /// QCM en cours de renommage : (identifiant, nouveau titre).
-    quiz_renaming: Option<(u64, String)>,
+    /// Écran « QCM & rallye » : formulaire, aperçu, filtres, dossiers.
+    rallye: quiz::Rallye,
     /// Réunion parents : retraits de la banque montrés.
     meeting_bank_losses: Option<u64>,
     national: national::NationalUi,
@@ -248,12 +217,7 @@ impl Default for ClasseFacileApp {
             student_form_edit: false,
             student_delete_pending: None,
             delete_student_confirmed: false,
-            delete_quiz: None,
             quiz_session_code: String::new(),
-            selected_quiz_folder: "Tous les QCM".into(),
-            new_quiz_folder: String::new(),
-            show_new_quiz_folder: false,
-            renaming_quiz_folder: false,
             page: Page::Accueil,
             shown_page: Page::Accueil,
             page_since: std::time::Instant::now(),
@@ -279,21 +243,6 @@ impl Default for ClasseFacileApp {
             gradebook_compact: false,
             new_class_name: String::new(),
             class_icon: "📘".into(),
-            selected_quiz: None,
-            quiz_title: String::new(),
-            quiz_question: String::new(),
-            quiz_choices: Default::default(),
-            quiz_correct: 0,
-            quiz_correct_answers: [false; 4],
-            quiz_shuffle_questions: false,
-            quiz_shuffle_answers: false,
-            quiz_timer: "0".into(),
-            quiz_question_timer: "0".into(),
-            quiz_draft_questions: vec![],
-            quiz_answer: 0,
-            quiz_selected_answer: None,
-            quiz_preview_answers: vec![],
-            quiz_result: None,
             new_class_dialog: false,
             class_manager_open: false,
             class_edit_index: None,
@@ -338,10 +287,7 @@ impl Default for ClasseFacileApp {
             portal_last_sync: None,
             portal_codes_open: false,
             portal_qr_open: false,
-            quiz_search: String::new(),
-            quiz_filter: QuizFilter::All,
-            quiz_expanded: None,
-            quiz_renaming: None,
+            rallye: Default::default(),
             meeting_bank_losses: None,
             national: Default::default(),
             textures: vec![],
@@ -495,6 +441,7 @@ impl ClasseFacileApp {
     pub(crate) fn class_changed(&mut self) {
         self.grades.forget_class();
         self.sheet.forget_class();
+        self.rallye.forget_class();
         self.pronote_grade = None;
         self.rubric_eval = None;
         // Un onglet propre à l'ancienne classe laisserait un tableau vide.
