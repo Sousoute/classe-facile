@@ -80,16 +80,6 @@ pub(crate) enum Page {
     Evaluations,
     Reunion,
 }
-#[derive(Default)]
-pub(crate) struct StudentDraft {
-    first: String,
-    last: String,
-    photo: Option<String>,
-    spoken: String,
-    comment: String,
-    lsu: Vec<LsuFile>,
-    bulletins: Vec<crate::bulletin::Bulletin>,
-}
 pub(crate) struct ClasseFacileApp {
     data: Data,
     server: Option<Arc<Mutex<ServerState>>>,
@@ -98,21 +88,12 @@ pub(crate) struct ClasseFacileApp {
     server_error: Option<String>,
     session_started: Option<std::time::Instant>,
     lan_ip: String,
-    edit_student: Option<usize>,
-    student_form_edit: bool,
-    /// Période choisie pour le prochain LSU joint.
-    student_delete_pending: Option<usize>,
-    delete_student_confirmed: bool,
+    students: students::Students,
     quiz_session_code: String,
     page: Page,
     /// Page affichée et début de son apparition (fondu).
     shown_page: Page,
     page_since: std::time::Instant,
-    student_search: String,
-    selected_student: Option<usize>,
-    draft: StudentDraft,
-    /// Message d'erreur du formulaire élève.
-    student_message: String,
     grades: grades::Grades,
     selected_period: String,
     dark_theme: bool,
@@ -123,7 +104,8 @@ pub(crate) struct ClasseFacileApp {
     password_disable_confirm: String,
     password_confirm: String,
     secure_message: String,
-    erase_student_pending: Option<usize>,
+    /// Élève (identifiant) dont l'effacement attend confirmation.
+    erase_student_pending: Option<u64>,
     transfer: transfer::Transfer,
     backups: backups_ui::Backups,
     pronote_grade: Option<usize>,
@@ -191,18 +173,11 @@ impl Default for ClasseFacileApp {
             server_error: None,
             session_started: None,
             lan_ip: discover_lan_ip(),
-            edit_student: None,
-            student_form_edit: false,
-            student_delete_pending: None,
-            delete_student_confirmed: false,
+            students: students::Students::default(),
             quiz_session_code: String::new(),
             page: Page::Accueil,
             shown_page: Page::Accueil,
             page_since: std::time::Instant::now(),
-            student_search: String::new(),
-            selected_student: None,
-            draft: StudentDraft::default(),
-            student_message: String::new(),
             grades: Default::default(),
             selected_period: gradebook::ALL_TABS.into(),
             dark_theme: false,
@@ -407,6 +382,9 @@ impl ClasseFacileApp {
         self.bank_ui.forget_class();
         self.meeting.forget_class();
         self.national.forget_class();
+        self.students.forget_class();
+        self.erase_student_pending = None;
+        self.student_erase_confirmed = false;
         self.pronote_grade = None;
         self.rubric_eval = None;
         if self
@@ -461,11 +439,12 @@ impl ClasseFacileApp {
             self.toast("Modification rétablie.");
         }
     }
-    pub(crate) fn erase_student_personal_data(&mut self, index: usize) {
+    pub(crate) fn erase_student_personal_data(&mut self, student_id: u64) {
         self.push_undo_snapshot();
-        let photo = self
-            .current_mut()
-            .and_then(|class| remove_student_records(class, index, true));
+        let photo = self.current_mut().and_then(|class| {
+            let index = class.students.iter().position(|s| s.id == student_id)?;
+            remove_student_records(class, index, true)
+        });
         if let Some(photo) = photo {
             let photo_path = PathBuf::from(photo);
             let _ = fs::remove_file(photo_path);
