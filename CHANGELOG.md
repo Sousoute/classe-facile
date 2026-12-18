@@ -16,12 +16,17 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Banque : des élèves choisis avec « Choisir des élèves » restaient choisis après un changement de classe ; « Gain pour 2 élève(s) » créditait alors, dans la banque de la nouvelle classe, des élèves de l'ancienne. La sélection, la fiche ouverte, le donateur, l'élève mystère et la case « Je confirme » de la remise à zéro sont désormais oubliés en changeant de classe, et un gain ne va qu'aux élèves de la classe affichée.
 - Banque : un don refusé (« Le porte-monnaie ne contient que 0 € ») ou un achat refusé effaçait l'historique « Rétablir ». Une action refusée ne touche plus à l'historique.
 - Banque : une frappe dans un champ (objectif, récompense, motif) moins de deux secondes après « Annuler » se fondait dans l'étape précédente ; le « Annuler » suivant défaisait aussi l'action d'avant (par exemple un euro collectif). Chaque champ forme maintenant sa propre étape, et une annulation en ouvre une nouvelle.
+- Réunion parents : une correction de bulletin ouverte restait affichée après un changement de classe, sous un autre élève ; « Enregistrer » annonçait « Bulletin enregistré » sans rien enregistrer. La saisie ne s'affiche plus que sous son propre élève, elle se ferme si son bulletin est retiré, et un bulletin disparu est signalé au lieu d'un faux succès.
+- Réunion parents : sur l'araignée, les noms de matières longs (« Arts plast. ») étaient rognés par le bord du graphique. Le graphique leur laisse la place.
 
 ### Modifié
 
 - QCM & rallye : en changeant de classe, le dossier affiché revient à « Tous les QCM » et la fiche dépliée, l'aperçu ou le renommage en cours sont abandonnés ; le brouillon de QCM est conservé.
 - QCM & rallye : renommer un livre, changer son mélange ou remplacer ses questions met aussitôt à jour le portail élèves s'il est ouvert.
 - Bibliothèque : après un changement, un ajout ou une suppression de classe, le prêt propose de nouveau la classe active (les rangs des classes ont pu changer).
+- Réunion parents : « Afficher mon commentaire privé » vaut pour l'élève affiché seulement, comme « Afficher aussi les retraits » : en passant à l'élève suivant, devant ses parents, son commentaire est de nouveau masqué.
+- Réunion parents : un bulletin joint dont le nom de fichier indique un autre trimestre (« …_T3.pdf » rangé au Trimestre 1) est signalé.
+- Réorganisation interne de l'écran Réunion parents (code découpé en parties courtes, saisie d'un bulletin, évolutions et moyennes du carnet testées à part).
 - Réorganisation interne de la banque (code découpé en parties courtes, motifs, semaine et messages testés à part).
 - Réorganisation interne de la bibliothèque (code découpé en parties courtes, recherche, tri des prêts et enregistrement d'une fiche testés à part).
 - Réorganisation interne de l'écran QCM & rallye (code découpé en parties courtes, règles testées à part).

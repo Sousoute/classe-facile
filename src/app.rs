@@ -142,6 +142,7 @@ pub(crate) struct ClasseFacileApp {
     shelf: library::Shelf,
     /// Écran Banque : onglet, sélection, élève ouvert…
     bank_ui: bank::BankUi,
+    meeting: meeting::Meeting,
     /// Musique de l'onglet Banque.
     music: crate::music::Music,
     /// Minuteur de séance (continue de tourner sur les autres pages).
@@ -150,11 +151,6 @@ pub(crate) struct ClasseFacileApp {
     rubric_eval: Option<(usize, u64)>,
     /// Réunion parents : élève affiché, trimestres tracés, moyenne de classe,
     /// commentaire privé montré, correction des moyennes en cours.
-    meeting_student: Option<u64>,
-    meeting_shown: [bool; 3],
-    meeting_class: bool,
-    meeting_comment: bool,
-    bulletin_draft: Option<meeting::BulletinDraft>,
     /// Tableau du carnet : case en saisie, tri, onglet en cours de nommage.
     sheet: gradebook::Sheet,
     rubric_editor: Option<rubrics::RubricEditor>,
@@ -175,7 +171,6 @@ pub(crate) struct ClasseFacileApp {
     /// Écran « QCM & rallye » : formulaire, aperçu, filtres, dossiers.
     rallye: quiz::Rallye,
     /// Réunion parents : retraits de la banque montrés.
-    meeting_bank_losses: Option<u64>,
     national: national::NationalUi,
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
@@ -235,14 +230,10 @@ impl Default for ClasseFacileApp {
             seating: Default::default(),
             shelf: Default::default(),
             bank_ui: Default::default(),
+            meeting: Default::default(),
             music: Default::default(),
             timer: Default::default(),
             rubric_eval: None,
-            meeting_student: None,
-            meeting_shown: [true; 3],
-            meeting_class: true,
-            meeting_comment: false,
-            bulletin_draft: None,
             sheet: Default::default(),
             rubric_editor: None,
             show_rubrics: false,
@@ -259,7 +250,6 @@ impl Default for ClasseFacileApp {
             portal_codes_open: false,
             portal_qr_open: false,
             rallye: Default::default(),
-            meeting_bank_losses: None,
             national: Default::default(),
             textures: vec![],
             wheel_spin: None,
@@ -415,6 +405,7 @@ impl ClasseFacileApp {
         self.rallye.forget_class();
         self.shelf.forget_class();
         self.bank_ui.forget_class();
+        self.meeting.forget_class();
         self.pronote_grade = None;
         self.rubric_eval = None;
         // Un onglet propre à l'ancienne classe laisserait un tableau vide.

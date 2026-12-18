@@ -15,6 +15,7 @@ mod grading;
 mod icons;
 mod library;
 mod media;
+mod meeting;
 mod model;
 mod music;
 mod national;
