@@ -20,6 +20,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Réunion parents : sur l'araignée, les noms de matières longs (« Arts plast. ») étaient rognés par le bord du graphique. Le graphique leur laisse la place.
 - Réunion parents : la fiche des évaluations nationales débordait à droite de la carte (barres coupées) et « À besoins » chevauchait « Fragile ». La fiche se resserre dans la place disponible, avec les noms courts des domaines (« Oral », « Écrit »…, nom complet au survol).
 - Portail élèves : quand la réponse du portail se perdait sur le wifi du collège, l'élève qui touchait « Réessayer l'envoi » lisait « Temps écoulé : ta réponse précédente n'a pas été comptée », alors qu'elle l'avait été. Seule une réponse vraiment arrivée trop tard est annoncée hors délai. Si c'était la dernière question, l'élève retrouve sa note au lieu d'un message « tentative plus valable » ; la note n'est jamais envoyée deux fois au carnet.
+- Rallye lecture : chaque réponse reçue du portail réécrivait toute la colonne du livre dans le carnet. Une note saisie à la main (QCM fait sur papier, note corrigée par l'enseignant) était effacée ou remise à la note du portail, et un « NR » disparaissait de la moyenne, dès qu'un autre élève envoyait son rallye. Seule la note de l'élève qui vient de répondre est désormais écrite.
 
 ### Modifié
 
@@ -29,13 +30,13 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Réunion parents : « Afficher mon commentaire privé » vaut pour l'élève affiché seulement, comme « Afficher aussi les retraits » : en passant à l'élève suivant, devant ses parents, son commentaire est de nouveau masqué.
 - Réunion parents : un bulletin joint dont le nom de fichier indique un autre trimestre (« …_T3.pdf » rangé au Trimestre 1) est signalé.
 - Évaluations nationales : en changeant de classe, le groupe affiché, la fiche ouverte et un import en cours de vérification sont abandonnés (les élèves de l'import ont été reconnus dans l'autre classe) ; la matière choisie reste. Choisir dans une fiche le niveau qu'elle a déjà ne crée plus d'étape « Annuler » vide.
+- Réorganisation interne des données (classes, notes, plans, QCM, portail et migration des anciens fichiers séparés).
 - Réorganisation interne du portail élèves (état, tentative chronométrée, transport HTTP et tests séparés).
 - Réorganisation interne de l'écran Évaluations nationales (code découpé en parties courtes ; groupes, corrections de fiche et vérification de l'import testés à part).
 - Réorganisation interne de l'écran Réunion parents (code découpé en parties courtes, saisie d'un bulletin, évolutions et moyennes du carnet testées à part).
 - Réorganisation interne de la banque (code découpé en parties courtes, motifs, semaine et messages testés à part).
 - Réorganisation interne de la bibliothèque (code découpé en parties courtes, recherche, tri des prêts et enregistrement d'une fiche testés à part).
 - Réorganisation interne de l'écran QCM & rallye (code découpé en parties courtes, règles testées à part).
-
 - Carnet de notes, vue « Tableau » : en changeant de classe, un onglet qui n'existe pas dans la nouvelle classe laisse place à « Tout » au lieu d'un tableau vide ; une case en cours de saisie est abandonnée.
 - Réorganisation interne du tableau de notes (code découpé en parties courtes, tri et déplacement au clavier testés à part), sans changement visible.
 
