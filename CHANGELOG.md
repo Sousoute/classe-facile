@@ -7,6 +7,20 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.28.2] - 2026-12-18
+
+### Corrigé
+
+- Élèves : une fiche ouverte avec « Modifier » restait ouverte quand « Annuler » ramenait dans une autre classe ; « Enregistrer l'élève » écrasait alors l'élève de même rang dans cette classe (nom, photo, commentaire, LSU et bulletins d'un autre élève). De même, une suppression en attente de confirmation (« Supprimer définitivement ») visait, après ce même « Annuler », l'élève de même rang de l'autre classe ; l'effacement des données personnelles (Paramètres) reposait sur le même rang. La fiche et les confirmations désignent maintenant l'élève par son identifiant et se ferment au changement de classe ; une fiche dont l'élève a été supprimé entre-temps refuse de s'enregistrer.
+- Grilles d'évaluation : en modifiant une grille, « Dupliquer » ou « Supprimer » sur une autre grille placée au-dessus décalait la liste ; « Enregistrer la grille » écrasait alors une autre grille (la copie qu'on venait de faire disparaissait). La grille modifiée est désormais retrouvée par son contenu ; supprimer une autre grille ne ferme plus l'éditeur, et une grille disparue entre-temps (Annuler) est enregistrée comme nouvelle au lieu d'un faux « Grille enregistrée ».
+- Grilles d'évaluation : « Modifier la grille » ouvert sur une évaluation puis un changement de classe laissait l'éditeur en attente ; il réapparaissait sur une évaluation de l'autre classe, avec la grille de la première, et « Enregistrer » remplaçait la grille de cette évaluation. L'éditeur se ferme au changement de classe et ne s'affiche que sur son évaluation.
+
+### Modifié
+
+- Élèves : la confirmation de suppression nomme l'élève supprimé.
+- Réorganisation interne de l'écran Élèves (liste, fiche, pièces jointes séparées ; enregistrement d'une fiche testé à part).
+- Réorganisation interne des grilles d'évaluation (écran d'évaluation, dessin de la grille, modèles et éditeur séparés).
+
 ## [1.28.1] - 2026-12-18
 
 ### Modifié
@@ -584,6 +598,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.28.2]: https://github.com/Sousoute/classe-facile/compare/v1.28.1...v1.28.2
 [1.28.1]: https://github.com/Sousoute/classe-facile/compare/v1.28.0...v1.28.1
 [1.28.0]: https://github.com/Sousoute/classe-facile/compare/v1.27.2...v1.28.0
 [1.27.2]: https://github.com/Sousoute/classe-facile/compare/v1.27.1...v1.27.2

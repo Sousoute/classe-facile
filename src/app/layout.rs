@@ -383,7 +383,6 @@ impl ClasseFacileApp {
                 self.push_undo_snapshot();
                 self.data.active_class = active;
                 self.class_changed();
-                self.selected_student = None;
                 self.page = Page::Accueil;
                 save(&self.data);
             }
@@ -485,7 +484,6 @@ impl ClasseFacileApp {
                                         }
                                         self.class_changed();
                                         self.page = Page::Accueil;
-                                        self.selected_student = None;
                                         save(&self.data);
                                         self.class_delete_pending = None;
                                     }

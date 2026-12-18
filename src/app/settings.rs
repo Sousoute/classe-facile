@@ -186,15 +186,16 @@ impl ClasseFacileApp {
                 .map(|c| {
                     c.students
                         .iter()
-                        .map(|s| format!("{} {}", s.first, s.last))
+                        .map(|s| (s.id, format!("{} {}", s.first, s.last)))
                         .collect::<Vec<_>>()
                 })
                 .unwrap_or_default();
-            if let Some(index) = self.erase_student_pending {
-                ui.label(format!(
-                    "Confirmez l’effacement complet de {} ?",
-                    names.get(index).map(String::as_str).unwrap_or("cet élève")
-                ));
+            let pending = self
+                .erase_student_pending
+                .and_then(|id| names.iter().find(|(i, _)| *i == id));
+            if let Some((id, name)) = pending {
+                let id = *id;
+                ui.label(format!("Confirmez l’effacement complet de {name} ?"));
                 ui.horizontal(|ui| {
                     if ui.button("Annuler").clicked() {
                         self.erase_student_pending = None;
@@ -204,16 +205,17 @@ impl ClasseFacileApp {
                     }
                 });
                 if self.student_erase_confirmed {
-                    self.erase_student_personal_data(index);
+                    self.erase_student_personal_data(id);
                 }
             } else {
                 egui::ComboBox::from_id_salt("erase_student")
                     .selected_text("Choisir un élève à effacer…")
                     .width(260.0)
                     .show_ui(ui, |ui| {
-                        for (i, name) in names.iter().enumerate() {
+                        for (id, name) in &names {
                             if ui.selectable_label(false, name).clicked() {
-                                self.erase_student_pending = Some(i);
+                                self.erase_student_pending = Some(*id);
+                                self.student_erase_confirmed = false;
                             }
                         }
                     });
