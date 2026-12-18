@@ -78,7 +78,7 @@ impl ClasseFacileApp {
         });
         if let Some(student) = student {
             self.rubric_eval = Some((grade_index, student));
-            self.edit_grade = None;
+            self.grades.stop_editing();
         }
     }
 

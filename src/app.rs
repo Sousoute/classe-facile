@@ -124,20 +124,10 @@ pub(crate) struct ClasseFacileApp {
     student_search: String,
     selected_student: Option<usize>,
     draft: StudentDraft,
-    new_grade: bool,
-    grade_title: String,
-    grade_date: String,
-    grade_period: String,
-    grade_max: String,
-    grade_coefficient: String,
-    grade_scores: Vec<String>,
-    grade_message: String,
+    /// Message d'erreur du formulaire élève.
+    student_message: String,
+    grades: grades::Grades,
     selected_period: String,
-    appreciation_period: String,
-    appreciation_new_period: String,
-    appreciation_student: usize,
-    appreciation_texts: Vec<String>,
-    csv_export_message: String,
     dark_theme: bool,
     undo_stack: Vec<Data>,
     redo_stack: Vec<Data>,
@@ -151,14 +141,6 @@ pub(crate) struct ClasseFacileApp {
     backups: backups_ui::Backups,
     pronote_grade: Option<usize>,
     pronote_on_20: bool,
-    edit_grade: Option<usize>,
-    delete_grade_pending: Option<usize>,
-    edit_grade_scores: Vec<String>,
-    edit_grade_title: String,
-    edit_grade_date: String,
-    edit_grade_max: String,
-    edit_grade_period: String,
-    edit_grade_coefficient: String,
     gradebook_compact: bool,
     new_class_name: String,
     class_icon: String,
@@ -225,8 +207,6 @@ pub(crate) struct ClasseFacileApp {
     tab_draft: Option<(Option<String>, String)>,
     rubric_editor: Option<rubrics::RubricEditor>,
     show_rubrics: bool,
-    /// Grille choisie pour la nouvelle évaluation (None : saisie des notes).
-    grade_rubric: Option<usize>,
     settings_open: bool,
     student_erase_confirmed: bool,
     notice: Option<String>,
@@ -283,20 +263,9 @@ impl Default for ClasseFacileApp {
             student_search: String::new(),
             selected_student: None,
             draft: StudentDraft::default(),
-            new_grade: false,
-            grade_title: String::new(),
-            grade_date: String::new(),
-            grade_period: "Trimestre 1".into(),
-            grade_max: "20".into(),
-            grade_coefficient: "1".into(),
-            grade_scores: vec![],
-            grade_message: String::new(),
+            student_message: String::new(),
+            grades: Default::default(),
             selected_period: "Tous les trimestres".into(),
-            appreciation_period: "Trimestre 1".into(),
-            appreciation_new_period: String::new(),
-            appreciation_student: 0,
-            appreciation_texts: vec![],
-            csv_export_message: String::new(),
             dark_theme: false,
             undo_stack: vec![],
             redo_stack: vec![],
@@ -310,14 +279,6 @@ impl Default for ClasseFacileApp {
             backups: Default::default(),
             pronote_grade: None,
             pronote_on_20: false,
-            edit_grade: None,
-            delete_grade_pending: None,
-            edit_grade_scores: vec![],
-            edit_grade_title: String::new(),
-            edit_grade_date: String::new(),
-            edit_grade_max: "20".into(),
-            edit_grade_period: "Trimestre 1".into(),
-            edit_grade_coefficient: "1".into(),
             gradebook_compact: false,
             new_class_name: String::new(),
             class_icon: "📘".into(),
@@ -370,7 +331,6 @@ impl Default for ClasseFacileApp {
             tab_draft: None,
             rubric_editor: None,
             show_rubrics: false,
-            grade_rubric: None,
             settings_open: false,
             student_erase_confirmed: false,
             notice: None,
@@ -534,6 +494,14 @@ impl ClasseFacileApp {
         }
     }
 
+    /// La classe affichée change (ou les données sont remplacées) : les
+    /// brouillons qui désignent une évaluation ou un élève par leur rang dans
+    /// l'ancienne classe sont abandonnés.
+    pub(crate) fn class_changed(&mut self) {
+        self.grades.forget_class();
+        self.pronote_grade = None;
+        self.rubric_eval = None;
+    }
     pub(crate) fn push_undo_snapshot(&mut self) {
         self.undo_stack.push(self.data.clone());
         if self.undo_stack.len() > 50 {
@@ -546,7 +514,12 @@ impl ClasseFacileApp {
             let period = self.portal_period();
             carry_portal_attempts(&self.data, &mut previous, &period);
             self.redo_stack.push(self.data.clone());
+            let same_class = (self.data.active_class, self.data.classes.len())
+                == (previous.active_class, previous.classes.len());
             self.data = previous;
+            if !same_class {
+                self.class_changed();
+            }
             save(&self.data);
             self.toast("Modification annulée.");
         }
@@ -556,7 +529,12 @@ impl ClasseFacileApp {
             let period = self.portal_period();
             carry_portal_attempts(&self.data, &mut next, &period);
             self.undo_stack.push(self.data.clone());
+            let same_class = (self.data.active_class, self.data.classes.len())
+                == (next.active_class, next.classes.len());
             self.data = next;
+            if !same_class {
+                self.class_changed();
+            }
             save(&self.data);
             self.toast("Modification rétablie.");
         }

@@ -45,24 +45,6 @@ pub(crate) fn parse_decimal(text: &str) -> Option<f32> {
         .filter(|value| value.is_finite())
 }
 
-/// Valide une colonne de notes saisies. Une case vide signifie « pas de note ».
-/// Renvoie le rang (0-based) de la première saisie invalide ou hors de `0..=max`.
-pub(crate) fn parse_scores(inputs: &[String], max: f32) -> Result<Vec<Option<f32>>, usize> {
-    inputs
-        .iter()
-        .enumerate()
-        .map(|(index, input)| {
-            if input.trim().is_empty() {
-                return Ok(None);
-            }
-            match parse_decimal(input) {
-                Some(score) if (0.0..=max).contains(&score) => Ok(Some(score)),
-                _ => Err(index),
-            }
-        })
-        .collect()
-}
-
 /// Moyenne sur 20 pondérée par les coefficients, à partir de triplets
 /// `(note, barème, coefficient)`. Les notes absentes et les évaluations dont le
 /// barème ou le coefficient n’est pas strictement positif sont ignorées.
@@ -93,19 +75,6 @@ mod tests {
         assert_eq!(parse_decimal("inf"), None);
         assert_eq!(parse_decimal("1O"), None);
         assert_eq!(parse_decimal(""), None);
-    }
-
-    #[test]
-    fn parse_scores_reports_first_invalid_row() {
-        let inputs = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(
-            parse_scores(&inputs(&["15", "", "0", "20"]), 20.0),
-            Ok(vec![Some(15.0), None, Some(0.0), Some(20.0)])
-        );
-        assert_eq!(parse_scores(&inputs(&["12", "25"]), 20.0), Err(1));
-        assert_eq!(parse_scores(&inputs(&["-1"]), 20.0), Err(0));
-        assert_eq!(parse_scores(&inputs(&["10", "1O"]), 20.0), Err(1));
-        assert_eq!(parse_scores(&inputs(&["NaN"]), 20.0), Err(0));
     }
 
     #[test]

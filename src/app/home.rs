@@ -49,6 +49,7 @@ impl ClasseFacileApp {
                                 self.push_undo_snapshot();
                                 self.data.classes.push(Classroom::new(name));
                                 self.data.active_class = self.data.classes.len() - 1;
+                                self.class_changed();
                                 save(&self.data);
                                 self.toast("Votre classe est prête !");
                             }
