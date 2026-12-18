@@ -13,12 +13,16 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - QCM créés ou importés avant la première ouverture du portail : ils partageaient le même identifiant ; ouvrir la fiche de l'un ouvrait celle des autres, et renommer l'un pouvait renommer un autre. Chaque QCM reçoit maintenant son identifiant dès sa création.
 - Bibliothèque : un prêt, une suppression de livre ou un dédoublement en deux jeux refusés (« plus aucun exemplaire », « encore prêté », « déjà leurs deux jeux ») effaçaient l'historique « Rétablir » : une modification qu'on venait d'annuler ne pouvait plus être rétablie. Une action refusée ne touche plus à l'historique.
 - « Remplacer depuis un JSON » : un fichier dont une seule question n'indiquait pas ses bonnes réponses ramenait toutes les questions à une bonne réponse unique. Le fichier est désormais vérifié comme à l'import (question par question, plusieurs QCM refusés), et la couverture du livre est conservée si le fichier n'en a pas.
+- Banque : des élèves choisis avec « Choisir des élèves » restaient choisis après un changement de classe ; « Gain pour 2 élève(s) » créditait alors, dans la banque de la nouvelle classe, des élèves de l'ancienne. La sélection, la fiche ouverte, le donateur, l'élève mystère et la case « Je confirme » de la remise à zéro sont désormais oubliés en changeant de classe, et un gain ne va qu'aux élèves de la classe affichée.
+- Banque : un don refusé (« Le porte-monnaie ne contient que 0 € ») ou un achat refusé effaçait l'historique « Rétablir ». Une action refusée ne touche plus à l'historique.
+- Banque : une frappe dans un champ (objectif, récompense, motif) moins de deux secondes après « Annuler » se fondait dans l'étape précédente ; le « Annuler » suivant défaisait aussi l'action d'avant (par exemple un euro collectif). Chaque champ forme maintenant sa propre étape, et une annulation en ouvre une nouvelle.
 
 ### Modifié
 
 - QCM & rallye : en changeant de classe, le dossier affiché revient à « Tous les QCM » et la fiche dépliée, l'aperçu ou le renommage en cours sont abandonnés ; le brouillon de QCM est conservé.
 - QCM & rallye : renommer un livre, changer son mélange ou remplacer ses questions met aussitôt à jour le portail élèves s'il est ouvert.
 - Bibliothèque : après un changement, un ajout ou une suppression de classe, le prêt propose de nouveau la classe active (les rangs des classes ont pu changer).
+- Réorganisation interne de la banque (code découpé en parties courtes, motifs, semaine et messages testés à part).
 - Réorganisation interne de la bibliothèque (code découpé en parties courtes, recherche, tri des prêts et enregistrement d'une fiche testés à part).
 - Réorganisation interne de l'écran QCM & rallye (code découpé en parties courtes, règles testées à part).
 

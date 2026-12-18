@@ -414,6 +414,7 @@ impl ClasseFacileApp {
         self.sheet.forget_class();
         self.rallye.forget_class();
         self.shelf.forget_class();
+        self.bank_ui.forget_class();
         self.pronote_grade = None;
         self.rubric_eval = None;
         // Un onglet propre à l'ancienne classe laisserait un tableau vide.

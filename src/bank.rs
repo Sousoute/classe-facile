@@ -369,6 +369,120 @@ impl Bank {
     }
 }
 
+impl Motive {
+    /// « +2 €   Entraide », « −1 €   Sans motif ».
+    pub(crate) fn text(&self) -> String {
+        let label = if self.label.is_empty() {
+            "Sans motif"
+        } else {
+            &self.label
+        };
+        if self.amount > 0 {
+            format!("+{} €   {label}", self.amount)
+        } else {
+            format!("−{} €   {label}", self.amount.unsigned_abs())
+        }
+    }
+}
+
+impl Safe {
+    /// Part de l'objectif atteinte, entre 0 et 1.
+    pub(crate) fn progress(&self) -> f32 {
+        if self.goal == 0 {
+            0.0
+        } else {
+            (self.total as f32 / self.goal as f32).min(1.0)
+        }
+    }
+
+    /// Ce qui manque pour atteindre l'objectif.
+    pub(crate) fn missing(&self) -> u32 {
+        self.goal.saturating_sub(self.total)
+    }
+}
+
+impl Entry {
+    /// Ligne de l'historique d'un élève : signe et libellé.
+    pub(crate) fn student_line(&self) -> (&'static str, String) {
+        let sign = match self.kind {
+            Kind::Gain => "+",
+            Kind::Retrait | Kind::Achat | Kind::Don => "−",
+            Kind::Coffre => "",
+        };
+        let text = match self.kind {
+            Kind::Achat => format!("Achat : {}", self.label),
+            Kind::Don => "Don au coffre".to_owned(),
+            _ if self.label.is_empty() => "Sans motif".to_owned(),
+            _ => self.label.clone(),
+        };
+        (sign, text)
+    }
+
+    /// Mouvement du coffre : sortie ? et libellé sans le « − » qui la marque.
+    pub(crate) fn safe_line(&self) -> (bool, &str) {
+        let out = self.kind == Kind::Coffre && self.label.starts_with('−');
+        (out, self.label.trim_start_matches("− "))
+    }
+}
+
+impl Bank {
+    /// Motifs de gain (ou de retrait), plus « sans motif » en dernier.
+    pub(crate) fn motive_choices(&self, gains: bool) -> Vec<Motive> {
+        let mut list: Vec<Motive> = self
+            .motives
+            .iter()
+            .filter(|m| m.amount != 0 && (m.amount > 0) == gains)
+            .cloned()
+            .collect();
+        list.push(Motive {
+            label: String::new(),
+            amount: if gains { 1 } else { -1 },
+        });
+        list
+    }
+
+    /// Derniers mouvements d'un élève, du plus récent au plus ancien.
+    pub(crate) fn student_history(&self, id: u64, limit: usize) -> Vec<&Entry> {
+        self.history
+            .iter()
+            .rev()
+            .filter(|e| e.student_id == Some(id))
+            .take(limit)
+            .collect()
+    }
+
+    /// Derniers mouvements des sortes données, du plus récent au plus ancien.
+    pub(crate) fn latest(&self, kinds: &[Kind], limit: usize) -> Vec<&Entry> {
+        self.history
+            .iter()
+            .rev()
+            .filter(|e| kinds.contains(&e.kind))
+            .take(limit)
+            .collect()
+    }
+}
+
+/// Lundi de la semaine du jour donné (le 1er janvier 1970 était un jeudi).
+pub(crate) fn week_start(day: &str) -> Option<String> {
+    parse_date(day).map(|d| crate::library::format_iso(d - (d + 3).rem_euclid(7)))
+}
+
+/// Message après un motif appliqué ; `moved` donne le mouvement réel de chacun.
+pub(crate) fn apply_message(who: &str, motive: &Motive, moved: &[(u64, i64)]) -> String {
+    let why = if motive.label.is_empty() {
+        String::new()
+    } else {
+        format!(" · {}", motive.label)
+    };
+    if motive.amount >= 0 {
+        format!("+{} € pour {who}{why}", motive.amount)
+    } else if let Some(&(_, taken)) = moved.iter().find(|m| m.1 != 0) {
+        format!("−{} € pour {who}{why}", taken.unsigned_abs())
+    } else {
+        format!("{who} n’a plus rien dans son porte-monnaie.")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -497,5 +611,110 @@ mod tests {
         let json = serde_json::to_string(&bank).unwrap();
         let back: Bank = serde_json::from_str(&json).unwrap();
         assert_eq!(back, bank);
+    }
+
+    #[test]
+    fn motifs_proposes_et_leur_texte() {
+        let bank = Bank {
+            motives: vec![
+                Motive {
+                    label: "Entraide".into(),
+                    amount: 2,
+                },
+                Motive {
+                    label: "Oubli".into(),
+                    amount: -1,
+                },
+                Motive {
+                    label: "Rien".into(),
+                    amount: 0,
+                },
+            ],
+            ..Bank::default()
+        };
+        let gains: Vec<String> = bank.motive_choices(true).iter().map(Motive::text).collect();
+        assert_eq!(gains, ["+2 €   Entraide", "+1 €   Sans motif"]);
+        let losses: Vec<String> = bank
+            .motive_choices(false)
+            .iter()
+            .map(Motive::text)
+            .collect();
+        assert_eq!(losses, ["−1 €   Oubli", "−1 €   Sans motif"]);
+    }
+
+    #[test]
+    fn semaine_commencant_le_lundi() {
+        // Le 7 décembre 2026 est un lundi, le 13 un dimanche.
+        assert_eq!(week_start("2026-12-07").as_deref(), Some("2026-12-07"));
+        assert_eq!(week_start("2026-12-13").as_deref(), Some("2026-12-07"));
+        assert_eq!(week_start("2026-12-10").as_deref(), Some("2026-12-07"));
+        assert_eq!(week_start("pas une date"), None);
+    }
+
+    #[test]
+    fn messages_apres_un_motif() {
+        let gain = Motive {
+            label: "Entraide".into(),
+            amount: 2,
+        };
+        assert_eq!(
+            apply_message("3 élèves", &gain, &[(1, 2), (2, 2), (3, 2)]),
+            "+2 € pour 3 élèves · Entraide"
+        );
+        let loss = Motive {
+            label: String::new(),
+            amount: -3,
+        };
+        assert_eq!(apply_message("Léa", &loss, &[(1, -1)]), "−1 € pour Léa");
+        assert_eq!(
+            apply_message("Léa", &loss, &[(1, 0)]),
+            "Léa n’a plus rien dans son porte-monnaie."
+        );
+    }
+
+    #[test]
+    fn lignes_d_historique_et_coffre() {
+        let mut bank = Bank::default();
+        bank.credit(&[1], 2, "", DAY);
+        bank.credit(&[2], 4, "Entraide", DAY);
+        bank.buy(1, 0, DAY).ok();
+        bank.donate(2, 1, DAY).unwrap();
+        bank.safe_change(3, "Euro collectif", DAY);
+        bank.safe_change(-2, "Retrait du coffre", DAY);
+        let lines: Vec<_> = bank
+            .student_history(2, 10)
+            .iter()
+            .map(|e| e.student_line())
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                ("−", "Don au coffre".to_owned()),
+                ("+", "Entraide".to_owned())
+            ]
+        );
+        assert_eq!(
+            bank.student_history(1, 10).last().unwrap().student_line(),
+            ("+", "Sans motif".to_owned())
+        );
+        let safe: Vec<_> = bank
+            .latest(&[Kind::Coffre, Kind::Don], 10)
+            .iter()
+            .map(|e| e.safe_line())
+            .collect();
+        assert_eq!(
+            safe,
+            [
+                (true, "Retrait du coffre"),
+                (false, "Euro collectif"),
+                (false, "Don au coffre")
+            ]
+        );
+        assert_eq!(bank.latest(&[Kind::Coffre, Kind::Don], 1).len(), 1);
+        assert_eq!(bank.safe.missing(), bank.safe.goal - 2);
+        bank.safe.total = 80;
+        assert_eq!((bank.safe.missing(), bank.safe.progress()), (0, 1.0));
+        bank.safe.goal = 0;
+        assert_eq!(bank.safe.progress(), 0.0);
     }
 }
