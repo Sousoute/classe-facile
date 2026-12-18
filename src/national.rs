@@ -198,6 +198,167 @@ pub(crate) fn school_year(today: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
+// Règles de l'écran
+// ---------------------------------------------------------------------------
+
+/// Les niveaux d'un domaine dans l'ordre des barres de la classe : à besoins,
+/// fragile, satisfaisant, puis « pas d'évaluation ».
+pub(crate) const BANDS: [Option<Level>; 4] = [
+    Some(Level::ABesoins),
+    Some(Level::Fragile),
+    Some(Level::Satisfaisant),
+    None,
+];
+
+/// Niveau d'un élève dans le domaine `index` de sa fiche.
+pub(crate) fn level_in(eval: &NationalEval, index: usize) -> Option<Level> {
+    eval.domains.get(index).and_then(|d| d.level)
+}
+
+/// Nombre d'élèves évalués par niveau dans un domaine, dans l'ordre de `BANDS`.
+pub(crate) fn band_counts(evals: &[&NationalEval], index: usize) -> [(Option<Level>, usize); 4] {
+    BANDS.map(|level| {
+        let n = evals.iter().filter(|e| level_in(e, index) == level).count();
+        (level, n)
+    })
+}
+
+/// Noms des domaines de la classe : ceux de la première fiche, ou ceux de la
+/// matière s'il n'y en a aucune.
+pub(crate) fn domain_names(evals: &[&NationalEval], subject: Subject) -> Vec<String> {
+    match evals.first() {
+        Some(e) => e.domains.iter().map(|d| d.name.clone()).collect(),
+        None => subject.domains().iter().map(|d| d.to_string()).collect(),
+    }
+}
+
+/// Modification d'un domaine depuis la fiche dessinée.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Change {
+    /// Clic dans la gélule : la longueur de la barre, qui donne le niveau.
+    Score(f32),
+    /// Niveau choisi dans la liste : la barre est gardée si elle y tombe déjà.
+    Level(Option<Level>),
+}
+
+impl Domain {
+    pub(crate) fn apply(&mut self, change: Change) {
+        match change {
+            Change::Score(score) => {
+                self.score = Some(score);
+                self.level = Some(Level::of_score(score, LIMITS));
+            }
+            Change::Level(level) => {
+                self.score = level.map(|l| match self.score {
+                    Some(s) if Level::of_score(s, LIMITS) == l => s,
+                    _ => l.middle(),
+                });
+                self.level = level;
+            }
+        }
+    }
+}
+
+/// Applique une modification au domaine `index` de la fiche la plus récente
+/// de la matière. Renvoie `false` si rien n'a changé.
+pub(crate) fn change_latest(
+    evals: &mut [NationalEval],
+    subject: Subject,
+    index: usize,
+    change: Change,
+) -> bool {
+    let Some(year) = latest(evals, subject).map(|e| e.year.clone()) else {
+        return false;
+    };
+    let Some(domain) = evals
+        .iter_mut()
+        .find(|e| e.subject == subject && e.year == year)
+        .and_then(|e| e.domains.get_mut(index))
+    else {
+        return false;
+    };
+    let before = domain.clone();
+    domain.apply(change);
+    *domain != before
+}
+
+impl PageReading {
+    /// Matière choisie à la main : les domaines lus gardent leurs niveaux et
+    /// prennent les noms de la matière ; s'ils ne correspondent pas en
+    /// nombre, la fiche repart vierge.
+    pub(crate) fn set_subject(&mut self, subject: Subject) {
+        self.subject = Some(subject);
+        let names = subject.domains();
+        if names.len() == self.domains.len() {
+            for (d, n) in self.domains.iter_mut().zip(names) {
+                d.name = n.to_string();
+            }
+        } else {
+            self.domains = NationalEval::blank(subject, "").domains;
+            self.doubtful.clear();
+        }
+    }
+
+    /// Une fiche lue mérite d'être enregistrée : une matière et au moins un
+    /// niveau lu.
+    pub(crate) fn readable(&self) -> bool {
+        self.subject.is_some() && self.domains.iter().any(|d| d.level.is_some())
+    }
+}
+
+/// Une fiche de l'import, telle que la vérification la voit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Pick {
+    pub(crate) include: bool,
+    pub(crate) student: Option<u64>,
+    pub(crate) subject: Option<Subject>,
+}
+
+impl Pick {
+    pub(crate) fn ready(&self) -> bool {
+        self.include && self.student.is_some() && self.subject.is_some()
+    }
+}
+
+/// Remarques sous une fiche lue : problème de lecture, doutes, élève ou
+/// matière à choisir, doublon dans l'import, résultats déjà saisis.
+pub(crate) fn import_notes(
+    reading: &PageReading,
+    pick: Pick,
+    all: &[Pick],
+    existing: &[(u64, Subject)],
+) -> Vec<String> {
+    let mut notes = Vec::new();
+    if let Some(problem) = &reading.problem {
+        notes.push(format!("Lecture : {problem}."));
+    }
+    if !reading.doubtful.is_empty() {
+        notes.push("« ? » : barre tout près d’une limite, vérifiez le symbole.".into());
+    }
+    if pick.include {
+        match (pick.student, pick.subject) {
+            (None, _) => notes.push("Élève non reconnu : choisissez-le.".into()),
+            (_, None) => notes.push("Matière non reconnue : choisissez-la.".into()),
+            (Some(id), Some(s)) => {
+                let twice = all
+                    .iter()
+                    .filter(|p| p.include && p.student == Some(id) && p.subject == Some(s))
+                    .count();
+                if twice > 1 {
+                    notes.push(
+                        "Deux fiches de la même matière pour cet élève : la dernière l’emporte."
+                            .into(),
+                    );
+                } else if existing.contains(&(id, s)) {
+                    notes.push("Remplacera les résultats déjà saisis.".into());
+                }
+            }
+        }
+    }
+    notes
+}
+
+// ---------------------------------------------------------------------------
 // Lecture d'une fiche
 // ---------------------------------------------------------------------------
 
@@ -820,5 +981,125 @@ mod tests {
             latest(&evals, Subject::Maths).unwrap().domains[0].level,
             Some(Level::Fragile)
         );
+    }
+
+    #[test]
+    fn niveaux_de_la_classe_par_domaine() {
+        let mut a = NationalEval::blank(Subject::Maths, "2026-2027");
+        a.domains[0].level = Some(Level::Fragile);
+        let mut b = a.clone();
+        b.domains[0].level = Some(Level::Satisfaisant);
+        let c = NationalEval::blank(Subject::Maths, "2026-2027");
+        let evals = [&a, &b, &c];
+        assert_eq!(
+            band_counts(&evals, 0),
+            [
+                (Some(Level::ABesoins), 0),
+                (Some(Level::Fragile), 1),
+                (Some(Level::Satisfaisant), 1),
+                (None, 1)
+            ]
+        );
+        assert_eq!(level_in(&a, 99), None);
+        assert_eq!(domain_names(&evals, Subject::Maths)[0], "Automatismes");
+        assert_eq!(domain_names(&[], Subject::Francais).len(), 6);
+    }
+
+    #[test]
+    fn corriger_une_barre_ou_un_niveau() {
+        let mut evals = vec![
+            NationalEval::blank(Subject::Maths, "2025-2026"),
+            NationalEval::blank(Subject::Maths, "2026-2027"),
+        ];
+        assert!(change_latest(
+            &mut evals,
+            Subject::Maths,
+            1,
+            Change::Score(0.25)
+        ));
+        let d = &evals[1].domains[1];
+        assert_eq!((d.score, d.level), (Some(0.25), Some(Level::Fragile)));
+        assert_eq!(evals[0].domains[1].level, None, "l'année passée reste");
+        // Même niveau : la barre est gardée ; autre niveau : milieu de la zone.
+        assert!(!change_latest(
+            &mut evals,
+            Subject::Maths,
+            1,
+            Change::Level(Some(Level::Fragile))
+        ));
+        assert_eq!(evals[1].domains[1].score, Some(0.25));
+        assert!(change_latest(
+            &mut evals,
+            Subject::Maths,
+            1,
+            Change::Level(Some(Level::Satisfaisant))
+        ));
+        assert_eq!(
+            evals[1].domains[1].score,
+            Some(Level::Satisfaisant.middle())
+        );
+        assert!(change_latest(
+            &mut evals,
+            Subject::Maths,
+            1,
+            Change::Level(None)
+        ));
+        assert_eq!(evals[1].domains[1].score, None);
+        assert!(!change_latest(
+            &mut evals,
+            Subject::Francais,
+            0,
+            Change::Score(0.5)
+        ));
+        assert!(!change_latest(
+            &mut evals,
+            Subject::Maths,
+            40,
+            Change::Score(0.5)
+        ));
+    }
+
+    #[test]
+    fn verification_d_un_import() {
+        let mut reading = PageReading {
+            page: 1,
+            domains: NationalEval::blank(Subject::Maths, "").domains,
+            ..Default::default()
+        };
+        assert!(!reading.readable());
+        reading.domains[2].level = Some(Level::ABesoins);
+        reading.set_subject(Subject::Maths);
+        assert!(reading.readable());
+        assert_eq!(reading.domains[2].level, Some(Level::ABesoins));
+        reading.doubtful = vec![2];
+        reading.set_subject(Subject::Francais);
+        assert_eq!(reading.domains.len(), 6);
+        assert!(reading.doubtful.is_empty() && !reading.readable());
+
+        let pick = |student, subject| Pick {
+            include: true,
+            student,
+            subject,
+        };
+        let one = pick(Some(1), Some(Subject::Maths));
+        assert_eq!(
+            import_notes(&reading, pick(None, None), &[], &[]),
+            ["Élève non reconnu : choisissez-le."]
+        );
+        assert_eq!(
+            import_notes(&reading, pick(Some(1), None), &[], &[]),
+            ["Matière non reconnue : choisissez-la."]
+        );
+        assert!(import_notes(&reading, one, &[one, one], &[])[0].starts_with("Deux fiches"));
+        assert_eq!(
+            import_notes(&reading, one, &[one], &[(1, Subject::Maths)]),
+            ["Remplacera les résultats déjà saisis."]
+        );
+        let off = Pick {
+            include: false,
+            ..one
+        };
+        assert!(import_notes(&reading, off, &[off], &[(1, Subject::Maths)]).is_empty());
+        assert!(one.ready() && !off.ready() && !pick(Some(1), None).ready());
     }
 }

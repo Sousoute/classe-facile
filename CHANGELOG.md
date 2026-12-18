@@ -18,6 +18,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Banque : une frappe dans un champ (objectif, récompense, motif) moins de deux secondes après « Annuler » se fondait dans l'étape précédente ; le « Annuler » suivant défaisait aussi l'action d'avant (par exemple un euro collectif). Chaque champ forme maintenant sa propre étape, et une annulation en ouvre une nouvelle.
 - Réunion parents : une correction de bulletin ouverte restait affichée après un changement de classe, sous un autre élève ; « Enregistrer » annonçait « Bulletin enregistré » sans rien enregistrer. La saisie ne s'affiche plus que sous son propre élève, elle se ferme si son bulletin est retiré, et un bulletin disparu est signalé au lieu d'un faux succès.
 - Réunion parents : sur l'araignée, les noms de matières longs (« Arts plast. ») étaient rognés par le bord du graphique. Le graphique leur laisse la place.
+- Réunion parents : la fiche des évaluations nationales débordait à droite de la carte (barres coupées) et « À besoins » chevauchait « Fragile ». La fiche se resserre dans la place disponible, avec les noms courts des domaines (« Oral », « Écrit »…, nom complet au survol).
 
 ### Modifié
 
@@ -26,6 +27,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Bibliothèque : après un changement, un ajout ou une suppression de classe, le prêt propose de nouveau la classe active (les rangs des classes ont pu changer).
 - Réunion parents : « Afficher mon commentaire privé » vaut pour l'élève affiché seulement, comme « Afficher aussi les retraits » : en passant à l'élève suivant, devant ses parents, son commentaire est de nouveau masqué.
 - Réunion parents : un bulletin joint dont le nom de fichier indique un autre trimestre (« …_T3.pdf » rangé au Trimestre 1) est signalé.
+- Évaluations nationales : en changeant de classe, le groupe affiché, la fiche ouverte et un import en cours de vérification sont abandonnés (les élèves de l'import ont été reconnus dans l'autre classe) ; la matière choisie reste. Choisir dans une fiche le niveau qu'elle a déjà ne crée plus d'étape « Annuler » vide.
+- Réorganisation interne de l'écran Évaluations nationales (code découpé en parties courtes ; groupes, corrections de fiche et vérification de l'import testés à part).
 - Réorganisation interne de l'écran Réunion parents (code découpé en parties courtes, saisie d'un bulletin, évolutions et moyennes du carnet testées à part).
 - Réorganisation interne de la banque (code découpé en parties courtes, motifs, semaine et messages testés à part).
 - Réorganisation interne de la bibliothèque (code découpé en parties courtes, recherche, tri des prêts et enregistrement d'une fiche testés à part).
