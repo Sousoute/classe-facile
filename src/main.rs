@@ -11,6 +11,7 @@ mod bulletin;
 mod cards_pdf;
 mod desktop;
 mod export;
+mod fluency;
 mod grading;
 mod icons;
 mod library;

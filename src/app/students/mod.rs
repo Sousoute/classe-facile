@@ -109,6 +109,7 @@ fn save_student(
                 lsu: draft.lsu.clone(),
                 bulletins: draft.bulletins.clone(),
                 national: Vec::new(),
+                fluency: Vec::new(),
             });
             Ok(true)
         }

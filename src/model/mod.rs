@@ -42,6 +42,9 @@ pub(crate) struct Data {
     /// Modèles de grilles d'évaluation, communs à toutes les classes.
     #[serde(default = "crate::rubric::default_rubrics")]
     pub(crate) rubrics: Vec<crate::rubric::Rubric>,
+    /// Textes de fluence de lecture, communs à toutes les classes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) fluency_texts: Vec<crate::fluency::FluencyText>,
     /// Ordre des élèves dans toutes les classes.
     #[serde(default)]
     pub(crate) student_order: StudentOrder,
@@ -163,6 +166,9 @@ pub(crate) struct Student {
     /// Évaluations nationales (début de 6e) : français et mathématiques.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) national: Vec<crate::national::NationalEval>,
+    /// Fluence de lecture : une passation par trimestre.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) fluency: Vec<crate::fluency::Run>,
 }
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
 pub(crate) struct LsuFile {
@@ -265,6 +271,7 @@ impl Default for Data {
             welcome_text: default_welcome(),
             library: Default::default(),
             rubrics: crate::rubric::default_rubrics(),
+            fluency_texts: Vec::new(),
             student_order: StudentOrder::Added,
             dark_theme: false,
             accent: 0,

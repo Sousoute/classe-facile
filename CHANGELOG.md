@@ -7,6 +7,18 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Fluence de lecture (menu « Suivi ») : un score de mots correctement lus en une minute, une passation par trimestre.
+  - Textes : importez un PDF (le texte est extrait, les mots coupés en fin de ligne sont recollés, le titre est proposé) ou collez le texte, puis relisez-le. Les textes servent à toutes vos classes ; par défaut, la classe reprend le texte qu'elle a déjà lu ce trimestre, et un avertissement signale les élèves qui en ont lu un autre.
+  - Passation : chronomètre d'une minute (arrêt seul, sonnerie si le son du minuteur est activé, ou « Arrêter : texte fini »). Vous touchez les mots mal lus pendant la lecture, puis le dernier mot lu. Le score s'affiche aussitôt : mots lus, erreurs, mots correctement lus par minute et précision. Un score invraisemblable (plus de 250 mots/min) est signalé. Enfin, « Élève suivant » passe au premier élève sans score pour ce trimestre.
+  - Tableau de la classe : T1, T2, T3 et médiane par trimestre ; le détail et les mots mal lus s'affichent au survol.
+  - Réunion parents : sous le graphique araignée, les scores de l'élève par trimestre face à la médiane de la classe, avec la progression depuis le premier score et les mots mal lus à la dernière passation.
+
+### Modifié
+
+- Barre latérale : sur un écran bas (portable de 768 px), les entrées se resserrent pour que « Réunion parents » ne passe plus sous « Paramètres ».
+
 ## [1.28.2] - 2026-12-18
 
 ### Corrigé

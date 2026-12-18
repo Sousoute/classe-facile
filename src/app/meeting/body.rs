@@ -92,6 +92,7 @@ impl ClasseFacileApp {
                     } else {
                         paint_radar(ui, chart - 40.0, &axes, &series);
                     }
+                    this.meeting_fluency(ui, student_id);
                     this.meeting_synthesis(ui, student_id, bulletins);
                 });
             });
