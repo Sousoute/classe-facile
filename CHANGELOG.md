@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.28.2] - 2026-12-18
+
 ### Corrigé
 
 - Élèves : une fiche ouverte avec « Modifier » restait ouverte quand « Annuler » ramenait dans une autre classe ; « Enregistrer l'élève » écrasait alors l'élève de même rang dans cette classe (nom, photo, commentaire, LSU et bulletins d'un autre élève). De même, une suppression en attente de confirmation (« Supprimer définitivement ») visait, après ce même « Annuler », l'élève de même rang de l'autre classe ; l'effacement des données personnelles (Paramètres) reposait sur le même rang. La fiche et les confirmations désignent maintenant l'élève par son identifiant et se ferment au changement de classe ; une fiche dont l'élève a été supprimé entre-temps refuse de s'enregistrer.
@@ -596,6 +598,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.28.2]: https://github.com/Sousoute/classe-facile/compare/v1.28.1...v1.28.2
 [1.28.1]: https://github.com/Sousoute/classe-facile/compare/v1.28.0...v1.28.1
 [1.28.0]: https://github.com/Sousoute/classe-facile/compare/v1.27.2...v1.28.0
 [1.27.2]: https://github.com/Sousoute/classe-facile/compare/v1.27.1...v1.27.2

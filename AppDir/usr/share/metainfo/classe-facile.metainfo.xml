@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.28.2" date="2026-12-18">
+      <description><p>Corrections : après « Annuler » qui change de classe, une fiche élève ouverte ou une suppression en attente ne touche plus l’élève de même rang dans l’autre classe ; une grille d’évaluation n’en écrase plus une autre.</p></description>
+    </release>
     <release version="1.28.1" date="2026-12-18">
       <description><p>Carnet de notes : le champ du nom d’onglet prend le curseur dès qu’il s’ouvre ; en renommage, la frappe remplace l’ancien nom ; Échap ferme le champ.</p></description>
     </release>
