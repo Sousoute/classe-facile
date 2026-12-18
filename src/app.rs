@@ -30,6 +30,7 @@ mod rubrics;
 mod seating;
 mod settings;
 mod students;
+mod textures;
 mod timer;
 mod transfer;
 mod widgets;
@@ -182,10 +183,7 @@ pub(crate) struct ClasseFacileApp {
     class_edit_name: String,
     class_delete_pending: Option<String>,
     qr_texture: Option<egui::TextureHandle>,
-    seating_drag: Option<seating::SeatDrag>,
-    seating_mode: seating::SeatMode,
-    /// Élève choisi d'un clic, à poser d'un second clic sur un bureau.
-    seating_pick: Option<u64>,
+    seating: seating::Seating,
     library_tab: library::LibraryTab,
     library_search: String,
     /// Livre dont la fiche est ouverte.
@@ -229,11 +227,6 @@ pub(crate) struct ClasseFacileApp {
     show_rubrics: bool,
     /// Grille choisie pour la nouvelle évaluation (None : saisie des notes).
     grade_rubric: Option<usize>,
-    /// Salle en colonnes : (colonnes de tables doubles, rangs).
-    seating_grid: (u8, u8),
-    /// Champ « Nom de ce plan » : (plan concerné, texte en cours de saisie).
-    seating_rename: Option<(usize, String)>,
-    plan_name: String,
     settings_open: bool,
     student_erase_confirmed: bool,
     notice: Option<String>,
@@ -349,9 +342,7 @@ impl Default for ClasseFacileApp {
             class_edit_name: String::new(),
             class_delete_pending: None,
             qr_texture: None,
-            seating_drag: None,
-            seating_mode: seating::SeatMode::Students,
-            seating_pick: None,
+            seating: Default::default(),
             library_tab: Default::default(),
             library_search: String::new(),
             library_book: None,
@@ -380,9 +371,6 @@ impl Default for ClasseFacileApp {
             rubric_editor: None,
             show_rubrics: false,
             grade_rubric: None,
-            seating_grid: (3, 5),
-            seating_rename: None,
-            plan_name: String::new(),
             settings_open: false,
             student_erase_confirmed: false,
             notice: None,

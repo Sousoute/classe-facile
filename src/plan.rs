@@ -357,6 +357,149 @@ pub(crate) fn fill(plan: &mut SeatingPlan, students_in_order: &[u64]) -> usize {
     waiting.count()
 }
 
+/// Pose un bureau (vide si `student_id` vaut 0) et rend son identifiant.
+/// Un élève déjà assis ailleurs quitte son ancien bureau.
+pub(crate) fn add_desk(
+    plan: &mut SeatingPlan,
+    x: f32,
+    y: f32,
+    student_id: u64,
+    next_desk_id: &mut u64,
+) -> u64 {
+    if student_id != 0 {
+        unseat(plan, student_id);
+    }
+    let id = *next_desk_id;
+    *next_desk_id += 1;
+    plan.desk_positions.push(DeskPosition {
+        id,
+        student_id,
+        x,
+        y,
+    });
+    plan.desk_positions_initialized = true;
+    id
+}
+
+/// Retire un bureau ; l'élève qui y était assis redevient « à placer ».
+pub(crate) fn remove_desk(plan: &mut SeatingPlan, desk_id: u64) {
+    plan.desk_positions.retain(|d| d.id != desk_id);
+}
+
+/// Libère tous les bureaux.
+pub(crate) fn clear_students(plan: &mut SeatingPlan) {
+    for desk in &mut plan.desk_positions {
+        desk.student_id = 0;
+    }
+}
+
+/// Déplace un bureau (position déjà aimantée et ramenée dans la salle).
+pub(crate) fn move_desk(plan: &mut SeatingPlan, desk_id: u64, x: f32, y: f32) {
+    if let Some(desk) = plan.desk_positions.iter_mut().find(|d| d.id == desk_id) {
+        (desk.x, desk.y) = (x, y);
+        plan.desk_positions_initialized = true;
+    }
+}
+
+/// Fait passer un bureau au-dessus des autres (dessiné en dernier).
+pub(crate) fn bring_to_front(plan: &mut SeatingPlan, desk_id: u64) {
+    if let Some(index) = plan.desk_positions.iter().position(|d| d.id == desk_id) {
+        let desk = plan.desk_positions.remove(index);
+        plan.desk_positions.push(desk);
+    }
+}
+
+/// Change la taille des bureaux et ramène dans la salle ceux qui en sortiraient.
+pub(crate) fn rescale(plan: &mut SeatingPlan, size: f32) {
+    plan.desk_scale = Some(size);
+    for desk in &mut plan.desk_positions {
+        (desk.x, desk.y) = clamp(desk.x, desk.y, size);
+    }
+}
+
+/// Copie d'un plan sous un autre nom, avec de nouveaux identifiants de bureaux,
+/// avec ou sans les élèves.
+pub(crate) fn copy_plan(
+    plan: &SeatingPlan,
+    name: &str,
+    keep_students: bool,
+    next_desk_id: &mut u64,
+) -> SeatingPlan {
+    let mut copy = plan.clone();
+    copy.name = name.to_owned();
+    // Sinon, au prochain démarrage, la migration y remettrait toute la classe
+    // en rangées.
+    copy.desk_positions_initialized = true;
+    for desk in &mut copy.desk_positions {
+        desk.id = *next_desk_id;
+        *next_desk_id += 1;
+        if !keep_students {
+            desk.student_id = 0;
+        }
+    }
+    copy
+}
+
+/// Bureau visé par un élève lâché au point `pointer` (coordonnées normalisées) :
+/// celui qui est sous le pointeur (le plus haut s'ils se chevauchent), sinon le
+/// plus proche à moins de `reach_px` pixels. `room_px` : taille de la salle à
+/// l'écran, pour mesurer les distances en pixels.
+pub(crate) fn drop_target(
+    desks: &[DeskPosition],
+    pointer: (f32, f32),
+    scale: f32,
+    room_px: (f32, f32),
+    reach_px: f32,
+) -> Option<u64> {
+    let (w, h) = desk_size(scale);
+    let distance = |d: &DeskPosition| {
+        let dx = (d.x - pointer.0).max(pointer.0 - (d.x + w)).max(0.0) * room_px.0;
+        let dy = (d.y - pointer.1).max(pointer.1 - (d.y + h)).max(0.0) * room_px.1;
+        (dx * dx + dy * dy).sqrt()
+    };
+    desks
+        .iter()
+        .rev()
+        .find(|d| distance(d) == 0.0)
+        .or_else(|| {
+            desks
+                .iter()
+                .map(|d| (d, distance(d)))
+                .filter(|(_, dist)| *dist <= reach_px)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(d, _)| d)
+        })
+        .map(|d| d.id)
+}
+
+/// Ce que produit un élève lâché.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Drop {
+    /// Il s'assoit à ce bureau (échange si un élève y était).
+    Seat(u64),
+    /// Il retourne dans la liste « À placer ».
+    Unseat,
+    /// Venu de la liste et lâché sur le sol : un bureau apparaît pour lui.
+    NewDesk,
+    /// Rien ne change : venu d'un bureau et lâché dans le vide, il y retourne.
+    Stay,
+}
+
+pub(crate) fn resolve_drop(
+    from_desk: Option<u64>,
+    target: Option<u64>,
+    over_list: bool,
+    in_room: bool,
+) -> Drop {
+    match target {
+        Some(desk) if from_desk == Some(desk) => Drop::Stay,
+        Some(desk) => Drop::Seat(desk),
+        None if over_list && from_desk.is_some() => Drop::Unseat,
+        None if !over_list && in_room && from_desk.is_none() => Drop::NewDesk,
+        None => Drop::Stay,
+    }
+}
+
 /// Mélange de Fisher-Yates avec l'aléa du système.
 pub(crate) fn shuffle(ids: &mut [u64]) {
     for i in (1..ids.len()).rev() {
@@ -500,5 +643,90 @@ mod tests {
         let (w, _) = desk_size(1.0);
         let (x, y) = snap(0.3 + w + 0.005, 0.405, &[(0.3, 0.4)], 1.0);
         assert!((x - (0.3 + w)).abs() < 1e-6 && (y - 0.4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn ajouter_retirer_vider_deplacer() {
+        let mut plan = plan_with(&[(1, 10, 0.1, 0.2), (2, 11, 0.3, 0.2)]);
+        let mut next = 3;
+        // Un élève assis qui reçoit un nouveau bureau quitte l'ancien.
+        let id = add_desk(&mut plan, 0.6, 0.5, 10, &mut next);
+        assert_eq!((id, next), (3, 4));
+        assert_eq!(plan.desk_positions[0].student_id, 0);
+        assert_eq!(plan.desk_positions[2].student_id, 10);
+        remove_desk(&mut plan, 2);
+        assert_eq!(plan.desk_positions.len(), 2);
+        assert!(plan.desk_positions.iter().all(|d| d.student_id != 11));
+        move_desk(&mut plan, 1, 0.4, 0.4);
+        bring_to_front(&mut plan, 1);
+        let last = plan.desk_positions.last().unwrap();
+        assert_eq!((last.id, last.x, last.y), (1, 0.4, 0.4));
+        clear_students(&mut plan);
+        assert!(plan.desk_positions.iter().all(|d| d.student_id == 0));
+    }
+
+    #[test]
+    fn copie_avec_ou_sans_eleves_et_nouveaux_identifiants() {
+        let plan = plan_with(&[(1, 10, 0.1, 0.2), (2, 11, 0.3, 0.2)]);
+        let mut next = 7;
+        let with = copy_plan(&plan, "Octobre", true, &mut next);
+        let without = copy_plan(&plan, "Vide", false, &mut next);
+        assert_eq!(with.name, "Octobre");
+        assert!(with.desk_positions_initialized);
+        let ids: Vec<u64> = with
+            .desk_positions
+            .iter()
+            .chain(&without.desk_positions)
+            .map(|d| d.id)
+            .collect();
+        assert_eq!(ids, [7, 8, 9, 10]);
+        assert_eq!(with.desk_positions[1].student_id, 11);
+        assert!(without.desk_positions.iter().all(|d| d.student_id == 0));
+    }
+
+    #[test]
+    fn rescale_ramene_les_bureaux_dans_la_salle() {
+        let mut plan = plan_with(&[(1, 0, 0.94, 0.95)]);
+        rescale(&mut plan, 1.3);
+        let desk = plan.desk_positions[0];
+        assert!(inside(&desk, 1.3));
+        assert_eq!(plan.desk_scale, Some(1.3));
+    }
+
+    #[test]
+    fn eleve_lache_pres_d_un_bureau() {
+        // Salle de 1000 × 600 px : un bureau (échelle 1) fait 105 × 66 px.
+        let room = (1000.0, 600.0);
+        let plan = plan_with(&[(1, 0, 0.10, 0.20), (2, 0, 0.30, 0.20)]);
+        let desks = &plan.desk_positions;
+        // Sur le bureau.
+        assert_eq!(drop_target(desks, (0.15, 0.25), 1.0, room, 26.0), Some(1));
+        // Dans l'allée, à 15 px du bord droit du bureau 1 (x = 0.205 + 0.015).
+        assert_eq!(drop_target(desks, (0.22, 0.25), 1.0, room, 26.0), Some(1));
+        // Plus près du bureau 2 (5 px).
+        assert_eq!(drop_target(desks, (0.295, 0.25), 1.0, room, 26.0), Some(2));
+        // Trop loin de tout.
+        assert_eq!(drop_target(desks, (0.7, 0.8), 1.0, room, 26.0), None);
+        // Deux bureaux superposés : celui du dessus (le dernier) l'emporte.
+        let stacked = plan_with(&[(1, 0, 0.1, 0.2), (2, 0, 0.1, 0.2)]);
+        assert_eq!(
+            drop_target(&stacked.desk_positions, (0.15, 0.25), 1.0, room, 26.0),
+            Some(2)
+        );
+    }
+
+    #[test]
+    fn issue_d_un_glisser_deposer() {
+        // Le bug du bureau en double : venu d'un bureau, lâché dans le vide de
+        // la salle, l'élève retourne à sa place sans créer de bureau.
+        assert_eq!(resolve_drop(Some(1), None, false, true), Drop::Stay);
+        assert_eq!(resolve_drop(None, None, false, true), Drop::NewDesk);
+        assert_eq!(resolve_drop(Some(1), Some(2), false, true), Drop::Seat(2));
+        assert_eq!(resolve_drop(None, Some(2), false, true), Drop::Seat(2));
+        assert_eq!(resolve_drop(Some(1), Some(1), false, true), Drop::Stay);
+        assert_eq!(resolve_drop(Some(1), None, true, false), Drop::Unseat);
+        assert_eq!(resolve_drop(None, None, true, false), Drop::Stay);
+        // Hors de la salle et de la liste : rien.
+        assert_eq!(resolve_drop(None, None, false, false), Drop::Stay);
     }
 }
