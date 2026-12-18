@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.28.1" date="2026-12-18">
+      <description><p>Carnet de notes : le champ du nom d’onglet prend le curseur dès qu’il s’ouvre ; en renommage, la frappe remplace l’ancien nom ; Échap ferme le champ.</p></description>
+    </release>
     <release version="1.28.0" date="2026-12-18">
       <description><p>Corrections : une réponse au portail n’efface plus les notes saisies à la main dans la colonne du rallye ; banque, réunion parents, QCM et bibliothèque ne mélangent plus les classes ; une action refusée n’efface plus « Rétablir ».</p></description>
     </release>
