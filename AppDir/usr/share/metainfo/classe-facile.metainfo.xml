@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.27.1" date="2026-12-18">
+      <description><p>Réorganisation interne du plan de classe, sans changement visible.</p></description>
+    </release>
     <release version="1.27.0" date="2026-12-17">
       <description><p>Sauvegardes quotidiennes sur 30 jours avec retour à un jour précédent, copie quotidienne vers une clé USB ou un dossier synchronisé, écriture plus sûre en cas de coupure, protection entre versions différentes.</p></description>
     </release>

@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.27.1] - 2026-12-18
+
 ### Modifié
 
 - Réorganisation interne du plan de classe (code découpé en parties courtes, règles de placement testées à part), sans changement visible.
@@ -530,6 +532,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.27.1]: https://github.com/Sousoute/classe-facile/compare/v1.27.0...v1.27.1
 [1.27.0]: https://github.com/Sousoute/classe-facile/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/Sousoute/classe-facile/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/Sousoute/classe-facile/compare/v1.24.1...v1.25.0
