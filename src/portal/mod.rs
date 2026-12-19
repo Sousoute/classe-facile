@@ -3,6 +3,7 @@
 //! (classe, nom, code personnel), choisit un QCM et sa note part au carnet.
 //!
 //! La logique ([`PortalState`]) est séparée du transport HTTP pour être testée.
+use crate::diagnostic::{Task, TaskKind, TaskResult};
 use crate::model::{Data, PortalAttempt, Quiz, normalize_access_code};
 use crate::server::{PublicQuiz, grade_submission, public_quiz, student_token};
 use serde::Serialize;
@@ -12,9 +13,11 @@ use std::{
 };
 
 mod attempt;
+mod diagnostic;
 mod http;
 
 use attempt::OpenAttempt;
+pub(crate) use diagnostic::parse_kind;
 pub(crate) use http::{PortalHandle, start};
 
 const SESSION_LIFETIME: Duration = Duration::from_secs(3 * 3600);
@@ -35,6 +38,10 @@ pub(crate) struct PortalClass {
     /// (id, « Prénom Nom », code personnel)
     pub(crate) students: Vec<(u64, String, String)>,
     pub(crate) quizzes: Vec<Quiz>,
+    /// Épreuves diagnostiques ouvertes à la classe (prêtes seulement).
+    pub(crate) diagnostic: Vec<Task>,
+    /// Copies déjà rangées : (élève, épreuve).
+    pub(crate) diagnostic_done: HashSet<(u64, TaskKind)>,
 }
 impl PortalSnapshot {
     pub(crate) fn from_data(data: &Data) -> Self {
@@ -68,11 +75,29 @@ impl PortalSnapshot {
                                 ..q.clone()
                             })
                             .collect(),
+                        diagnostic: data
+                            .diagnostic
+                            .iter()
+                            .filter(|t| class.diagnostic_open.contains(&t.kind) && t.ready())
+                            .cloned()
+                            .collect(),
+                        diagnostic_done: class
+                            .students
+                            .iter()
+                            .flat_map(|s| s.diagnostic.iter().map(|r| (s.id, r.kind)))
+                            .collect(),
                     }
                 })
                 .collect(),
         }
     }
+}
+
+/// Ce que le portail transmet à l'application.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum PortalEvent {
+    Quiz(PortalSubmission),
+    Diagnostic { student_id: u64, result: TaskResult },
 }
 
 /// Une réponse validée par le portail, à enregistrer dans les données.
@@ -114,6 +139,8 @@ pub(crate) struct Dashboard {
     name: String,
     class: String,
     quizzes: Vec<QuizView>,
+    /// Épreuves diagnostiques qui restent à passer.
+    diagnostic: usize,
 }
 /// Une question envoyée à l’élève, avec le temps qu’il lui reste.
 #[derive(Serialize, Debug, PartialEq)]
@@ -169,6 +196,8 @@ pub(crate) struct PortalState {
     snapshot: PortalSnapshot,
     /// Tentatives envoyées à l'application mais pas encore visibles dans `snapshot`.
     pending: HashSet<(u64, u64)>,
+    /// Copies diagnostiques envoyées mais pas encore dans `snapshot`.
+    diag_pending: HashSet<(u64, TaskKind)>,
     sessions: HashMap<String, (u64, Instant)>,
     /// jeton de tentative → tentative en cours
     open_attempts: HashMap<String, OpenAttempt>,
@@ -198,6 +227,12 @@ impl PortalState {
                 .flat_map(|c| &c.quizzes)
                 .any(|q| q.id == *quiz && q.attempt_of(*student).is_some())
         });
+        self.diag_pending.retain(|key| {
+            !snapshot
+                .classes
+                .iter()
+                .any(|c| c.diagnostic_done.contains(key))
+        });
     }
 
     /// L'enseignant autorise une nouvelle tentative.
@@ -225,7 +260,9 @@ impl PortalState {
             .classes
             .iter()
             .enumerate()
-            .filter(|(_, c)| !c.quizzes.is_empty() && !c.students.is_empty())
+            .filter(|(_, c)| {
+                (!c.quizzes.is_empty() || !c.diagnostic.is_empty()) && !c.students.is_empty()
+            })
             .map(|(id, c)| ClassView {
                 id,
                 name: c.name.clone(),
@@ -336,11 +373,17 @@ impl PortalState {
             })
             .collect::<Vec<_>>();
         quizzes.sort_by_key(|q| q.title.to_lowercase());
+        let diagnostic = class
+            .diagnostic
+            .iter()
+            .filter(|t| !self.diag_done(class, student_id, t.kind))
+            .count();
         Ok(Dashboard {
             token: token.to_owned(),
             name,
             class: class.name.clone(),
             quizzes,
+            diagnostic,
         })
     }
 

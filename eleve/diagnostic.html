@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15302A">
+<title>Évaluation de début de 6e — Classe Facile</title>
+<style>
+/* Même direction que le portail ; aucune police distante (réseau du collège). */
+:root{--chalk:#15302A;--chalk2:#1F4A40;--slot:#2C4A43;--gold:#E8C547;--gold2:#F3DA7E;--paper:#F2F4F1;--ink:#15201C;--muted:#55625D;--line:#DDE3DE;--soft:#B9CCC4;--red:#A8322B;--green:#2E7D57;
+  --title:"Avenir Next","Segoe UI Variable Display","Segoe UI",Ubuntu,Cantarell,system-ui,sans-serif;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;color:var(--ink);background:var(--paper);font-size:17px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--paper)}
+button{font:inherit;cursor:pointer}a{color:var(--gold)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hd{background:var(--chalk);color:#EEF4F1}
+.hd-in,.main{max-width:820px;margin:0 auto;padding:20px}
+.wide-page .hd-in,.wide-page .main{max-width:1180px}
+.hd-in{display:flex;flex-direction:column;gap:12px;padding-bottom:22px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-family:var(--title);font-weight:700;color:var(--gold)}
+.bar a{font-size:15px}
+h1{margin:0;font-family:var(--title);font-size:26px;line-height:1.2;font-weight:700}
+h2{margin:0 0 10px;font-family:var(--title);font-size:21px}
+.sub{margin:0;font-size:15px;color:var(--soft)}
+.segs{display:flex;gap:4px}.segs span{flex:1;height:8px;border-radius:3px;background:var(--slot)}.segs .on{background:var(--gold)}.segs .here{background:#EEF4F1}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:14px}
+.hint{color:var(--muted);margin:0 0 8px;line-height:1.5}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 22px;border:0;border-radius:12px;background:var(--chalk);color:#fff;font-weight:700;font-size:17px}
+.btn.wide{width:100%;margin-top:18px}.btn.ghost{background:#fff;color:var(--chalk2);border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;margin-top:18px}.row .btn{flex:1}
+.alert{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:#FBEDEB;color:var(--red);font-weight:500}
+.task{display:flex;align-items:center;gap:14px;width:100%;text-align:left;min-height:76px;padding:14px 18px;margin-bottom:10px;border:1px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+button.task:hover{border-color:var(--chalk2);box-shadow:0 4px 14px #15302a1f}
+.task .n{flex:none;width:38px;height:38px;border-radius:50%;background:var(--chalk);color:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:700}
+.task .t{flex:1}.task strong{display:block;font-size:17px}.task small{color:var(--muted);font-size:14px}
+.task .go{font-weight:700;color:var(--chalk2);white-space:nowrap}
+div.task{background:#EEF2EF;color:var(--muted)}div.task .n{background:var(--green);color:#fff}
+.listen{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 20px;border-radius:999px;border:0;background:var(--gold);color:var(--chalk);font-weight:700}
+.listen svg{width:24px;height:24px}.listen.playing{background:#EEF4F1;outline:2px solid var(--gold)}.listen:disabled{opacity:.45;cursor:not-allowed}
+@media(prefers-reduced-motion:no-preference){.listen.playing svg{animation:pulse 1s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}}
+.count{font-size:15px;color:var(--muted);margin-left:10px}
+.q{font-size:20px;font-weight:600;line-height:1.4;margin:0 0 6px}
+.choice{display:flex;gap:14px;align-items:center;min-height:56px;padding:12px 16px;border:2px solid var(--line);border-radius:14px;margin:10px 0;background:#fff;cursor:pointer}
+.choice input{position:absolute;opacity:0;pointer-events:none}
+.choice .mark{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #9AABA3;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:var(--muted)}
+.choice:has(input:checked){border-color:var(--chalk2);background:#EAF2EE}
+.choice:has(input:checked) .mark{background:var(--chalk2);border-color:var(--chalk2);color:#fff}
+.choice:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.choice.idk{border-style:dashed;color:var(--muted)}
+.split{display:grid;gap:18px}
+@media(min-width:980px){.split{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.split .text{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.text{font-size:18px;line-height:1.7;white-space:pre-line}.text h3{margin:0 0 10px;font-family:var(--title);font-size:21px;line-height:1.3}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.nums button{width:46px;height:46px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700}
+.nums .missing{border:2px solid var(--red);color:var(--red)}.nums .idk{border-style:dashed}
+textarea{width:100%;padding:12px 14px;border:1px solid #C9D2CC;border-radius:12px;font:inherit;font-size:19px;line-height:1.6;background:#fff;color:var(--ink);resize:vertical}
+textarea:disabled{background:#F4F6F4;color:var(--muted)}
+.seg{margin-bottom:12px}.seg label{display:block;font-size:14px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}.keys button{min-width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:19px}
+.keys button:active{background:var(--gold2)}
+.words{font-size:15px;color:var(--muted);margin-top:8px}.words.ok{color:var(--green);font-weight:600}
+.sheet{position:fixed;inset:0;background:#0d1d19b3;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.sheet .card{width:100%;max-width:560px;border-radius:20px;margin:0}
+.sheet ul{margin:10px 0 0;padding-left:20px;color:var(--muted);line-height:1.6}
+.result{text-align:center;padding:16px 0 4px}
+</style></head>
+<body>
+<header class="hd"><div class="hd-in" id="hd"><div class="bar"><span class="brand">Évaluation de début de 6e</span></div></div></header>
+<main class="main" id="app"><p class="hint">Chargement…</p></main>
+<div id="sheet"></div>
+<script>
+const app=document.querySelector('#app'),hd=document.querySelector('#hd'),sheet=document.querySelector('#sheet');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plural=(n,w)=>`${n} ${w}${n>1?'s':''}`;
+const SPEAKER='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const NOSPELL='spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off"';
+const ACCENTS=['é','è','ê','ë','à','â','ç','ù','û','î','ï','ô','œ','É','È','À','Ç','«','»'];
+let S={token:sessionStorage.getItem('cf_token')||'',home:null,view:null,st:null,sending:false};
+
+async function api(path,body){
+  const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/x-www-form-urlencoded'}:{},body:body?new URLSearchParams(body):undefined});
+  let d={};try{d=await r.json()}catch(_){}
+  if(!r.ok){const e=Error(d.error||'Le portail ne répond pas. Vérifie que tu es sur le réseau du collège.');e.status=r.status;throw e}
+  return d}
+function header(inner,back=true){
+  hd.innerHTML=`<div class="bar"><span class="brand">Évaluation de début de 6e</span>${back?'<a href="/">Retour au portail</a>':''}</div>${inner}`}
+const firstName=()=>(S.home&&S.home.name||'').split(' ')[0];
+function toLogin(){sessionStorage.removeItem('cf_token');location.href='/'}
+
+// Avancement gardé sur cet ordinateur : une page rechargée reprend où l'élève en était.
+const key=kind=>`cf_diag:${S.home.class}:${S.home.name}:${kind}`;
+function save(){if(S.st)try{localStorage.setItem(key(S.view.kind),JSON.stringify(S.st))}catch(_){}}
+function load(kind){try{return JSON.parse(localStorage.getItem(key(kind))||'null')}catch(_){return null}}
+function forget(kind){try{localStorage.removeItem(key(kind))}catch(_){}}
+
+async function refresh(){
+  if(!S.token)return toLogin();
+  stopAudio();sheet.innerHTML='';document.body.classList.remove('wide-page');
+  try{S.home=await api('/api/diag?token='+encodeURIComponent(S.token))}
+  catch(e){if(e.status===401)return toLogin();app.innerHTML=`<div class="alert">${esc(e.message)}</div><button class="btn wide" onclick="refresh()">Réessayer</button>`;return}
+  home()}
+
+function home(){
+  const tasks=S.home.tasks,left=tasks.filter(t=>!t.done).length;
+  header(`<h1>${esc(firstName())}, ${left?'voici tes épreuves':'tu as tout terminé'}</h1>
+    <p class="sub">${left?`Encore ${plural(left,'épreuve')} à faire. Prends ton temps : ce n’est pas une note, c’est pour savoir comment t’aider cette année.`:'Merci pour ton travail ! Ton professeur va regarder tes réponses.'}</p>`);
+  if(!tasks.length){app.innerHTML='<div class="card"><strong>Aucune épreuve ouverte pour l’instant.</strong><p class="hint" style="margin-top:6px">Attends que ton professeur l’ouvre, puis recharge la page.</p></div>';return}
+  app.innerHTML=tasks.map((t,i)=>t.done
+    ?`<div class="task"><span class="n">✓</span><span class="t"><strong>${esc(t.label)}</strong><small>Terminé</small></span></div>`
+    :`<button class="task" onclick="askStart('${t.kind}')"><span class="n">${i+1}</span><span class="t"><strong>${esc(t.label)}</strong><small>Environ ${t.minutes} min</small></span><span class="go">${load(t.kind)?'Reprendre →':'Commencer →'}</span></button>`).join('')
+    +'<p class="hint" style="margin-top:14px">Fais seulement l’épreuve que ton professeur t’indique.</p>';
+}
+
+async function askStart(kind){
+  let view;
+  try{view=await api(`/api/diag/task?token=${encodeURIComponent(S.token)}&kind=${kind}`)}
+  catch(e){if(e.status===401)return toLogin();alert(e.message);return refresh()}
+  const sound=view.audio||view.items.some(i=>i.audio);
+  sheet.innerHTML=`<div class="sheet"><div class="card" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+    <h2 id="sh-t">${esc(view.label)}</h2><p class="hint">${esc(view.instructions)}</p>
+    <ul>${sound?'<li><strong>Mets ton casque</strong> : c’est ton professeur que tu vas entendre.</li>':''}<li>Environ ${view.minutes} minutes. Tes réponses sont gardées si la page se ferme.</li><li>Tu n’envoies qu’<strong>une seule fois</strong>, à la fin.</li></ul>
+    <div class="row"><button class="btn ghost" onclick="sheet.innerHTML=''">Plus tard</button><button class="btn" id="sh-go">C’est parti</button></div></div></div>`;
+  const go=document.querySelector('#sh-go');go.focus();
+  go.onclick=()=>{unlockAudio();sheet.innerHTML='';start(view)};
+}
+
+function start(view){
+  S.view=view;S.sending=false;
+  S.st=load(view.kind)||{started:Date.now(),answers:[],index:0,phase:null,listens:0,seg:0,segListens:[],typed:[],text:''};
+  if(!S.st.phase)S.st.phase=view.kind==='Oral'?'listen':view.kind==='Dictation'?'full':view.kind==='Writing'?'write':'quiz';
+  save();render()}
+
+function render(){
+  stopAudio();const v=S.view,p=S.st.phase;
+  document.body.classList.toggle('wide-page',v.kind==='Reading');
+  if(p==='listen')return oralListen();
+  if(p==='quiz')return question();
+  if(p==='check')return check();
+  if(p==='full'||p==='review')return dictationWhole();
+  if(p==='segments')return dictationSegment();
+  if(p==='write')return writing();
+}
+
+// ——— Son : un seul lecteur, débloqué par « C’est parti ». ———
+const player=new Audio();let audioUrl='';const clips={};
+const SILENCE='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=';
+function unlockAudio(){try{player.src=SILENCE;const p=player.play();if(p)p.catch(()=>{})}catch(_){}}
+function stopAudio(){player.pause();player.onended=null}
+async function clip(name){
+  const k=S.view.kind+':'+name;if(clips[k])return clips[k];
+  // Téléchargé en entier : Safari ne lit pas un son servi sans « Range ».
+  const r=await fetch(`/api/diag/audio?token=${encodeURIComponent(S.token)}&kind=${S.view.kind}&clip=${name}`);
+  if(!r.ok)throw Error('Son indisponible');
+  return clips[k]=URL.createObjectURL(await r.blob())}
+// Bouton d'écoute : `left()` dit combien d'écoutes restent, `used()` en compte une.
+function listenButton(id,name,label,left,used,ended){
+  const btn=document.querySelector('#'+id);if(!btn)return;
+  const count=document.querySelector('#'+id+'-n');
+  const paint=on=>{btn.classList.toggle('playing',on);const n=left();
+    btn.querySelector('span').textContent=on?'Écoute en cours…':n>0?label:'Écoutes terminées';
+    btn.disabled=on||n<=0;if(count)count.textContent=n>0?`${plural(n,'écoute')} possible${n>1?'s':''}`:''};
+  paint(false);
+  btn.onclick=async()=>{if(left()<=0)return;btn.disabled=true;
+    try{const url=await clip(name);stopAudio();used();save();player.src=url;player.currentTime=0;paint(true);
+      player.onended=()=>{paint(false);if(ended)ended()};const p=player.play();if(p)p.catch(()=>{paint(false);if(ended)ended()})}
+    catch(e){btn.querySelector('span').textContent=e.message;btn.disabled=true}}}
+const speakerButton=(id,label)=>`<button class="listen" id="${id}">${SPEAKER}<span>${esc(label)}</span></button><span class="count" id="${id}-n"></span>`;
+
+// ——— Compréhension de l'oral : écouter (deux fois au plus), puis répondre. ———
+function oralListen(){
+  const v=S.view,st=S.st;
+  header(`<h1>${esc(v.label)}</h1><p class="sub">Écoute l’histoire. Tu pourras l’écouter ${v.listens} fois, puis tu répondras aux questions sans le texte.</p>`,false);
+  app.innerHTML=`<div class="card"><p class="hint">Concentre-toi : essaie de retenir qui fait quoi, où, quand, et pourquoi.</p>
+    <p>${speakerButton('lis','Écouter l’histoire')}</p>
+    <button class="btn wide" id="ready" ${st.listens?'':'disabled'}>Je suis prêt à répondre</button>
+    <p class="hint" style="margin-top:10px">Après ce bouton, tu ne pourras plus écouter l’histoire.</p></div>`;
+  const ready=document.querySelector('#ready');
+  listenButton('lis','support','Écouter l’histoire',()=>v.listens-st.listens,()=>{st.listens++},()=>{ready.disabled=false});
+  ready.onclick=()=>{st.phase='quiz';st.index=0;save();render()};
+}
+
+// ——— Questions à choix : une par écran, retour possible, « Je ne sais pas ». ———
+// Réponses gardées : position affichée, -1 pour « Je ne sais pas », null si rien.
+function question(){
+  const v=S.view,st=S.st,n=v.items.length,i=Math.min(st.index,n-1),item=v.items[i],a=st.answers[i];
+  header(`<div class="bar" style="font-size:15px;color:var(--soft)"><span>Question ${i+1} sur ${n}</span><span>${esc(v.label)}</span></div>
+    <div class="segs" aria-hidden="true">${v.items.map((_,k)=>`<span class="${k===i?'here':st.answers[k]!=null?'on':''}"></span>`).join('')}</div>`,false);
+  const choices=`<p class="q" id="q-t">${esc(item.prompt)}</p>
+    ${item.audio?`<p>${speakerButton('qa','Écouter la question')}</p>`:''}
+    <div role="radiogroup" aria-labelledby="q-t">${item.choices.map((c,k)=>`<label class="choice"><input type="radio" name="a" value="${k}"${a===k?' checked':''}><span class="mark">${String.fromCharCode(65+k)}</span><span>${esc(c)}</span></label>`).join('')}
+    <label class="choice idk"><input type="radio" name="a" value="-1"${a===-1?' checked':''}><span class="mark">?</span><span>Je ne sais pas</span></label></div>
+    <div class="row"><button class="btn ghost" id="prev" ${i?'':'disabled'}>← Précédente</button><button class="btn" id="next" ${a==null?'disabled':''}>${i+1<n?'Suivante →':'Vérifier mes réponses'}</button></div>`;
+  app.innerHTML=v.kind==='Reading'
+    ?`<div class="split"><article class="card text" tabindex="0" aria-label="Texte à lire">${textHtml(v.text)}</article><div class="card">${choices}</div></div>`
+    :`<div class="card">${choices}</div>`;
+  const next=document.querySelector('#next');
+  document.querySelectorAll('input[name=a]').forEach(r=>r.onchange=()=>{st.answers[i]=Number(r.value);save();next.disabled=false});
+  document.querySelector('#prev').onclick=()=>{st.index=i-1;save();render()};
+  next.onclick=()=>{if(st.answers[i]==null)return;if(i+1<n){st.index=i+1}else{st.phase='check'}save();render();window.scrollTo(0,0)};
+  if(item.audio){let heard=0;listenButton('qa','item-'+i,'Écouter la question',()=>3-heard,()=>{heard++})}
+}
+// Le texte de lecture : titre en première ligne, paragraphes ensuite.
+function textHtml(text){const [title,...rest]=String(text||'').split('\n');return `<h3>${esc(title)}</h3>${esc(rest.join('\n').trim())}`}
+
+function check(){
+  const v=S.view,st=S.st,n=v.items.length;
+  const missing=v.items.map((_,k)=>k).filter(k=>st.answers[k]==null),idk=st.answers.filter(x=>x===-1).length;
+  header(`<h1>Vérifie avant d’envoyer</h1><p class="sub">${esc(v.label)}</p>`,false);
+  app.innerHTML=`<div class="card">${missing.length?`<p class="alert" style="margin-top:0">Il manque ${plural(missing.length,'réponse')} : clique sur les numéros en rouge.</p>`:'<p class="hint">Tu as répondu à toutes les questions.</p>'}
+    ${idk?`<p class="hint">${plural(idk,'fois')} « Je ne sais pas » : c’est très bien d’être honnête.</p>`:''}
+    <p class="hint">Clique sur un numéro pour revoir une question.</p>
+    <div class="nums">${v.items.map((_,k)=>`<button class="${st.answers[k]==null?'missing':st.answers[k]===-1?'idk':''}" onclick="S.st.index=${k};S.st.phase='quiz';save();render()" aria-label="Question ${k+1}">${k+1}</button>`).join('')}</div>
+    <button class="btn wide" id="send" ${missing.length?'disabled':''}>Envoyer mes réponses</button><div id="msg"></div></div>`;
+  document.querySelector('#send').onclick=()=>send(JSON.stringify(v.items.map((_,k)=>st.answers[k]==null||st.answers[k]<0?null:st.answers[k])),'');
+}
+
+// ——— Dictée : lecture intégrale, morceaux un par un, relecture. ———
+function keysHtml(){return `<div class="keys" aria-label="Lettres accentuées">${ACCENTS.map(c=>`<button type="button" tabindex="-1" data-k="${c}">${c}</button>`).join('')}</div>`}
+let lastField=null;
+function wireKeys(){
+  document.querySelectorAll('textarea').forEach(t=>t.addEventListener('focus',()=>{lastField=t}));
+  document.querySelectorAll('.keys button').forEach(b=>{b.onmousedown=e=>e.preventDefault();b.onclick=()=>{
+    const t=lastField&&!lastField.disabled?lastField:document.querySelector('textarea:not([disabled])');if(!t)return;
+    const s=t.selectionStart??t.value.length,e=t.selectionEnd??s;t.setRangeText(b.dataset.k,s,e,'end');t.focus();t.dispatchEvent(new Event('input'))}})}
+function segField(k,enabled){const st=S.st;return `<div class="seg"><label for="s${k}">Morceau ${k+1}</label><textarea id="s${k}" rows="2" ${NOSPELL} ${enabled?'':'disabled'}>${esc(st.typed[k]||'')}</textarea></div>`}
+function wireFields(){document.querySelectorAll('textarea[id^=s]').forEach(t=>t.oninput=()=>{S.st.typed[Number(t.id.slice(1))]=t.value;save()})}
+
+function dictationWhole(){
+  const v=S.view,st=S.st,review=st.phase==='review';
+  header(`<h1>Dictée — ${review?'relecture':'écoute du texte'}</h1><p class="sub">${review?'Le texte est lu une dernière fois. Relis-toi et corrige ce que tu veux.':'Écoute tout le texte sans rien écrire.'}</p>`,false);
+  st.full=st.full||0;const allowed=review?2:1;
+  app.innerHTML=`<div class="card"><p>${speakerButton('full',review?'Écouter la relecture':'Écouter le texte')}</p>
+    ${review?`<div style="margin-top:14px">${Array.from({length:v.segments},(_,k)=>segField(k,true)).join('')}</div>${keysHtml()}
+      <p class="hint" style="margin-top:12px">Pense aux accords : qui fait l’action ? combien sont-ils ?</p>
+      <button class="btn wide" id="send">Envoyer ma dictée</button><div id="msg"></div>`
+      :`<button class="btn wide" id="go" ${st.full?'':'disabled'}>Commencer à écrire</button>`}</div>`;
+  listenButton('full','support',review?'Écouter la relecture':'Écouter le texte',()=>allowed-st.full,()=>{st.full++},()=>{const go=document.querySelector('#go');if(go)go.disabled=false});
+  if(review){wireFields();wireKeys();document.querySelector('#send').onclick=()=>confirmSend('Envoyer ta dictée ? Tu ne pourras plus la modifier.',()=>send(JSON.stringify(Array.from({length:v.segments},(_,k)=>st.typed[k]||'')),''))}
+  else document.querySelector('#go').onclick=()=>{st.phase='segments';st.seg=0;save();render()};
+}
+function dictationSegment(){
+  const v=S.view,st=S.st,k=st.seg,n=v.segments;st.segListens[k]=st.segListens[k]||0;
+  header(`<div class="bar" style="font-size:15px;color:var(--soft)"><span>Morceau ${k+1} sur ${n}</span><span>Dictée</span></div>
+    <div class="segs" aria-hidden="true">${Array.from({length:n},(_,j)=>`<span class="${j===k?'here':j<k?'on':''}"></span>`).join('')}</div>`,false);
+  app.innerHTML=`<div class="card"><p>${speakerButton('sg','Écouter le morceau')}</p>
+    ${Array.from({length:k},(_,j)=>segField(j,false)).join('')}${segField(k,true)}${keysHtml()}
+    <button class="btn wide" id="next" ${st.segListens[k]?'':'disabled'}>${k+1<n?'Morceau suivant →':'Passer à la relecture'}</button></div>`;
+  wireFields();wireKeys();
+  const field=document.querySelector('#s'+k),next=document.querySelector('#next');
+  listenButton('sg','segment-'+k,'Écouter le morceau',()=>v.segment_listens-st.segListens[k],()=>{st.segListens[k]++},()=>{next.disabled=false;field.focus()});
+  next.onclick=()=>{if(k+1<n){st.seg=k+1}else{st.phase='review'}save();render()};
+}
+
+// ——— Production d'écrit ———
+function countWords(t){return (t.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)||[]).length}
+function writing(){
+  const v=S.view,st=S.st;
+  header(`<h1>${esc(v.label)}</h1><p class="sub">Ton texte est gardé au fur et à mesure sur cet ordinateur.</p>`,false);
+  app.innerHTML=`<div class="card"><h2>Sujet</h2><p class="text" style="margin:0">${esc(v.text)}</p></div>
+    <div class="card"><label for="w" class="hint"><strong>Mon texte</strong></label>
+    <textarea id="w" rows="16" ${NOSPELL}>${esc(st.text)}</textarea>${keysHtml()}
+    <p class="words" id="wc" aria-live="polite"></p>
+    <p class="hint">Avant d’envoyer : relis une fois pour le sens, une fois pour les accords.</p>
+    <button class="btn wide" id="send">Envoyer mon texte</button><div id="msg"></div></div>`;
+  const area=document.querySelector('#w'),wc=document.querySelector('#wc');
+  const paint=()=>{const n=countWords(area.value);wc.textContent=v.min_words?`${plural(n,'mot')} · environ ${v.min_words} attendus`:plural(n,'mot');wc.classList.toggle('ok',!!v.min_words&&n>=v.min_words)};
+  area.oninput=()=>{st.text=area.value;save();paint()};paint();wireKeys();lastField=area;
+  document.querySelector('#send').onclick=()=>{const n=countWords(area.value);if(!n){msg('Ton texte est vide.');return}
+    confirmSend(n<(v.min_words||0)?`Ton texte fait ${plural(n,'mot')}, c’est court. L’envoyer quand même ? Tu ne pourras plus le modifier.`:'Envoyer ton texte ? Tu ne pourras plus le modifier.',()=>send('',area.value))};
+}
+
+function msg(text){const m=document.querySelector('#msg');if(m)m.innerHTML=`<div class="alert">${esc(text)}</div>`}
+function confirmSend(question,go){
+  sheet.innerHTML=`<div class="sheet"><div class="card" role="dialog" aria-modal="true"><h2>${esc(question)}</h2>
+    <div class="row"><button class="btn ghost" id="no">Pas encore</button><button class="btn" id="yes">Envoyer</button></div></div></div>`;
+  document.querySelector('#no').onclick=()=>{sheet.innerHTML=''};document.querySelector('#yes').focus();
+  document.querySelector('#yes').onclick=()=>{sheet.innerHTML='';go()}}
+async function send(answers,text){
+  if(S.sending)return;S.sending=true;const btn=document.querySelector('#send');if(btn){btn.disabled=true;btn.textContent='Envoi…'}
+  const seconds=Math.round((Date.now()-(S.st.started||Date.now()))/1000);
+  try{await api('/api/diag/submit',{token:S.token,kind:S.view.kind,answers,text,seconds});forget(S.view.kind);done()}
+  catch(e){S.sending=false;if(e.status===401)return toLogin();if(e.status===409){forget(S.view.kind);alert(e.message);return refresh()}
+    msg(e.message);if(btn){btn.disabled=false;btn.textContent='Réessayer l’envoi'}}}
+function done(){
+  stopAudio();const label=S.view.label;S.view=null;S.st=null;document.body.classList.remove('wide-page');
+  header(`<div class="result"><h1>Épreuve envoyée</h1><p class="sub">${esc(label)}</p></div>`,false);
+  app.innerHTML=`<div class="card"><p class="hint" style="margin:0">Merci ! Tes réponses sont chez ton professeur. Elles servent à savoir ce que tu maîtrises déjà et ce qu’on travaillera ensemble.</p></div><button class="btn wide" onclick="refresh()">Retour à mes épreuves</button>`}
+refresh();
+</script></body></html>

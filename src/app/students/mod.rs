@@ -110,6 +110,7 @@ fn save_student(
                 bulletins: draft.bulletins.clone(),
                 national: Vec::new(),
                 fluency: Vec::new(),
+                diagnostic: Vec::new(),
             });
             Ok(true)
         }

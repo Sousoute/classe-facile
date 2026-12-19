@@ -38,6 +38,9 @@ button.tile:hover{border-color:var(--chalk2);box-shadow:0 4px 14px #15302a1f}
 div.tile{background:var(--chalk);color:#EEF4F1}div.tile small{color:var(--soft)}
 .tile .sc{margin-top:auto;font-family:var(--title);font-size:24px;font-weight:700;color:var(--gold)}
 .empty{color:var(--muted);padding:12px 2px}
+.diag{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:16px;padding:16px 18px;border-radius:14px;background:var(--gold);color:var(--chalk);text-decoration:none}
+.diag strong{font-family:var(--title);font-size:18px}.diag span{flex:1}.diag b{white-space:nowrap}
+a.diag:hover{color:var(--chalk);box-shadow:0 4px 14px #15302a33}
 .tile .cover{display:block;width:100%;height:150px;object-fit:cover;background:var(--slot)}
 .sh-head{display:flex;gap:14px;align-items:flex-start}.sh-head img{width:72px;height:104px;object-fit:cover;border-radius:6px;flex:none;box-shadow:0 2px 8px #0003}
 .listen{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 18px;border-radius:999px;border:0;background:var(--gold);color:var(--chalk);font-weight:700;margin-top:4px}
@@ -99,12 +102,12 @@ async function login(message){
   header('<h1>Bonjour !</h1><p class="sub">Choisis ta classe et ton nom, puis tape le code écrit sur ta carte.</p>',false);
   let classes=[];
   try{classes=(await api('/api/classes')).classes}catch(e){app.innerHTML=`<div class="alert">${esc(e.message)}</div><button class="btn wide" onclick="location.reload()">Réessayer</button>`;return}
-  if(!classes.length){app.innerHTML='<div class="card"><strong>Aucun livre ouvert pour l’instant.</strong><p class="hint" style="margin-top:6px">Ton professeur n’a pas encore mis de QCM à disposition.</p></div>';return}
+  if(!classes.length){app.innerHTML='<div class="card"><strong>Rien d’ouvert pour l’instant.</strong><p class="hint" style="margin-top:6px">Ton professeur n’a encore rien mis à disposition.</p></div>';return}
   app.innerHTML=`<div class="card">
   <label for="cls" style="margin-top:0">Ma classe</label><select class="field" id="cls"><option value="">Choisis ta classe</option>${classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
   <label for="stu">Mon nom</label><select class="field" id="stu" disabled><option>Choisis d’abord ta classe</option></select>
   <label for="code">Mon code personnel</label><input class="field code" id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="•••••">
-  <button class="btn wide" id="go">Voir mes livres</button><div id="msg">${message?`<div class="alert">${esc(message)}</div>`:''}</div></div>`;
+  <button class="btn wide" id="go">Entrer</button><div id="msg">${message?`<div class="alert">${esc(message)}</div>`:''}</div></div>`;
   const cls=document.querySelector('#cls'),stu=document.querySelector('#stu'),msg=document.querySelector('#msg');
   cls.onchange=async()=>{stu.disabled=true;if(cls.value==='')return;try{const d=await api('/api/students?class='+cls.value);stu.innerHTML='<option value="">Choisis ton nom</option>'+d.students.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');stu.disabled=false;stu.focus()}catch(e){msg.innerHTML=`<div class="alert">${esc(e.message)}</div>`}};
   stu.onchange=()=>{if(stu.value)document.querySelector('#code').focus()};
@@ -124,13 +127,15 @@ async function refresh(){
 function dashboard(){
   clearInterval(S.timer);sheet.innerHTML='';
   const d=S.me,all=d.quizzes,done=all.filter(q=>q.done),todo=all.length-done.length;
+  // Classe sans rallye mais avec une évaluation diagnostique ouverte.
+  if(!all.length&&d.diagnostic){location.href='/diagnostic';return}
   header(`<h1>${esc(firstName())}, ${done.length?plural(done.length,'livre')+' lu'+(done.length>1?'s':''):'à toi de jouer'}</h1>
     ${all.length?`<div class="segs" role="img" aria-label="${done.length} livres lus sur ${all.length}">${all.map((_,i)=>`<span class="${i<done.length?'on':''}"></span>`).join('')}</div>`:''}
     <p class="sub">${todo?`Encore ${plural(todo,'livre')} à découvrir`:'Tu as lu tous les livres du rallye. Bravo !'} · ${esc(d.class)}</p>`);
   if(S.tab==='done'&&!done.length)S.tab='todo';if(S.tab==='todo'&&!todo&&done.length)S.tab='done';
   const f=S.filter.trim().toLowerCase();
   const shown=all.filter(q=>(S.tab==='done')===q.done&&(!f||q.title.toLowerCase().includes(f)));
-  app.innerHTML=`<div class="tools"><button class="tab" aria-pressed="${S.tab==='todo'}" onclick="S.tab='todo';dashboard()">À lire · ${todo}</button>
+  app.innerHTML=`${d.diagnostic?`<a class="diag" href="/diagnostic"><strong>Évaluation de début de 6e</strong><span>${plural(d.diagnostic,'épreuve')} à faire</span><b>Commencer →</b></a>`:''}<div class="tools"><button class="tab" aria-pressed="${S.tab==='todo'}" onclick="S.tab='todo';dashboard()">À lire · ${todo}</button>
     <button class="tab" aria-pressed="${S.tab==='done'}" onclick="S.tab='done';dashboard()">Lus · ${done.length}</button>
     ${all.length>6?`<input class="search" id="filter" type="search" placeholder="Chercher un livre" aria-label="Chercher un livre" value="${esc(S.filter)}">`:''}</div>
   <div class="grid">${shown.map(tile).join('')}</div>${shown.length?'':`<p class="empty">${f?'Aucun livre ne correspond.':'Rien ici pour l’instant.'}</p>`}`;

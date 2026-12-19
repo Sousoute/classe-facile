@@ -337,3 +337,109 @@ fn une_reponse_renvoyee_apres_une_coupure_reste_comptee() {
     assert_eq!((again.result, again.late), (done.result, false));
     assert!(submission.is_none());
 }
+
+fn diag_data() -> Data {
+    use crate::diagnostic::TaskKind;
+    let mut data = data();
+    data.classes[0].quizzes.clear();
+    // L'oral n'est pas enregistré : il ne peut pas être proposé.
+    data.classes[0].diagnostic_open = vec![TaskKind::Reading, TaskKind::Oral, TaskKind::Dictation];
+    for segment in &mut data.diagnostic[4].segments {
+        segment.audio = Some("/nulle/part.wav".into());
+    }
+    data.diagnostic[4].audio = Some("/nulle/part.wav".into());
+    data
+}
+
+#[test]
+fn le_diagnostic_ouvre_le_portail_meme_sans_qcm() {
+    use crate::diagnostic::TaskKind;
+    let mut state = PortalState::new(PortalSnapshot::from_data(&diag_data()));
+    assert_eq!(state.classes().len(), 2);
+    let dashboard = state.login("10.0.0.2", 1, "ABC23").unwrap();
+    assert_eq!(dashboard.diagnostic, 2);
+    let home = state.diag_home(&dashboard.token).unwrap();
+    let kinds = home.tasks.iter().map(|t| t.kind).collect::<Vec<_>>();
+    assert_eq!(kinds, [TaskKind::Reading, TaskKind::Dictation]);
+    assert_eq!(code(state.diag_task(&dashboard.token, TaskKind::Oral)), 404);
+    // Autre classe : rien d'ouvert.
+    let other = state.login("10.0.0.3", 3, "QQQ77").unwrap();
+    assert_eq!(other.diagnostic, 0);
+    assert_eq!(code(state.diag_task(&other.token, TaskKind::Reading)), 404);
+}
+
+#[test]
+fn une_copie_diagnostique_est_remise_dans_l_ordre_d_origine_et_rendue_une_fois() {
+    use crate::diagnostic::{TaskKind, choice_order};
+    let data = diag_data();
+    let mut state = PortalState::new(PortalSnapshot::from_data(&data));
+    let token = state.login("10.0.0.2", 1, "ABC23").unwrap().token;
+    let view = state.diag_task(&token, TaskKind::Reading).unwrap();
+    let task = &data.diagnostic[1];
+    // L'élève coche la bonne réponse partout, sauf « Je ne sais pas » à la fin.
+    let mut picks = Vec::new();
+    for (i, item) in task.items.iter().enumerate() {
+        let order = choice_order(1, TaskKind::Reading, i, 4);
+        let shown = order.iter().position(|&o| o == item.correct).unwrap();
+        assert_eq!(view.items[i].choices[shown], item.choices[item.correct]);
+        picks.push(Some(shown));
+    }
+    *picks.last_mut().unwrap() = None;
+    let answers = serde_json::to_string(&picks).unwrap();
+    assert_eq!(
+        code(state.diag_submit(&token, TaskKind::Reading, "[1,2]", "", 60)),
+        400
+    );
+    let event = state
+        .diag_submit(&token, TaskKind::Reading, &answers, "", 600)
+        .unwrap();
+    let PortalEvent::Diagnostic { student_id, result } = event else {
+        panic!("copie diagnostique attendue");
+    };
+    assert_eq!(student_id, 1);
+    assert_eq!(result.seconds, 600);
+    assert_eq!(result.choices[..11], vec![Some(0); 11]);
+    assert_eq!(result.choices[11], None);
+    // Une seule copie, même avant que l'application l'ait rangée.
+    assert_eq!(
+        code(state.diag_submit(&token, TaskKind::Reading, &answers, "", 1)),
+        409
+    );
+    assert_eq!(code(state.diag_task(&token, TaskKind::Reading)), 409);
+    assert!(state.diag_home(&token).unwrap().tasks[0].done);
+    // L'application range la copie ; l'enseignant l'efface : l'élève peut recommencer.
+    let mut saved = data.clone();
+    assert!(crate::diagnostic::record_result(&mut saved, 1, result));
+    state.update_snapshot(PortalSnapshot::from_data(&saved));
+    assert_eq!(code(state.diag_task(&token, TaskKind::Reading)), 409);
+    state.forget_diagnostic(1, TaskKind::Reading);
+    state.update_snapshot(PortalSnapshot::from_data(&data));
+    assert!(state.diag_task(&token, TaskKind::Reading).is_ok());
+}
+
+#[test]
+fn la_dictee_tapee_est_recue_segment_par_segment() {
+    use crate::diagnostic::TaskKind;
+    let mut state = PortalState::new(PortalSnapshot::from_data(&diag_data()));
+    let token = state.login("10.0.0.2", 1, "ABC23").unwrap().token;
+    let view = state.diag_task(&token, TaskKind::Dictation).unwrap();
+    assert!(view.items.is_empty());
+    // Le fichier n'existe pas : la page saura qu'il n'y a rien à écouter.
+    assert!(state.diag_audio(&token, TaskKind::Dictation, "segment-3").is_some());
+    assert!(state.diag_audio(&token, TaskKind::Dictation, "segment-30").is_none());
+    let short = serde_json::to_string(&["le soir"]).unwrap();
+    assert_eq!(
+        code(state.diag_submit(&token, TaskKind::Dictation, &short, "", 1)),
+        400
+    );
+    let typed = serde_json::to_string(&vec![" le soir tombait "; 9]).unwrap();
+    let PortalEvent::Diagnostic { result, .. } = state
+        .diag_submit(&token, TaskKind::Dictation, &typed, "", 1)
+        .unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(result.segments[0], "le soir tombait");
+    // Plus d'écoute une fois la copie rendue.
+    assert!(state.diag_audio(&token, TaskKind::Dictation, "support").is_none());
+}

@@ -45,6 +45,9 @@ pub(crate) struct Data {
     /// Textes de fluence de lecture, communs à toutes les classes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) fluency_texts: Vec<crate::fluency::FluencyText>,
+    /// Évaluation diagnostique de 6e : les six épreuves, communes aux classes.
+    #[serde(default = "crate::diagnostic::default_tasks")]
+    pub(crate) diagnostic: Vec<crate::diagnostic::Task>,
     /// Ordre des élèves dans toutes les classes.
     #[serde(default)]
     pub(crate) student_order: StudentOrder,
@@ -137,6 +140,9 @@ pub(crate) struct Classroom {
     /// Banque de la classe : porte-monnaie, magasin, coffre.
     #[serde(default)]
     pub(crate) bank: crate::bank::Bank,
+    /// Épreuves diagnostiques ouvertes aux élèves de la classe sur le portail.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) diagnostic_open: Vec<crate::diagnostic::TaskKind>,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Student {
@@ -169,6 +175,9 @@ pub(crate) struct Student {
     /// Fluence de lecture : une passation par trimestre.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) fluency: Vec<crate::fluency::Run>,
+    /// Évaluation diagnostique de 6e : une copie par épreuve passée.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) diagnostic: Vec<crate::diagnostic::TaskResult>,
 }
 #[derive(Serialize, Deserialize, Default, Clone, PartialEq, Debug)]
 pub(crate) struct LsuFile {
@@ -292,6 +301,7 @@ impl Default for Data {
             library: Default::default(),
             rubrics: crate::rubric::default_rubrics(),
             fluency_texts: Vec::new(),
+            diagnostic: crate::diagnostic::default_tasks(),
             student_order: StudentOrder::Added,
             dark_theme: false,
             accent: 0,
@@ -361,6 +371,7 @@ impl Classroom {
             wheel_excluded_ids: vec![],
             next_desk_id: 1,
             bank: Default::default(),
+            diagnostic_open: Vec::new(),
         }
     }
 }

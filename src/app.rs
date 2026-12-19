@@ -14,6 +14,7 @@ use std::{
 
 mod backups_ui;
 mod bank;
+mod diagnostic;
 mod fluency;
 mod gradebook;
 mod grades;
@@ -80,6 +81,7 @@ pub(crate) enum Page {
     Minuteur,
     Evaluations,
     Fluence,
+    Diagnostic,
     Reunion,
 }
 pub(crate) struct ClasseFacileApp {
@@ -146,7 +148,7 @@ pub(crate) struct ClasseFacileApp {
     notice_at: std::time::Instant,
     storage_alert: Option<String>,
     portal: Option<crate::portal::PortalHandle>,
-    portal_results: Option<mpsc::Receiver<crate::portal::PortalSubmission>>,
+    portal_results: Option<mpsc::Receiver<crate::portal::PortalEvent>>,
     portal_error: Option<String>,
     portal_qr: Option<egui::TextureHandle>,
     portal_last_sync: Option<std::time::Instant>,
@@ -157,6 +159,7 @@ pub(crate) struct ClasseFacileApp {
     /// Réunion parents : retraits de la banque montrés.
     national: national::NationalUi,
     fluency: fluency::FluencyUi,
+    diagnostic: diagnostic::DiagnosticUi,
     textures: Vec<(String, egui::TextureHandle)>,
     wheel_spin: Option<(std::time::Instant, f32, f32, u64)>,
     wheel_winner_id: Option<u64>,
@@ -230,6 +233,7 @@ impl Default for ClasseFacileApp {
             rallye: Default::default(),
             national: Default::default(),
             fluency: Default::default(),
+            diagnostic: Default::default(),
             textures: vec![],
             wheel_spin: None,
             wheel_winner_id: None,
@@ -381,6 +385,7 @@ impl ClasseFacileApp {
     pub(crate) fn class_changed(&mut self) {
         self.grades.forget_class();
         self.fluency.forget_class();
+        self.diagnostic.forget_class();
         self.sheet.forget_class();
         self.rallye.forget_class();
         self.shelf.forget_class();
@@ -418,6 +423,7 @@ impl ClasseFacileApp {
         if let Some(mut previous) = self.undo_stack.pop() {
             let period = self.portal_period();
             carry_portal_attempts(&self.data, &mut previous, &period);
+            crate::diagnostic::carry_results(&self.data, &mut previous);
             self.redo_stack.push(self.data.clone());
             let same_class = (self.data.active_class, self.data.classes.len())
                 == (previous.active_class, previous.classes.len());
@@ -433,6 +439,7 @@ impl ClasseFacileApp {
         if let Some(mut next) = self.redo_stack.pop() {
             let period = self.portal_period();
             carry_portal_attempts(&self.data, &mut next, &period);
+            crate::diagnostic::carry_results(&self.data, &mut next);
             self.undo_stack.push(self.data.clone());
             let same_class = (self.data.active_class, self.data.classes.len())
                 == (next.active_class, next.classes.len());
