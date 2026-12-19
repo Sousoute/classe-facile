@@ -7,6 +7,15 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Bulletin souvenir en PDF (Réunion parents, bouton « Bulletin souvenir (PDF)… ») : pour un élève ou pour toute la classe, au trimestre choisi. Une page A4 soignée à garder : bandeau à son nom, chiffres clés (moyenne générale et moyenne de la classe, fluence, mention, assiduité), chaque matière avec sa moyenne, une barre, le trait de la moyenne de la classe et l'appréciation du professeur, le graphique araignée (élève et classe), la courbe de fluence sur l'année avec les repères du programme, et la synthèse du conseil de classe. De longues appréciations font passer la suite sur une deuxième page, sans couper une matière.
+- Paramètres : nom du collège, affiché en tête du bulletin souvenir.
+
+### Modifié
+
+- La lecture du bulletin PDF (Pronote) récupère aussi l'appréciation de chaque professeur, sans les éléments de programme ni le nom de l'enseignant ; une matière sans note mais avec une appréciation (Technologie…) est gardée. Les appréciations se corrigent dans « Corriger », sous chaque matière.
+
 ## [1.30.0] - 2026-12-19
 
 ### Ajouté

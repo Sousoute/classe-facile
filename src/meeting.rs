@@ -19,12 +19,20 @@ const DEFAULT_SUBJECTS: [&str; 7] = [
     "EPS",
 ];
 
+/// Une matière dans la saisie : textes tels que tapés.
+#[derive(Debug, PartialEq, Default, Clone)]
+pub(crate) struct Row {
+    pub(crate) name: String,
+    pub(crate) student: String,
+    pub(crate) class: String,
+    pub(crate) comment: String,
+}
+
 /// Saisie ou correction des moyennes et de la synthèse d'un bulletin.
 pub(crate) struct Draft {
     pub(crate) student: u64,
     pub(crate) period: String,
-    /// Matière, moyenne de l'élève, moyenne de la classe.
-    pub(crate) rows: Vec<(String, String, String)>,
+    pub(crate) rows: Vec<Row>,
     pub(crate) general: String,
     pub(crate) class_general: String,
     pub(crate) summary: String,
@@ -65,12 +73,20 @@ impl Draft {
         let mut rows: Vec<_> = bulletin
             .subjects
             .iter()
-            .map(|s| (s.name.clone(), text_of(s.student), text_of(s.class)))
+            .map(|s| Row {
+                name: s.name.clone(),
+                student: text_of(s.student),
+                class: text_of(s.class),
+                comment: s.comment.clone(),
+            })
             .collect();
         if rows.is_empty() {
             rows = DEFAULT_SUBJECTS
                 .iter()
-                .map(|n| (n.to_string(), String::new(), String::new()))
+                .map(|n| Row {
+                    name: n.to_string(),
+                    ..Row::default()
+                })
                 .collect();
         }
         Self {
@@ -90,16 +106,17 @@ impl Draft {
     /// moyenne est vide ou comprise entre 0 et 20.
     pub(crate) fn parse(&self) -> Result<Filled, String> {
         let mut subjects = Vec::new();
-        for (name, own, class) in &self.rows {
-            let name = name.trim();
+        for row in &self.rows {
+            let name = row.name.trim();
             if name.is_empty() {
                 continue;
             }
-            match (parse_optional(own), parse_optional(class)) {
+            match (parse_optional(&row.student), parse_optional(&row.class)) {
                 (Ok(student), Ok(class)) => subjects.push(SubjectAverage {
                     name: name.to_owned(),
                     student,
                     class,
+                    comment: row.comment.split_whitespace().collect::<Vec<_>>().join(" "),
                 }),
                 _ => return Err(format!("{name} : une moyenne de 0 à 20, ou vide.")),
             }
@@ -284,6 +301,7 @@ mod tests {
                 name: "Français".into(),
                 student: Some(14.5),
                 class: None,
+                comment: "Bon travail.".into(),
             }],
             general: Some(13.15),
             class_general: None,
@@ -298,7 +316,12 @@ mod tests {
         let draft = Draft::new(7, "Trimestre 1", &bulletin());
         assert_eq!(
             draft.rows,
-            [("Français".to_owned(), "14,5".to_owned(), String::new())]
+            [Row {
+                name: "Français".into(),
+                student: "14,5".into(),
+                class: String::new(),
+                comment: "Bon travail.".into(),
+            }]
         );
         assert_eq!(
             (draft.general.as_str(), draft.class_general.as_str()),
@@ -306,24 +329,30 @@ mod tests {
         );
         let empty = Draft::new(7, "Trimestre 2", &Bulletin::default());
         assert_eq!(empty.rows.len(), 7);
-        assert_eq!(empty.rows[1].0, "Mathématiques");
+        assert_eq!(empty.rows[1].name, "Mathématiques");
     }
 
     #[test]
     fn saisie_verifiee_puis_appliquee() {
         let mut draft = Draft::new(7, "Trimestre 1", &bulletin());
-        draft.rows[0].1 = "16,5".into();
-        draft
-            .rows
-            .push(("  ".into(), "n'importe".into(), String::new()));
-        draft
-            .rows
-            .push((" SVT ".into(), String::new(), "12.4".into()));
+        draft.rows[0].student = "16,5".into();
+        draft.rows[0].comment = " Très bon\n trimestre. ".into();
+        draft.rows.push(Row {
+            name: "  ".into(),
+            student: "n'importe".into(),
+            ..Row::default()
+        });
+        draft.rows.push(Row {
+            name: " SVT ".into(),
+            class: "12.4".into(),
+            ..Row::default()
+        });
         draft.mention = " Compliments ".into();
         let mut b = bulletin();
         draft.parse().unwrap().apply_to(&mut b);
         assert_eq!(b.subjects.len(), 2, "la ligne sans matière est ignorée");
         assert_eq!(b.subjects[0].student, Some(16.5));
+        assert_eq!(b.subjects[0].comment, "Très bon trimestre.");
         assert_eq!(
             (b.subjects[1].name.as_str(), b.subjects[1].class),
             ("SVT", Some(12.4))
@@ -333,12 +362,12 @@ mod tests {
             ("Compliments", "t1.pdf")
         );
 
-        draft.rows[0].2 = "21".into();
+        draft.rows[0].class = "21".into();
         assert_eq!(
             draft.parse().unwrap_err(),
             "Français : une moyenne de 0 à 20, ou vide."
         );
-        draft.rows[0].2 = String::new();
+        draft.rows[0].class = String::new();
         draft.general = "abc".into();
         assert!(draft.parse().unwrap_err().starts_with("Moyenne générale"));
     }

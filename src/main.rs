@@ -26,6 +26,7 @@ mod portal;
 mod profile;
 mod pronote;
 mod rallye;
+mod report_pdf;
 mod rubric;
 mod server;
 mod snapshots;

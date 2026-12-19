@@ -48,6 +48,9 @@ pub(crate) struct Data {
     /// Évaluation diagnostique de 6e : les six épreuves, communes aux classes.
     #[serde(default = "crate::diagnostic::default_tasks")]
     pub(crate) diagnostic: Vec<crate::diagnostic::Task>,
+    /// Nom du collège, en tête des bulletins souvenirs.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) school_name: String,
     /// Ordre des élèves dans toutes les classes.
     #[serde(default)]
     pub(crate) student_order: StudentOrder,
@@ -302,6 +305,7 @@ impl Default for Data {
             rubrics: crate::rubric::default_rubrics(),
             fluency_texts: Vec::new(),
             diagnostic: crate::diagnostic::default_tasks(),
+            school_name: String::new(),
             student_order: StudentOrder::Added,
             dark_theme: false,
             accent: 0,

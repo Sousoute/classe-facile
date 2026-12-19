@@ -639,6 +639,7 @@ dependencies = [
  "csv",
  "directories",
  "eframe",
+ "flate2",
  "fs2",
  "getrandom 0.3.4",
  "image",
@@ -650,6 +651,7 @@ dependencies = [
  "serde_json",
  "serde_urlencoded",
  "tiny_http",
+ "ttf-parser",
 ]
 
 [[package]]

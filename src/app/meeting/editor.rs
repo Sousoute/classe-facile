@@ -33,48 +33,73 @@ impl ClasseFacileApp {
             );
             ui.add_space(6.0);
             let mut remove = None;
-            egui::Grid::new("bulletin_editor")
-                .spacing([8.0, 4.0])
-                .show(ui, |ui| {
-                    ui.label(RichText::new("Matière").family(theme::bold()));
-                    ui.label(RichText::new("Élève").family(theme::bold()));
-                    ui.label(RichText::new("Classe").family(theme::bold()));
-                    ui.label("");
-                    ui.end_row();
-                    for (i, (name, own, class)) in draft.rows.iter_mut().enumerate() {
-                        ui.add_sized([180.0, 24.0], egui::TextEdit::singleline(name));
-                        ui.add_sized([66.0, 24.0], egui::TextEdit::singleline(own).hint_text("—"));
-                        ui.add_sized(
-                            [66.0, 24.0],
-                            egui::TextEdit::singleline(class).hint_text("—"),
-                        );
-                        if ui
-                            .small_button("×")
-                            .on_hover_text("Retirer cette matière")
-                            .clicked()
-                        {
-                            remove = Some(i);
-                        }
-                        ui.end_row();
+            // Chaque matière : nom et moyennes sur une ligne, l'appréciation
+            // dessous, sur toute la largeur (la carte peut être étroite).
+            let full = ui.available_width().min(560.0);
+            let name_w = (full - 66.0 * 2.0 - 8.0 * 3.0 - 24.0).clamp(120.0, 220.0);
+            // Libellé calé à gauche sur la largeur de sa colonne.
+            let header = |ui: &mut egui::Ui, text: &str, w: f32| {
+                ui.allocate_ui_with_layout(
+                    Vec2::new(w, 24.0),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        ui.set_min_width(w);
+                        ui.label(RichText::new(text).family(theme::bold()));
+                    },
+                );
+            };
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                header(ui, "Matière", name_w);
+                header(ui, "Élève", 66.0);
+                header(ui, "Classe", 66.0);
+            });
+            for (i, row) in draft.rows.iter_mut().enumerate() {
+                ui.add_space(4.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    ui.add_sized([name_w, 24.0], egui::TextEdit::singleline(&mut row.name));
+                    ui.add_sized(
+                        [66.0, 24.0],
+                        egui::TextEdit::singleline(&mut row.student).hint_text("—"),
+                    );
+                    ui.add_sized(
+                        [66.0, 24.0],
+                        egui::TextEdit::singleline(&mut row.class).hint_text("—"),
+                    );
+                    if ui
+                        .small_button("×")
+                        .on_hover_text("Retirer cette matière")
+                        .clicked()
+                    {
+                        remove = Some(i);
                     }
-                    ui.label(RichText::new("Moyenne générale").family(theme::bold()));
-                    ui.add_sized(
-                        [66.0, 24.0],
-                        egui::TextEdit::singleline(&mut draft.general).hint_text("—"),
-                    );
-                    ui.add_sized(
-                        [66.0, 24.0],
-                        egui::TextEdit::singleline(&mut draft.class_general).hint_text("—"),
-                    );
-                    ui.end_row();
                 });
+                ui.add(
+                    egui::TextEdit::multiline(&mut row.comment)
+                        .hint_text("Appréciation du professeur")
+                        .desired_rows(1)
+                        .desired_width(full),
+                );
+            }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                header(ui, "Moyenne générale", name_w);
+                ui.add_sized(
+                    [66.0, 24.0],
+                    egui::TextEdit::singleline(&mut draft.general).hint_text("—"),
+                );
+                ui.add_sized(
+                    [66.0, 24.0],
+                    egui::TextEdit::singleline(&mut draft.class_general).hint_text("—"),
+                );
+            });
             if let Some(i) = remove {
                 draft.rows.remove(i);
             }
             if ui.small_button("+ Matière").clicked() {
-                draft
-                    .rows
-                    .push((String::new(), String::new(), String::new()));
+                draft.rows.push(crate::meeting::Row::default());
             }
             ui.add_space(10.0);
             ui.label(RichText::new("Synthèse du trimestre").family(theme::bold()));
