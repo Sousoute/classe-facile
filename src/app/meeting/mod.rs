@@ -7,6 +7,7 @@ use crate::meeting::{Draft, short_period};
 use std::path::Path;
 
 mod body;
+mod diagnostic;
 mod editor;
 mod fluency;
 mod radar;
@@ -249,6 +250,7 @@ impl ClasseFacileApp {
                     }
                 });
                 self.meeting_fluency(ui, student_id);
+                self.meeting_diagnostic(ui, student_id);
                 self.meeting_bank(ui, student_id);
                 self.meeting_national(ui, student_id);
             });

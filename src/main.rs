@@ -10,6 +10,7 @@ mod bank;
 mod bulletin;
 mod cards_pdf;
 mod desktop;
+mod diagnostic;
 mod export;
 mod fluency;
 mod grading;

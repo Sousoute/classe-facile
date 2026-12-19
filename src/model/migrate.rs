@@ -3,6 +3,7 @@ use super::*;
 pub(crate) fn migrate_data(data: &mut Data) {
     migrate_records(data);
     ensure_portal_ids(data);
+    crate::diagnostic::ensure_tasks(&mut data.diagnostic);
 }
 fn migrate_records(data: &mut Data) {
     data.next_student_id = data.next_student_id.max(1);

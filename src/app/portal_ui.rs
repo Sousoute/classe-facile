@@ -73,25 +73,41 @@ impl ClasseFacileApp {
         let mut changed = false;
         if !received.is_empty() {
             let period = self.portal_period();
-            for submission in received {
-                let student = submission.attempt.student_id;
-                if record_portal_attempt(
-                    &mut self.data,
-                    submission.quiz_id,
-                    submission.attempt,
-                    &period,
-                ) {
-                    changed = true;
-                    let name = self
-                        .data
-                        .classes
-                        .iter()
-                        .flat_map(|c| &c.students)
-                        .find(|s| s.id == student)
-                        .map(|s| format!("{} {}", s.first, s.last))
-                        .unwrap_or_default();
-                    self.toast(format!("Rallye : réponse reçue de {name}."));
-                }
+            for event in received {
+                let (student, what) = match event {
+                    portal::PortalEvent::Quiz(submission) => {
+                        let student = submission.attempt.student_id;
+                        if !record_portal_attempt(
+                            &mut self.data,
+                            submission.quiz_id,
+                            submission.attempt,
+                            &period,
+                        ) {
+                            continue;
+                        }
+                        (student, "Rallye : réponse reçue".to_owned())
+                    }
+                    portal::PortalEvent::Diagnostic { student_id, result } => {
+                        let kind = result.kind;
+                        if !crate::diagnostic::record_result(&mut self.data, student_id, result) {
+                            continue;
+                        }
+                        (
+                            student_id,
+                            format!("Diagnostic ({}) : copie reçue", kind.short()),
+                        )
+                    }
+                };
+                changed = true;
+                let name = self
+                    .data
+                    .classes
+                    .iter()
+                    .flat_map(|c| &c.students)
+                    .find(|s| s.id == student)
+                    .map(|s| format!("{} {}", s.first, s.last))
+                    .unwrap_or_default();
+                self.toast(format!("{what} de {name}."));
             }
             save(&self.data);
         }
@@ -192,8 +208,8 @@ impl ClasseFacileApp {
                         );
                         ui.label(
                             RichText::new(
-                                "Ouvrez-le pour que les élèves répondent aux livres ouverts, quand ils \
-                                 veulent, avec leur code personnel. Chaque note arrive dans le carnet.",
+                                "Ouvrez-le pour que les élèves répondent depuis les PC ou leur téléphone, \
+                                 avec leur code personnel : livres du rallye, épreuves ouvertes.",
                             )
                             .size(12.0)
                             .color(theme::muted(dark)),

@@ -17,6 +17,7 @@ pub enum Icon {
     Timer,
     Levels,
     Fluency,
+    Diagnostic,
     Settings,
     Undo,
     Redo,
@@ -150,6 +151,21 @@ pub fn paint(painter: &egui::Painter, rect: Rect, which: Icon, color: Color32) {
             circle(15.5, 15.5, 5.2);
             line(&[(14.0, 8.6), (17.0, 8.6)]);
             line(&[(15.5, 15.5), (15.5, 12.6)]);
+        }
+        Icon::Diagnostic => {
+            // Une planchette à pince et deux lignes cochées.
+            line(&[
+                (6.0, 4.5),
+                (18.0, 4.5),
+                (18.0, 21.0),
+                (6.0, 21.0),
+                (6.0, 4.5),
+            ]);
+            line(&[(9.5, 3.0), (14.5, 3.0), (14.5, 6.0), (9.5, 6.0), (9.5, 3.0)]);
+            line(&[(8.5, 11.5), (10.0, 13.0), (12.3, 10.2)]);
+            line(&[(13.8, 11.8), (15.8, 11.8)]);
+            line(&[(8.5, 16.8), (10.0, 18.3), (12.3, 15.5)]);
+            line(&[(13.8, 17.1), (15.8, 17.1)]);
         }
         Icon::Settings => {
             circle(12.0, 12.0, 3.0);

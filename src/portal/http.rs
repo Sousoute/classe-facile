@@ -29,7 +29,7 @@ impl Drop for PortalHandle {
 pub(crate) fn start(
     port: u16,
     snapshot: PortalSnapshot,
-    results: Sender<PortalSubmission>,
+    results: Sender<PortalEvent>,
 ) -> Result<PortalHandle, String> {
     let server = Server::http(("0.0.0.0", port)).map_err(|e| {
         format!("Impossible d’ouvrir le portail sur le port {port} : {e}. Ce port est peut-être déjà utilisé.")
@@ -113,19 +113,15 @@ fn media_response(path: Option<String>) -> HttpResponse {
 /// Transmet la note à l’application quand la tentative vient de se terminer.
 fn deliver(
     (view, submission): (StepView, Option<PortalSubmission>),
-    results: &Sender<PortalSubmission>,
+    results: &Sender<PortalEvent>,
 ) -> StepView {
     if let Some(submission) = submission {
-        let _ = results.send(submission);
+        let _ = results.send(PortalEvent::Quiz(submission));
     }
     view
 }
 
-fn respond(
-    mut request: Request,
-    state: &Arc<Mutex<PortalState>>,
-    results: &Sender<PortalSubmission>,
-) {
+fn respond(mut request: Request, state: &Arc<Mutex<PortalState>>, results: &Sender<PortalEvent>) {
     let url = request.url().to_owned();
     let path = url.split('?').next().unwrap_or("/").to_owned();
     let method = request.method().clone();
@@ -154,8 +150,13 @@ fn respond(
     let number = |key: &str| value(&params, key).and_then(|v| v.parse::<u64>().ok());
     let text = |key: &str| value(&params, key).unwrap_or("").to_owned();
     let response = match (method, path.as_str()) {
-        (Method::Get, "/") | (Method::Get, "/index.html") => {
-            let mut response = Response::from_string(include_str!("../../eleve/portail.html"));
+        (Method::Get, "/") | (Method::Get, "/index.html") | (Method::Get, "/diagnostic") => {
+            let page = if path == "/diagnostic" {
+                include_str!("../../eleve/diagnostic.html")
+            } else {
+                include_str!("../../eleve/portail.html")
+            };
+            let mut response = Response::from_string(page);
             if let Ok(header) =
                 Header::from_bytes(&b"Content-Type"[..], &b"text/html; charset=utf-8"[..])
             {
@@ -195,6 +196,33 @@ fn respond(
                     .map(|step| deliver(step, results)),
                 _ => fail(400, "Réponse illisible."),
             })
+        }
+        (Method::Get, "/api/diag") => reply(state.diag_home(&text("token"))),
+        (Method::Get, "/api/diag/task") => reply(match parse_kind(&text("kind")) {
+            Some(kind) => state.diag_task(&text("token"), kind),
+            None => fail(400, "Épreuve inconnue."),
+        }),
+        (Method::Post, "/api/diag/submit") => reply(match parse_kind(&text("kind")) {
+            Some(kind) => state
+                .diag_submit(
+                    &text("token"),
+                    kind,
+                    &text("answers"),
+                    &text("text"),
+                    number("seconds").unwrap_or(0).min(u64::from(u32::MAX)) as u32,
+                )
+                .map(|event| {
+                    let _ = results.send(event);
+                    serde_json::json!({"ok": true})
+                }),
+            None => fail(400, "Épreuve inconnue."),
+        }),
+        (Method::Get, "/api/diag/audio") => {
+            let path = parse_kind(&text("kind"))
+                .and_then(|kind| state.diag_audio(&text("token"), kind, &text("clip")));
+            drop(state);
+            let _ = request.respond(media_response(path));
+            return;
         }
         (Method::Get, "/api/cover") | (Method::Get, "/api/audio") => {
             let path = if path == "/api/cover" {

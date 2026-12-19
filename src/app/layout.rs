@@ -136,6 +136,15 @@ impl ClasseFacileApp {
                 // pastille qui glisse vers la page choisie, puis les libellés.
                 let pill = ui.painter().add(egui::Shape::Noop);
                 let mut rows = Vec::new();
+                // L'évaluation diagnostique n'existe que pour les classes de 6e.
+                let mut follow_up = vec![
+                    (Page::Evaluations, Icon::Levels, "Évaluations nationales"),
+                    (Page::Fluence, Icon::Fluency, "Fluence de lecture"),
+                ];
+                if self.is_sixth_grade() {
+                    follow_up.push((Page::Diagnostic, Icon::Diagnostic, "Diagnostic 6e"));
+                }
+                follow_up.push((Page::Reunion, Icon::Radar, "Réunion parents"));
                 let sections = [
                     (
                         "Classe",
@@ -156,14 +165,7 @@ impl ClasseFacileApp {
                             (Page::Bibliotheque, Icon::Library, "Bibliothèque"),
                         ][..],
                     ),
-                    (
-                        "Suivi",
-                        &[
-                            (Page::Evaluations, Icon::Levels, "Évaluations nationales"),
-                            (Page::Fluence, Icon::Fluency, "Fluence de lecture"),
-                            (Page::Reunion, Icon::Radar, "Réunion parents"),
-                        ][..],
-                    ),
+                    ("Suivi", &follow_up[..]),
                 ];
                 // Tout doit tenir au-dessus de Paramètres, même sur l'écran
                 // d'un portable (768 px) : titres et lignes se resserrent au
@@ -620,6 +622,7 @@ impl ClasseFacileApp {
                             Page::Minuteur => self.timer_page(ui),
                             Page::Evaluations => self.national_page(ui),
                             Page::Fluence => self.fluency_page(ui),
+                            Page::Diagnostic => self.diagnostic_page(ui),
                             Page::Reunion => self.meeting_page(ui),
                         }
                     });

@@ -7,6 +7,19 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.30.0] - 2026-12-19
+
+### Ajouté
+
+- Évaluation diagnostique de 6e (menu « Suivi », visible seulement pour une classe dont le nom commence par 6) : six épreuves sur les attendus de fin de CM2, passées par les élèves sur les PC de la salle avec leur code personnel, comme les QCM du rallye.
+  - Épreuves : compréhension de l'oral (texte entendu deux fois, enregistré avec votre voix, puis questions sans le texte), compréhension de l'écrit (texte affiché à côté des questions), vocabulaire, grammaire et conjugaison, dictée (lue en entier, puis morceau par morceau avec deux écoutes, puis relue ; l'élève tape sa copie, avec une barre d'accents) et production d'écrit (suite de récit, compteur de mots). Un contenu original est fourni pour chaque épreuve ; tout se modifie (textes, questions, bonne réponse, compétence visée).
+  - Préparation : vous enregistrez votre voix depuis l'application (ou importez un fichier son) pour le texte de l'oral, ses questions et chaque morceau de la dictée. Une épreuve ne s'ouvre qu'une fois complète ; un interrupteur l'ouvre ou la ferme aux élèves.
+  - Côté élève : une question par écran, choix mélangés différemment d'un élève à l'autre, « Je ne sais pas » toujours proposé (et compté à part), vérification avant envoi, brouillon conservé si la page se recharge. Aucun score n'est montré à l'élève.
+  - Correction : automatique pour les QCM et la dictée (alignement mot à mot, compétence par compétence : orthographe lexicale, accords dans le groupe nominal, accord sujet-verbe, terminaisons verbales, homophones). Un clic sur un mot de la dictée corrige la correction automatique. La production d'écrit se note avec une grille de cinq critères sur trois niveaux.
+  - Résultats : un pourcentage par épreuve, en niveaux (à besoins sous 50 %, fragile jusqu'à 79 %, satisfaisant à partir de 80 %), la copie de chaque élève, et des groupes de besoin par compétence avec une piste de travail.
+  - Profil de lecteur : la première fluence de l'année croisée avec la compréhension de l'oral distingue un problème de décodage (sous 110 mots/min, repère de fin de CM1) d'un problème de compréhension.
+  - Réunion parents : sous la fluence, le niveau de l'élève à chaque épreuve, les points à travailler et son profil de lecteur. L'évaluation ne compte pas dans la moyenne.
+
 ## [1.29.0] - 2026-12-18
 
 ### Ajouté
@@ -613,6 +626,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.30.0]: https://github.com/Sousoute/classe-facile/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/Sousoute/classe-facile/compare/v1.28.2...v1.29.0
 [1.28.2]: https://github.com/Sousoute/classe-facile/compare/v1.28.1...v1.28.2
 [1.28.1]: https://github.com/Sousoute/classe-facile/compare/v1.28.0...v1.28.1
