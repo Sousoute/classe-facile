@@ -152,6 +152,7 @@ impl ClasseFacileApp {
             |offset: isize| students[crate::meeting::step(position, students.len(), offset)].id;
         let mut next = None;
         let mut attach: Option<&'static str> = None;
+        let mut keepsake: Option<(&'static str, bool)> = None;
 
         ui.horizontal(|ui| {
             if ui
@@ -196,6 +197,48 @@ impl ClasseFacileApp {
                     .color(theme::muted(dark)),
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let with_bulletin = |period: &str| {
+                    students
+                        .iter()
+                        .filter(|s| crate::bulletin::find(&s.bulletins, period).is_some())
+                        .count()
+                };
+                let periods: Vec<&'static str> = PERIODS
+                    .into_iter()
+                    .filter(|p| with_bulletin(p) > 0)
+                    .collect();
+                if !periods.is_empty() {
+                    ui.menu_button("Bulletin souvenir (PDF)…", |ui| {
+                        for period in periods {
+                            let own = crate::bulletin::find(&bulletins, period).is_some();
+                            if ui
+                                .add_enabled(own, egui::Button::new(format!("{name} — {period}")))
+                                .on_disabled_hover_text("Pas de bulletin joint pour ce trimestre")
+                                .clicked()
+                            {
+                                keepsake = Some((period, false));
+                                ui.close();
+                            }
+                            let n = with_bulletin(period);
+                            if ui
+                                .button(format!(
+                                    "Toute la classe — {period} ({n} élève{})",
+                                    if n > 1 { "s" } else { "" }
+                                ))
+                                .clicked()
+                            {
+                                keepsake = Some((period, true));
+                                ui.close();
+                            }
+                            ui.separator();
+                        }
+                        ui.label(
+                            RichText::new("Le nom du collège se règle dans Paramètres.")
+                                .size(12.0)
+                                .color(theme::muted(dark)),
+                        );
+                    });
+                }
                 ui.menu_button("Joindre un bulletin…", |ui| {
                     for period in PERIODS {
                         let has = crate::bulletin::find(&bulletins, period).is_some();
@@ -261,6 +304,9 @@ impl ClasseFacileApp {
         if let Some(period) = attach {
             self.attach_bulletin(student_id, period);
         }
+        if let Some((period, whole_class)) = keepsake {
+            self.export_keepsake(period, (!whole_class).then_some(student_id));
+        }
         if let Some(id) = next {
             self.meeting_select(id);
         }
@@ -310,6 +356,67 @@ impl ClasseFacileApp {
                 }
             }
             Err(error) => self.toast(format!("PDF refusé : {error}.")),
+        }
+    }
+
+    /// Bulletins souvenirs en PDF (modèle « moderne ») pour un trimestre :
+    /// d'un élève, ou de tous ceux qui ont un bulletin pour ce trimestre.
+    fn export_keepsake(&mut self, period: &str, only: Option<u64>) {
+        let Some(class) = self.current() else {
+            return;
+        };
+        let year = crate::national::school_year(&crate::library::today());
+        let reports: Vec<crate::report_pdf::Report> = class
+            .students
+            .iter()
+            .filter(|s| only.is_none_or(|id| s.id == id))
+            .filter_map(|s| {
+                let bulletin = crate::bulletin::find(&s.bulletins, period)?.clone();
+                let fluency = PERIODS.map(|p| {
+                    crate::fluency::find(&s.fluency, p).map(|run| (run.wcpm(), run.accuracy()))
+                });
+                Some(crate::report_pdf::Report {
+                    name: format!("{} {}", s.first.trim(), s.last.trim())
+                        .trim()
+                        .to_owned(),
+                    class_name: class.name.clone(),
+                    school: self.data.school_name.clone(),
+                    year: year.clone(),
+                    period: period.to_owned(),
+                    bulletin,
+                    fluency,
+                    school_year: class.school_year(),
+                })
+            })
+            .collect();
+        let Some(first) = reports.first() else {
+            self.toast("Aucun bulletin pour ce trimestre.");
+            return;
+        };
+        let short = short_period(period);
+        let file = match &reports[..] {
+            [one] => format!("Bulletin {short} - {}.pdf", one.name),
+            _ => format!("Bulletins {short} - {}.pdf", first.class_name),
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("PDF", &["pdf"])
+            .set_file_name(file.replace(['/', '\\', ':'], "-"))
+            .save_file()
+        else {
+            return;
+        };
+        let bytes = crate::report_pdf::reports_pdf(&reports, crate::report_pdf::NAVY);
+        match std::fs::write(&path, bytes) {
+            Ok(()) => {
+                let n = reports.len();
+                self.toast(if n == 1 {
+                    "Bulletin souvenir enregistré.".to_owned()
+                } else {
+                    format!("{n} bulletins souvenirs enregistrés.")
+                });
+                crate::desktop::open_with_system(&path);
+            }
+            Err(error) => self.toast(format!("Enregistrement impossible : {error}.")),
         }
     }
 }

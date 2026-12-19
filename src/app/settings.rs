@@ -111,6 +111,29 @@ impl ClasseFacileApp {
         });
 
         ui.add_space(10.0);
+        Self::settings_section(ui, "Collège");
+        Self::settings_group(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Nom de l’établissement");
+                if ui
+                    .add(
+                        egui::TextEdit::singleline(&mut self.data.school_name)
+                            .hint_text("Collège des Tilleuls")
+                            .desired_width(260.0),
+                    )
+                    .changed()
+                {
+                    save(&self.data);
+                }
+            });
+            ui.label(
+                RichText::new("Affiché en tête des bulletins souvenirs (Réunion parents).")
+                    .size(12.0)
+                    .color(theme::muted(dark)),
+            );
+        });
+
+        ui.add_space(10.0);
         Self::settings_section(ui, "Voix");
         Self::settings_group(ui, |ui| self.voice_settings(ui));
 

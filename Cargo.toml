@@ -1,6 +1,6 @@
 [package]
 name = "classe-facile"
-version = "1.30.0"
+version = "1.31.0"
 edition = "2024"
 description = "Carnet de notes et outils de classe, local et facile à utiliser"
 license = "MIT"
@@ -21,5 +21,8 @@ getrandom = "0.3"
 directories = "6"
 fs2 = "0.4"
 pdf-extract = "0.12.1"
+# Bulletin souvenir : polices intégrées au PDF, flux compressés.
+ttf-parser = "0.25"
+flate2 = "1"
 rodio = { version = "0.21", default-features = false, features = ["playback", "symphonia-mp3", "symphonia-ogg", "symphonia-vorbis", "symphonia-wav", "symphonia-pcm", "symphonia-flac", "symphonia-aac", "symphonia-isomp4"] }
 

@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.31.0" date="2026-12-19">
+      <description><p>Nouveau : bulletin souvenir en PDF, pour un élève ou toute la classe, depuis « Réunion parents » : moyennes avec celle de la classe, appréciations des professeurs, graphique araignée, courbe de fluence, synthèse du conseil de classe. Les appréciations de chaque matière sont désormais lues dans le bulletin PDF et se corrigent dans « Corriger ». Le nom du collège se règle dans Paramètres.</p></description>
+    </release>
     <release version="1.30.0" date="2026-12-19">
       <description><p>Nouveau : évaluation diagnostique de 6e. Six épreuves sur les attendus de fin de CM2 (compréhension de l’oral et de l’écrit, vocabulaire, grammaire et conjugaison, dictée, production d’écrit), passées par les élèves sur les PC de la salle avec leur code personnel ; l’oral et la dictée sont lus avec la voix de l’enseignant, enregistrée dans l’application. Correction automatique par compétence, copies, groupes de besoin, profil de lecteur croisé avec la fluence, et un résumé par élève dans « Réunion parents ».</p></description>
     </release>

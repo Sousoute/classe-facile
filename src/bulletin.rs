@@ -47,6 +47,9 @@ pub(crate) struct SubjectAverage {
     /// `None` : absent, non noté, dispensé.
     pub(crate) student: Option<f32>,
     pub(crate) class: Option<f32>,
+    /// Appréciation du professeur de la matière.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) comment: String,
 }
 
 #[derive(Debug, PartialEq, Default)]
@@ -179,6 +182,8 @@ pub(crate) fn parse_text(text: &str) -> Parsed {
     // Toutes les mentions de matières, en début de mot.
     struct Hit {
         token: usize,
+        /// Dernier mot de l'intitulé (il peut tenir sur plusieurs mots).
+        last: usize,
         subject: usize,
         upper: bool,
     }
@@ -208,6 +213,7 @@ pub(crate) fn parse_text(text: &str) -> Parsed {
                 .all(|c| !c.is_lowercase());
             hits.push(Hit {
                 token: t,
+                last,
                 subject,
                 upper,
             });
@@ -253,16 +259,21 @@ pub(crate) fn parse_text(text: &str) -> Parsed {
                 }
             })
             .collect::<Vec<_>>();
-        // Une mention sans aucune moyenne derrière : un intitulé de colonne,
-        // une appréciation… On l'ignore, comme un doublon.
-        if values.is_empty() || seen.contains(&hit.subject) {
+        let comment = subject_comment(text, &tokens, hit.last + 1, end);
+        // Une mention sans moyenne ni appréciation derrière : un intitulé de
+        // colonne, un mot d'une appréciation… On l'ignore, comme un doublon.
+        // Une matière en capitales suivie d'une appréciation reste (matière
+        // non notée).
+        let kept = !values.is_empty() || (hit.upper && !comment.is_empty());
+        if !kept || seen.contains(&hit.subject) {
             continue;
         }
         seen.push(hit.subject);
         parsed.subjects.push(SubjectAverage {
             name: SUBJECTS[hit.subject].0.to_owned(),
-            student: values[0],
+            student: values.first().copied().flatten(),
             class: values.get(1).copied().flatten(),
+            comment,
         });
     }
     if let Some(g) = general_at {
@@ -279,6 +290,77 @@ pub(crate) fn parse_text(text: &str) -> Parsed {
     parsed.mention = synthesis.mention;
     parsed.attendance = synthesis.attendance;
     parsed
+}
+
+/// « M. », « Mme », « Mlle »… devant le nom d'un professeur.
+fn civility(token: &str) -> bool {
+    matches!(
+        token.trim_end_matches([',', '.']),
+        "M" | "Mme" | "Mlle" | "MM" | "Mmes" | "Mr" | "Dr"
+    )
+}
+
+/// Plus longue appréciation gardée : au-delà, la lecture s'est égarée.
+const MAX_COMMENT: usize = 1200;
+
+/// Appréciation d'une matière, entre ses mots `from` et `end` (exclu).
+///
+/// Dans un bulletin Pronote, le bloc d'une matière enchaîne : la fin de son
+/// intitulé (« LV1 », « TERRE »), le ou les professeurs, les moyennes (élève,
+/// classe, parfois min et max), puis, quand l'établissement les publie, les
+/// éléments du programme (une ligne par élément, commençant par « - ») et
+/// enfin l'appréciation, qui commence par une ligne en retrait.
+fn subject_comment(text: &str, tokens: &[&str], from: usize, end: usize) -> String {
+    let offset = |t: &str| t.as_ptr() as usize - text.as_ptr() as usize;
+    let mut i = from;
+    // Fin d'intitulé et professeurs : des mots sans minuscule, des civilités.
+    while i < end {
+        let t = tokens[i];
+        if average(t).is_some() || missing(t) {
+            break;
+        }
+        let letters = t.chars().any(char::is_alphabetic);
+        let lower = t.chars().any(char::is_lowercase);
+        if civility(t) || (letters && !lower) || matches!(t, "&" | ",") {
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    while i < end && (average(tokens[i]).is_some() || missing(tokens[i])) {
+        i += 1;
+    }
+    if i >= end {
+        return String::new();
+    }
+    let last = tokens[end - 1];
+    let rest = &text[offset(tokens[i])..offset(last) + last.len()];
+    let comment = if rest.starts_with('-') {
+        // Éléments du programme : l'appréciation commence à la première
+        // ligne en retrait qui n'est pas un élément. Les éléments sur
+        // plusieurs lignes continuent sans retrait.
+        let mut at = None;
+        let mut position = 0;
+        for line in rest.split_inclusive('\n') {
+            if position > 0
+                && line.starts_with([' ', '\t'])
+                && !line.trim().is_empty()
+                && !line.trim_start().starts_with('-')
+            {
+                at = Some(position);
+                break;
+            }
+            position += line.len();
+        }
+        at.map_or("", |p| &rest[p..])
+    } else {
+        rest
+    };
+    let comment = clean(comment);
+    if comment.len() > MAX_COMMENT {
+        return String::new();
+    }
+    comment
 }
 
 /// Le texte réduit à ses lettres (majuscules sans accents), avec, pour chaque
@@ -540,33 +622,64 @@ Appréciation générale : Trimestre sérieux. Absences : 2 demi-journées.";
         assert_eq!(get("Arts plastiques").student, None);
         assert_eq!(get("Arts plastiques").class, Some(13.5));
         assert_eq!(get("EPS").student, Some(17.0));
+        // Appréciation après les moyennes (élève, classe, min, max).
+        assert_eq!(
+            get("Français").comment,
+            "Bon trimestre, 3 évaluations réussies sur 4."
+        );
+        assert_eq!(get("Histoire-Géo-EMC").comment, "Ensemble correct.");
+        assert_eq!(get("Arts plastiques").comment, "");
+        assert_eq!(get("EPS").comment, "Très investie.");
         assert_eq!(parsed.general, Some(13.15));
         assert_eq!(parsed.class_general, Some(12.28));
     }
 
-    /// Mise en page d'un vrai bulletin Pronote (noms et notes inventés) :
-    /// « ED.PHYSIQUE & SPORT. » collé au nom du professeur et à la note,
-    /// une matière sans note, « Moyennes générales » au pluriel.
-    const PRONOTE_REEL: &str = "Matières Moyennes Élève Moyennes Clas. \
-Éléments du programme travaillés durant la période Appréciations ARTS PLASTIQUES
-M. MARTIN
-15,00 12,50 les compétences sont maîtrisées
-ED.PHYSIQUE & SPORT. M. DURAND12,50 14,50 - Adapter son engagement physique
-Un trimestre correct. ANGLAIS LV1
-Mme PETIT
-15,75 12,95 - Se présenter Bon trimestre.
+    /// Mise en page d'un vrai bulletin Pronote, telle que la lit la
+    /// bibliothèque PDF (noms, notes et appréciations inventés) : éléments du
+    /// programme en lignes « - » (parfois sur deux lignes), appréciation en
+    /// retrait, « ED.PHYSIQUE & SPORT. » collé au nom du professeur et à la
+    /// note, une matière sans note, « Moyennes générales » au pluriel.
+    const PRONOTE_REEL: &str = "Matières Moyennes
+Élève
+Moyennes
+Clas. Éléments du programme travaillés durant la période Appréciations
+
+ARTS PLASTIQUES
+M. MARTIN 15,00 12,50 les compétences travaillées sont bien maîtrisées
+continuez ainsi.
+
+ED.PHYSIQUE & SPORT.
+M. DURAND12,50 14,50 - Adapter son engagement physique à ses possibilités pour ne pas se
+mettre en danger
+- Apprendre par l'action et l'observation.
+ Un trimestre correct. Léa s'investit
+dans les activités proposées.
+
+ANGLAIS LV1
+Mme PETIT 15,75 12,95 - Se présenter
+ Bon trimestre.
+
 FRANCAIS
-M. LEROY
-13,00 12,58 - Comprendre un texte et l'interpréter
-Des résultats satisfaisants. HISTOIRE-GEOGRAPHIE
-M. MOREAU
-11,75 10,50 - Extraire des informations d'un document Un manque d'implication.
+M. LEROY 13,00 12,58 - Comprendre un texte et l'interpréter
+- Le monstre, aux limites de l'humain
+ Des résultats satisfaisants, des
+efforts à poursuivre en orthographe.
+
+HISTOIRE-GEOGRAPHIE
+M. VAN DER BERG 11,75 10,50 - Extraire des informations d'un document
+ Un manque d'implication.
+
+SCIENCES VIE & TERRE
+Mme LEGRAND 16,00 13,38 - Les besoins énergétiques
+ De bons résultats.
+
 PHYSIQUE-CHIMIE
-Mme SIMON
-14,25 11,36 De très bons résultats, compliment de physique-chimie.
+Mme SIMON 14,25 11,36 De très bons résultats, compliment de
+physique-chimie.
+
 TECHNOLOGIE
-M. LAURENT
-C'est un bon trimestre.
+M. LAURENT C'est un bon trimestre.
+
 Moyennes générales 14,10 12,93
 
 Aucune absence - Aucun retard
@@ -593,7 +706,28 @@ Mentions :  Compliments
                 ("Anglais", Some(15.75), Some(12.95)),
                 ("Français", Some(13.0), Some(12.58)),
                 ("Histoire-Géo-EMC", Some(11.75), Some(10.5)),
+                ("SVT", Some(16.0), Some(13.38)),
                 ("Physique-Chimie", Some(14.25), Some(11.36)),
+                ("Technologie", None, None),
+            ]
+        );
+        // Les appréciations, sans professeur, moyennes ni programme.
+        let comments = parsed
+            .subjects
+            .iter()
+            .map(|s| s.comment.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            comments,
+            [
+                "les compétences travaillées sont bien maîtrisées continuez ainsi.",
+                "Un trimestre correct. Léa s'investit dans les activités proposées.",
+                "Bon trimestre.",
+                "Des résultats satisfaisants, des efforts à poursuivre en orthographe.",
+                "Un manque d'implication.",
+                "De bons résultats.",
+                "De très bons résultats, compliment de physique-chimie.",
+                "C'est un bon trimestre.",
             ]
         );
         // La technologie, sans note, ne prend pas les moyennes générales.

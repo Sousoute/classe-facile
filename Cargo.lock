@@ -632,13 +632,14 @@ dependencies = [
 
 [[package]]
 name = "classe-facile"
-version = "1.30.0"
+version = "1.31.0"
 dependencies = [
  "argon2",
  "chacha20poly1305",
  "csv",
  "directories",
  "eframe",
+ "flate2",
  "fs2",
  "getrandom 0.3.4",
  "image",
@@ -650,6 +651,7 @@ dependencies = [
  "serde_json",
  "serde_urlencoded",
  "tiny_http",
+ "ttf-parser",
 ]
 
 [[package]]
