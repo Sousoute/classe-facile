@@ -91,7 +91,11 @@ fn audio_row(
         let record = ui
             .add_enabled(
                 !busy && media::CAN_RECORD,
-                egui::Button::new(if path.is_some() { "Refaire" } else { "Enregistrer" }),
+                egui::Button::new(if path.is_some() {
+                    "Refaire"
+                } else {
+                    "Enregistrer"
+                }),
             )
             .on_disabled_hover_text(
                 "Sur Mac : enregistrez-vous avec Dictaphone ou QuickTime, puis « Importer… ».",
@@ -99,10 +103,17 @@ fn audio_row(
         if record.clicked() {
             *action = Some(Action::Record(slot));
         }
-        if ui.add_enabled(!busy, egui::Button::new("Importer…")).clicked() {
+        if ui
+            .add_enabled(!busy, egui::Button::new("Importer…"))
+            .clicked()
+        {
             *action = Some(Action::Import(slot));
         }
-        if path.is_some() && ui.add_enabled(!busy, egui::Button::new("Retirer")).clicked() {
+        if path.is_some()
+            && ui
+                .add_enabled(!busy, egui::Button::new("Retirer"))
+                .clicked()
+        {
             *action = Some(Action::Clear(slot));
         }
     });
@@ -180,7 +191,9 @@ impl ClasseFacileApp {
                 } else if !locked
                     && ui
                         .button("Contenu par défaut")
-                        .on_hover_text("Remet les textes et questions proposés (Ctrl+Z pour revenir).")
+                        .on_hover_text(
+                            "Remet les textes et questions proposés (Ctrl+Z pour revenir).",
+                        )
                         .clicked()
                 {
                     action = Some(Action::Reset);
@@ -203,7 +216,12 @@ impl ClasseFacileApp {
         ui.add_space(10.0);
 
         Self::card(ui, |ui| {
-            field_title(ui, "Titre", "Pour vous repérer ; l'élève voit le nom de l'épreuve.");
+            ui.set_width(ui.available_width());
+            field_title(
+                ui,
+                "Titre",
+                "Pour vous repérer ; l'élève voit le nom de l'épreuve.",
+            );
             ui.add(egui::TextEdit::singleline(&mut draft.title).desired_width(f32::INFINITY));
             field_title(ui, "Consigne", "Affichée à l'élève avant de commencer.");
             multiline(ui, &mut draft.instructions, 3, true);
@@ -213,6 +231,7 @@ impl ClasseFacileApp {
         match draft.kind {
             TaskKind::Oral => {
                 Self::card(ui, |ui| {
+                    ui.set_width(ui.available_width());
                     field_title(
                         ui,
                         "Texte lu par vous",
@@ -233,6 +252,7 @@ impl ClasseFacileApp {
             }
             TaskKind::Reading => {
                 Self::card(ui, |ui| {
+                    ui.set_width(ui.available_width());
                     field_title(
                         ui,
                         "Texte à lire",
@@ -243,22 +263,39 @@ impl ClasseFacileApp {
             }
             TaskKind::Writing => {
                 Self::card(ui, |ui| {
+                    ui.set_width(ui.available_width());
                     field_title(ui, "Sujet", "");
                     multiline(ui, &mut draft.text, 4, true);
                     ui.horizontal(|ui| {
                         ui.label("Longueur attendue (indication pour l'élève)");
-                        ui.add(egui::DragValue::new(&mut draft.min_words).range(0..=600).suffix(" mots"));
+                        ui.add(
+                            egui::DragValue::new(&mut draft.min_words)
+                                .range(0..=600)
+                                .suffix(" mots"),
+                        );
                     });
-                    field_title(ui, "Grille de correction", "Trois niveaux par critère : à besoins, fragile, satisfaisant.");
+                    field_title(
+                        ui,
+                        "Grille de correction",
+                        "Trois niveaux par critère : à besoins, fragile, satisfaisant.",
+                    );
                     let mut remove = None;
                     for (i, criterion) in draft.criteria.iter_mut().enumerate() {
                         ui.horizontal(|ui| {
-                            ui.add(egui::TextEdit::singleline(&mut criterion.name).desired_width(220.0));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut criterion.name)
+                                    .desired_width(220.0),
+                            );
                             ui.add(
                                 egui::TextEdit::singleline(&mut criterion.detail)
                                     .desired_width((ui.available_width() - 40.0).max(120.0)),
                             );
-                            if !locked && ui.small_button("✕").on_hover_text("Retirer ce critère").clicked() {
+                            if !locked
+                                && ui
+                                    .small_button("✕")
+                                    .on_hover_text("Retirer ce critère")
+                                    .clicked()
+                            {
                                 remove = Some(i);
                             }
                         });
@@ -274,7 +311,9 @@ impl ClasseFacileApp {
                     }
                 });
             }
-            TaskKind::Dictation => self.dictation_editor(ui, &mut draft, locked, recording, &mut action),
+            TaskKind::Dictation => {
+                self.dictation_editor(ui, &mut draft, locked, recording, &mut action)
+            }
             _ => {}
         }
         if draft.kind.is_quiz() {
@@ -307,8 +346,7 @@ impl ClasseFacileApp {
             }
             Some(Action::Record(slot)) => match media::start_recording() {
                 Ok(recording) => {
-                    self.diagnostic.recording =
-                        Some((slot, recording, std::time::Instant::now()));
+                    self.diagnostic.recording = Some((slot, recording, std::time::Instant::now()));
                 }
                 Err(error) => self.toast(format!("Micro : {error}.")),
             },
@@ -343,7 +381,12 @@ impl ClasseFacileApp {
             return;
         };
         self.push_undo_snapshot();
-        match self.data.diagnostic.iter_mut().find(|t| t.kind == draft.kind) {
+        match self
+            .data
+            .diagnostic
+            .iter_mut()
+            .find(|t| t.kind == draft.kind)
+        {
             Some(task) => *task = draft,
             None => self.data.diagnostic.push(draft),
         }
@@ -397,6 +440,7 @@ impl ClasseFacileApp {
         let mut remove = None;
         for (i, item) in draft.items.iter_mut().enumerate() {
             Self::card(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(format!("{}.", i + 1))
@@ -407,7 +451,12 @@ impl ClasseFacileApp {
                         egui::TextEdit::singleline(&mut item.prompt)
                             .desired_width((ui.available_width() - 40.0).max(200.0)),
                     );
-                    if !locked && ui.small_button("✕").on_hover_text("Retirer la question").clicked() {
+                    if !locked
+                        && ui
+                            .small_button("✕")
+                            .on_hover_text("Retirer la question")
+                            .clicked()
+                    {
                         remove = Some(i);
                     }
                 });
@@ -420,7 +469,10 @@ impl ClasseFacileApp {
                         ui.add(egui::TextEdit::singleline(choice).desired_width(420.0));
                         if !locked
                             && choices > 2
-                            && ui.small_button("−").on_hover_text("Retirer ce choix").clicked()
+                            && ui
+                                .small_button("−")
+                                .on_hover_text("Retirer ce choix")
+                                .clicked()
                         {
                             remove_choice = Some(c);
                         }
@@ -439,7 +491,11 @@ impl ClasseFacileApp {
                     if !locked && item.choices.len() < 5 && ui.small_button("＋ choix").clicked() {
                         item.choices.push(String::new());
                     }
-                    ui.label(RichText::new("Compétence").size(12.5).color(theme::muted(dark)));
+                    ui.label(
+                        RichText::new("Compétence")
+                            .size(12.5)
+                            .color(theme::muted(dark)),
+                    );
                     egui::ComboBox::from_id_salt(("diag_skill", kind, i))
                         .selected_text(item.skill.label())
                         .width(320.0)
@@ -487,24 +543,42 @@ impl ClasseFacileApp {
     ) {
         let dark = self.dark_theme;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             field_title(
                 ui,
                 "Lecture intégrale",
                 "Lisez tout le texte d'un trait, sans dicter la ponctuation. Elle est jouée au \
                  début, puis une dernière fois pour la relecture.",
             );
-            audio_row(ui, draft.audio.as_ref(), Slot::Support, "Texte entier", recording, action);
+            audio_row(
+                ui,
+                draft.audio.as_ref(),
+                Slot::Support,
+                "Texte entier",
+                recording,
+                action,
+            );
             field_title(
                 ui,
                 "Morceaux dictés",
                 "Un enregistrement par morceau, lu lentement, en marquant les liaisons comme en \
                  classe. L'élève peut écouter chaque morceau deux fois.",
             );
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Points évalués (cliquez sur un mot) :").size(12.0).color(theme::muted(dark)));
-                for skill in TaskKind::Dictation.skills() {
-                    meeting::badge(ui, skill.label(), skill_color(*skill), true, 11.0);
-                }
+            // Pastilles sur deux lignes au besoin : sans hauteur minimale, les
+            // lignes restent serrées.
+            ui.scope(|ui| {
+                ui.spacing_mut().interact_size.y = 0.0;
+                ui.spacing_mut().item_spacing.y = 6.0;
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new("Points évalués (cliquez sur un mot) :")
+                            .size(12.0)
+                            .color(theme::muted(dark)),
+                    );
+                    for skill in TaskKind::Dictation.skills() {
+                        meeting::badge(ui, skill.label(), skill_color(*skill), true, 11.0);
+                    }
+                });
             });
             ui.label(
                 RichText::new(
@@ -520,6 +594,7 @@ impl ClasseFacileApp {
         for i in 0..count {
             let segment = &mut draft.segments[i];
             Self::card(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
                     ui.label(
                         RichText::new(format!("{}.", i + 1))
@@ -534,7 +609,12 @@ impl ClasseFacileApp {
                         let len = diagnostic::words(&segment.text).len();
                         segment.tags.retain(|k, _| *k < len);
                     }
-                    if !locked && ui.small_button("✕").on_hover_text("Retirer ce morceau").clicked() {
+                    if !locked
+                        && ui
+                            .small_button("✕")
+                            .on_hover_text("Retirer ce morceau")
+                            .clicked()
+                    {
                         remove = Some(i);
                     }
                 });
@@ -564,7 +644,14 @@ impl ClasseFacileApp {
                 ui.horizontal(|ui| {
                     ui.add_space(22.0);
                     let path = segment.audio.clone();
-                    audio_row(ui, path.as_ref(), Slot::Segment(i), "Morceau lu", recording, action);
+                    audio_row(
+                        ui,
+                        path.as_ref(),
+                        Slot::Segment(i),
+                        "Morceau lu",
+                        recording,
+                        action,
+                    );
                 });
             });
             ui.add_space(8.0);

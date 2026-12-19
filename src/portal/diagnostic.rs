@@ -109,7 +109,11 @@ impl PortalState {
         })
     }
 
-    pub(crate) fn diag_task(&self, token: &str, kind: TaskKind) -> Result<DiagTaskView, PortalError> {
+    pub(crate) fn diag_task(
+        &self,
+        token: &str,
+        kind: TaskKind,
+    ) -> Result<DiagTaskView, PortalError> {
         let (student, task) = self.open_task(token, kind)?;
         let has = |path: &Option<String>| {
             path.as_deref()
@@ -121,8 +125,7 @@ impl PortalState {
             title: task.title.clone(),
             instructions: task.instructions.clone(),
             minutes: kind.minutes(),
-            text: matches!(kind, TaskKind::Reading | TaskKind::Writing)
-                .then(|| task.text.clone()),
+            text: matches!(kind, TaskKind::Reading | TaskKind::Writing).then(|| task.text.clone()),
             audio: has(&task.audio),
             listens: ORAL_LISTENS,
             items: task

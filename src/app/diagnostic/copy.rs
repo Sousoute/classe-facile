@@ -61,7 +61,10 @@ impl ClasseFacileApp {
             );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .add_enabled(position + 1 < with_copy.len(), egui::Button::new("Suivant →"))
+                    .add_enabled(
+                        position + 1 < with_copy.len(),
+                        egui::Button::new("Suivant →"),
+                    )
                     .clicked()
                 {
                     go_to = Some(with_copy[position + 1].0);
@@ -90,6 +93,7 @@ impl ClasseFacileApp {
         ui.add_space(10.0);
 
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new("Réussite")
@@ -127,11 +131,7 @@ impl ClasseFacileApp {
             for score in &out.skills {
                 ui.horizontal(|ui| {
                     let level = score.level();
-                    level_badge(
-                        ui,
-                        level,
-                        &format!("{} / {}", score.right, score.total),
-                    );
+                    level_badge(ui, level, &format!("{} / {}", score.right, score.total));
                     ui.label(score.skill.label());
                     if level.is_none() {
                         ui.label(
@@ -149,6 +149,7 @@ impl ClasseFacileApp {
             TaskKind::Dictation => self.dictation_copy(ui, &task, &result, student),
             TaskKind::Writing => self.writing_copy(ui, &task, &result, student),
             _ => Self::card(ui, |ui| {
+                ui.set_width(ui.available_width());
                 for (i, item) in task.items.iter().enumerate() {
                     let answer = result.choices.get(i).copied().flatten();
                     let right = answer == Some(item.correct);
@@ -208,7 +209,9 @@ impl ClasseFacileApp {
 
         if erase {
             self.remove_copy(student, kind);
-            self.toast(format!("Copie de {name} effacée : l'élève peut recommencer."));
+            self.toast(format!(
+                "Copie de {name} effacée : l'élève peut recommencer."
+            ));
             self.diagnostic.copy = None;
         } else if let Some(next) = go_to {
             self.diagnostic.copy = Some((next, kind));
@@ -217,11 +220,18 @@ impl ClasseFacileApp {
         }
     }
 
-    fn dictation_copy(&mut self, ui: &mut egui::Ui, task: &Task, result: &TaskResult, student: u64) {
+    fn dictation_copy(
+        &mut self,
+        ui: &mut egui::Ui,
+        task: &Task,
+        result: &TaskResult,
+        student: u64,
+    ) {
         let dark = self.dark_theme;
         let marks = diagnostic::dictation_marks(task, result);
         let mut toggle = None;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new("Copie corrigée")
                     .size(16.0)
@@ -231,17 +241,24 @@ impl ClasseFacileApp {
             ui.label(
                 RichText::new(
                     "En rouge, ce que l'élève a écrit à la place du mot attendu (survolez pour le \
-                     voir). Cliquez sur un mot si la correction automatique se trompe. Mots \
-                     soulignés : points évalués.",
+                     voir). Cliquez sur un mot si la correction automatique se trompe ; en \
+                     italique, ce que vous avez accepté. Mots soulignés : points évalués.",
                 )
                 .size(12.0)
                 .color(theme::muted(dark)),
             );
             ui.add_space(8.0);
+            // Interligne aéré : chaque trait de couleur reste sous sa ligne. La
+            // hauteur de la première ligne est lue avant la mise en page, d'où
+            // le réglage sur le parent, rétabli ensuite.
+            let spacing = ui.spacing().clone();
+            ui.spacing_mut().item_spacing.y = 10.0;
+            ui.spacing_mut().interact_size.y = 0.0;
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
                 for mark in marks.iter().flatten() {
-                    let shown = if mark.right {
+                    // Accepté à la main : on montre ce que l'élève a tapé.
+                    let shown = if mark.right && !mark.overridden {
                         mark.expected.clone()
                     } else {
                         mark.typed.clone().unwrap_or_else(|| "∅".to_owned())
@@ -251,13 +268,10 @@ impl ClasseFacileApp {
                     } else {
                         WRONG
                     });
-                    if mark.skill.is_some() {
-                        text = text.underline();
-                    }
                     if mark.overridden {
                         text = text.italics();
                     }
-                    let mut hover = if mark.right {
+                    let mut hover = if mark.right && !mark.overridden {
                         "Juste".to_owned()
                     } else {
                         format!("Attendu : {}", mark.expected)
@@ -268,11 +282,16 @@ impl ClasseFacileApp {
                     if mark.overridden {
                         hover.push_str("\nCorrigé à la main");
                     }
-                    let response = ui.add(egui::Label::new(text).sense(egui::Sense::click()));
+                    let response = ui.add(
+                        egui::Label::new(text)
+                            .wrap_mode(egui::TextWrapMode::Extend)
+                            .sense(egui::Sense::click()),
+                    );
                     if let Some(skill) = mark.skill {
                         let r = response.rect;
+                        let y = r.bottom() - 1.0;
                         ui.painter().line_segment(
-                            [r.left_bottom(), r.right_bottom()],
+                            [egui::pos2(r.left(), y), egui::pos2(r.right(), y)],
                             Stroke::new(2.0, skill_color(skill)),
                         );
                     }
@@ -281,6 +300,7 @@ impl ClasseFacileApp {
                     }
                 }
             });
+            *ui.spacing_mut() = spacing;
             ui.add_space(10.0);
             ui.label(
                 RichText::new("Tel que tapé par l'élève")
@@ -299,9 +319,7 @@ impl ClasseFacileApp {
             let marks_now = marks.iter().flatten().find(|m| m.index == index).cloned();
             self.update_copy(student, TaskKind::Dictation, |r| {
                 // Revenir au jugement automatique efface la correction.
-                let automatic = marks_now
-                    .as_ref()
-                    .is_some_and(|m| m.right != m.overridden);
+                let automatic = marks_now.as_ref().is_some_and(|m| m.right != m.overridden);
                 if right == automatic {
                     r.corrections.remove(&index);
                 } else {
@@ -315,6 +333,7 @@ impl ClasseFacileApp {
         let dark = self.dark_theme;
         let mut set = None;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new(format!(
                     "Texte de l'élève • {} mots",
@@ -335,6 +354,7 @@ impl ClasseFacileApp {
         });
         ui.add_space(10.0);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new("Grille")
                     .size(16.0)

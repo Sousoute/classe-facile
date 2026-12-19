@@ -13,7 +13,6 @@ mod editor;
 mod results;
 mod tasks;
 
-
 #[derive(Default, Clone, Copy, PartialEq)]
 enum Tab {
     #[default]

@@ -92,7 +92,10 @@ impl ClasseFacileApp {
                         if !crate::diagnostic::record_result(&mut self.data, student_id, result) {
                             continue;
                         }
-                        (student_id, format!("Diagnostic ({}) : copie reçue", kind.short()))
+                        (
+                            student_id,
+                            format!("Diagnostic ({}) : copie reçue", kind.short()),
+                        )
                     }
                 };
                 changed = true;
@@ -205,8 +208,8 @@ impl ClasseFacileApp {
                         );
                         ui.label(
                             RichText::new(
-                                "Ouvrez-le pour que les élèves répondent aux livres ouverts, quand ils \
-                                 veulent, avec leur code personnel. Chaque note arrive dans le carnet.",
+                                "Ouvrez-le pour que les élèves répondent depuis les PC ou leur téléphone, \
+                                 avec leur code personnel : livres du rallye, épreuves ouvertes.",
                             )
                             .size(12.0)
                             .color(theme::muted(dark)),

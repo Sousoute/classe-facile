@@ -121,11 +121,7 @@ fn deliver(
     view
 }
 
-fn respond(
-    mut request: Request,
-    state: &Arc<Mutex<PortalState>>,
-    results: &Sender<PortalEvent>,
-) {
+fn respond(mut request: Request, state: &Arc<Mutex<PortalState>>, results: &Sender<PortalEvent>) {
     let url = request.url().to_owned();
     let path = url.split('?').next().unwrap_or("/").to_owned();
     let method = request.method().clone();

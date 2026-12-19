@@ -13,6 +13,7 @@ impl ClasseFacileApp {
         let tasks = self.data.diagnostic.clone();
         if rows.iter().all(|r| r.2.is_empty()) {
             Self::card(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.label(
                     RichText::new("Aucune copie pour l'instant.")
                         .size(15.0)
@@ -32,6 +33,7 @@ impl ClasseFacileApp {
         }
         let mut open = None;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new(
                     "Moins de 50 % de réussite : à besoins ; de 50 à 79 % : fragile ; 80 % et plus : \
@@ -93,7 +95,10 @@ impl ClasseFacileApp {
                                         }
                                     }
                                 }
-                                ui.label(wcpm.map_or("—".to_owned(), |w| w.to_string()));
+                                match wcpm {
+                                    Some(w) => ui.label(w.to_string()),
+                                    None => ui.label(RichText::new("—").color(theme::muted(dark))),
+                                };
                                 match diagnostic::reader_profile(&tasks, results, *wcpm) {
                                     Some(profile) => {
                                         let color = if profile.is_alert() {
@@ -147,6 +152,7 @@ impl ClasseFacileApp {
             }
         }
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new("Profils de lecteur")
                     .size(17.0)
@@ -195,7 +201,11 @@ impl ClasseFacileApp {
                     .size(12.5)
                     .color(theme::muted(dark)),
                 );
-                ui.label(RichText::new(incomplete.join(", ")).size(12.5).color(theme::muted(dark)));
+                ui.label(
+                    RichText::new(incomplete.join(", "))
+                        .size(12.5)
+                        .color(theme::muted(dark)),
+                );
             }
         });
         ui.add_space(12.0);
@@ -215,7 +225,12 @@ impl ClasseFacileApp {
                             _ => {}
                         }
                     }
-                    groups.push((criterion.name.clone(), criterion.detail.clone(), weak, fragile));
+                    groups.push((
+                        criterion.name.clone(),
+                        criterion.detail.clone(),
+                        weak,
+                        fragile,
+                    ));
                 }
             } else {
                 for skill in task.kind.skills() {
@@ -246,6 +261,7 @@ impl ClasseFacileApp {
                 continue;
             }
             Self::card(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.label(
                     RichText::new(task.kind.label())
                         .size(17.0)

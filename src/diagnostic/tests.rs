@@ -2,7 +2,10 @@ use super::dictation::{align, words};
 use super::*;
 
 fn task(kind: TaskKind) -> Task {
-    default_tasks().into_iter().find(|t| t.kind == kind).unwrap()
+    default_tasks()
+        .into_iter()
+        .find(|t| t.kind == kind)
+        .unwrap()
 }
 
 #[test]
@@ -40,7 +43,11 @@ fn le_kit_par_defaut_est_coherent() {
         }
     }
     let dictation = task(TaskKind::Dictation);
-    let words_total: usize = dictation.segments.iter().map(|s| words(&s.text).len()).sum();
+    let words_total: usize = dictation
+        .segments
+        .iter()
+        .map(|s| words(&s.text).len())
+        .sum();
     assert!((50..=70).contains(&words_total), "{words_total} mots");
     assert_eq!(task(TaskKind::Writing).criteria.len(), 5);
 }
@@ -65,11 +72,24 @@ fn les_points_de_la_dictee_tombent_sur_les_bons_mots() {
     assert_eq!(tagged(Skill::Homophones), ["où", "et", "à", "On"]);
     assert_eq!(
         tagged(Skill::VerbAgreement),
-        ["rentraient", "avaient", "préparaient", "coururent", "étaient"]
+        [
+            "rentraient",
+            "avaient",
+            "préparaient",
+            "coururent",
+            "étaient"
+        ]
     );
     assert_eq!(
         tagged(Skill::VerbForms),
-        ["tombait", "travaillé", "éclata", "tomber", "s'abriter", "sécha"]
+        [
+            "tombait",
+            "travaillé",
+            "éclata",
+            "tomber",
+            "s'abriter",
+            "sécha"
+        ]
     );
 }
 
@@ -114,15 +134,7 @@ fn un_qcm_est_corrige_par_competence() {
     let mut result = TaskResult::new(TaskKind::Vocabulary, 1);
     // Sens en contexte : 4 sur 4 ; relations : 1 sur 3 dont un « Je ne sais
     // pas » ; morphologie : rien répondu (réponses manquantes = fausses).
-    result.choices = vec![
-        Some(0),
-        Some(0),
-        Some(0),
-        Some(0),
-        Some(0),
-        None,
-        Some(2),
-    ];
+    result.choices = vec![Some(0), Some(0), Some(0), Some(0), Some(0), None, Some(2)];
     let out = outcome(&vocabulary, &result);
     assert_eq!(out.unknown, 1);
     assert_eq!(out.ratio, Some(0.5));
@@ -162,7 +174,10 @@ fn les_mots_sont_lus_sans_ponctuation_ni_espace_apres_l_apostrophe() {
         w("« Soudain, un orage éclata : »"),
         ["Soudain", "un", "orage", "éclata"]
     );
-    assert_eq!(w("s’abriter dans l' arbre."), ["s'abriter", "dans", "l'arbre"]);
+    assert_eq!(
+        w("s’abriter dans l' arbre."),
+        ["s'abriter", "dans", "l'arbre"]
+    );
 }
 
 #[test]
@@ -260,10 +275,17 @@ fn le_profil_de_lecteur_croise_fluence_et_comprehension_orale() {
 
 #[test]
 fn le_kit_est_complete_et_remis_dans_l_ordre() {
-    let mut tasks = vec![task(TaskKind::Writing), task(TaskKind::Oral), task(TaskKind::Oral)];
+    let mut tasks = vec![
+        task(TaskKind::Writing),
+        task(TaskKind::Oral),
+        task(TaskKind::Oral),
+    ];
     tasks[0].title = "Mon sujet".into();
     ensure_tasks(&mut tasks);
-    assert_eq!(tasks.iter().map(|t| t.kind).collect::<Vec<_>>(), TaskKind::ALL);
+    assert_eq!(
+        tasks.iter().map(|t| t.kind).collect::<Vec<_>>(),
+        TaskKind::ALL
+    );
     assert_eq!(tasks[5].title, "Mon sujet");
 }
 
@@ -282,7 +304,11 @@ fn une_copie_recue_est_rangee_une_fois_et_survit_a_l_annulation() {
     let mut copy = TaskResult::new(TaskKind::Reading, 100);
     copy.choices = vec![Some(0); 12];
     assert!(record_result(&mut data, 4, copy.clone()));
-    assert!(!record_result(&mut data, 4, TaskResult::new(TaskKind::Reading, 200)));
+    assert!(!record_result(
+        &mut data,
+        4,
+        TaskResult::new(TaskKind::Reading, 200)
+    ));
     assert!(!record_result(&mut data, 99, copy.clone()));
     // Ctrl+Z vers un état antérieur : la copie reste.
     let mut restored = before.clone();

@@ -165,10 +165,7 @@ impl ClasseFacileApp {
                             (Page::Bibliotheque, Icon::Library, "Bibliothèque"),
                         ][..],
                     ),
-                    (
-                        "Suivi",
-                        &follow_up[..],
-                    ),
+                    ("Suivi", &follow_up[..]),
                 ];
                 // Tout doit tenir au-dessus de Paramètres, même sur l'écran
                 // d'un portable (768 px) : titres et lignes se resserrent au

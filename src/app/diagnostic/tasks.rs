@@ -5,8 +5,8 @@ impl ClasseFacileApp {
     pub(super) fn diag_tasks(&mut self, ui: &mut egui::Ui) {
         let dark = self.dark_theme;
         self.portal_card(ui);
-        ui.add_space(12.0);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new("Déroulement conseillé")
                     .size(16.0)
@@ -75,12 +75,17 @@ impl ClasseFacileApp {
                             .color(theme::muted(dark)),
                         );
                         if missing.is_empty() {
-                            let status = format!(
-                                "{} • {copies} cop{} reçue{}",
-                                if is_open { "Ouverte aux élèves" } else { "Prête" },
-                                if copies > 1 { "ies" } else { "ie" },
-                                if copies > 1 { "s" } else { "" }
-                            );
+                            let received = match copies {
+                                0 => "aucune copie reçue".to_owned(),
+                                1 => "1 copie reçue".to_owned(),
+                                n => format!("{n} copies reçues"),
+                            };
+                            let state = if is_open {
+                                "Ouverte aux élèves"
+                            } else {
+                                "Prête"
+                            };
+                            let status = format!("{state} • {received}");
                             ui.label(RichText::new(status).size(12.5).color(if is_open {
                                 theme::accent_text(dark)
                             } else {
@@ -107,7 +112,11 @@ impl ClasseFacileApp {
                             self.set_task_open(task.kind, on);
                         }
                         ui.add_space(12.0);
-                        let label = if missing.is_empty() { "Modifier" } else { "Préparer" };
+                        let label = if missing.is_empty() {
+                            "Modifier"
+                        } else {
+                            "Préparer"
+                        };
                         if ui.button(label).clicked() {
                             self.diagnostic.draft = Some(task.clone());
                         }

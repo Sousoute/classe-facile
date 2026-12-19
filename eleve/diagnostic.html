@@ -51,6 +51,7 @@ div.task{background:#EEF2EF;color:var(--muted)}div.task .n{background:var(--gree
 .split{display:grid;gap:18px}
 @media(min-width:980px){.split{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.split .text{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
 .text{font-size:18px;line-height:1.7;white-space:pre-line}.text h3{margin:0 0 10px;font-family:var(--title);font-size:21px;line-height:1.3}
+article.text{white-space:normal}article.text p{margin:0 0 .75em}
 .nums{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.nums button{width:46px;height:46px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700}
 .nums .missing{border:2px solid var(--red);color:var(--red)}.nums .idk{border-style:dashed}
 textarea{width:100%;padding:12px 14px;border:1px solid #C9D2CC;border-radius:12px;font:inherit;font-size:19px;line-height:1.6;background:#fff;color:var(--ink);resize:vertical}
@@ -172,7 +173,7 @@ function oralListen(){
   header(`<h1>${esc(v.label)}</h1><p class="sub">Écoute l’histoire. Tu pourras l’écouter ${v.listens} fois, puis tu répondras aux questions sans le texte.</p>`,false);
   app.innerHTML=`<div class="card"><p class="hint">Concentre-toi : essaie de retenir qui fait quoi, où, quand, et pourquoi.</p>
     <p>${speakerButton('lis','Écouter l’histoire')}</p>
-    <button class="btn wide" id="ready" ${st.listens?'':'disabled'}>Je suis prêt à répondre</button>
+    <button class="btn wide" id="ready" ${st.listens?'':'disabled'}>Passer aux questions</button>
     <p class="hint" style="margin-top:10px">Après ce bouton, tu ne pourras plus écouter l’histoire.</p></div>`;
   const ready=document.querySelector('#ready');
   listenButton('lis','support','Écouter l’histoire',()=>v.listens-st.listens,()=>{st.listens++},()=>{ready.disabled=false});
@@ -200,14 +201,15 @@ function question(){
   if(item.audio){let heard=0;listenButton('qa','item-'+i,'Écouter la question',()=>3-heard,()=>{heard++})}
 }
 // Le texte de lecture : titre en première ligne, paragraphes ensuite.
-function textHtml(text){const [title,...rest]=String(text||'').split('\n');return `<h3>${esc(title)}</h3>${esc(rest.join('\n').trim())}`}
+function textHtml(text){const [title,...rest]=String(text||'').split('\n');
+  return `<h3>${esc(title)}</h3>`+rest.map(l=>l.trim()).filter(Boolean).map(l=>`<p>${esc(l)}</p>`).join('')}
 
 function check(){
   const v=S.view,st=S.st,n=v.items.length;
   const missing=v.items.map((_,k)=>k).filter(k=>st.answers[k]==null),idk=st.answers.filter(x=>x===-1).length;
   header(`<h1>Vérifie avant d’envoyer</h1><p class="sub">${esc(v.label)}</p>`,false);
   app.innerHTML=`<div class="card">${missing.length?`<p class="alert" style="margin-top:0">Il manque ${plural(missing.length,'réponse')} : clique sur les numéros en rouge.</p>`:'<p class="hint">Tu as répondu à toutes les questions.</p>'}
-    ${idk?`<p class="hint">${plural(idk,'fois')} « Je ne sais pas » : c’est très bien d’être honnête.</p>`:''}
+    ${idk?`<p class="hint">Tu as répondu « Je ne sais pas » à ${plural(idk,'question')} : c’est bien d’être honnête, cela aide ton professeur.</p>`:''}
     <p class="hint">Clique sur un numéro pour revoir une question.</p>
     <div class="nums">${v.items.map((_,k)=>`<button class="${st.answers[k]==null?'missing':st.answers[k]===-1?'idk':''}" onclick="S.st.index=${k};S.st.phase='quiz';save();render()" aria-label="Question ${k+1}">${k+1}</button>`).join('')}</div>
     <button class="btn wide" id="send" ${missing.length?'disabled':''}>Envoyer mes réponses</button><div id="msg"></div></div>`;
@@ -265,6 +267,8 @@ function writing(){
   const area=document.querySelector('#w'),wc=document.querySelector('#wc');
   const paint=()=>{const n=countWords(area.value);wc.textContent=v.min_words?`${plural(n,'mot')} · environ ${v.min_words} attendus`:plural(n,'mot');wc.classList.toggle('ok',!!v.min_words&&n>=v.min_words)};
   area.oninput=()=>{st.text=area.value;save();paint()};paint();wireKeys();lastField=area;
+  // Brouillon repris : le curseur se place à la fin du texte.
+  area.focus();area.setSelectionRange(area.value.length,area.value.length);
   document.querySelector('#send').onclick=()=>{const n=countWords(area.value);if(!n){msg('Ton texte est vide.');return}
     confirmSend(n<(v.min_words||0)?`Ton texte fait ${plural(n,'mot')}, c’est court. L’envoyer quand même ? Tu ne pourras plus le modifier.`:'Envoyer ton texte ? Tu ne pourras plus le modifier.',()=>send('',area.value))};
 }

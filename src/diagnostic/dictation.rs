@@ -24,10 +24,7 @@ pub(crate) struct WordMark {
 pub(crate) fn words(text: &str) -> Vec<String> {
     let text = text.replace(['’', 'ʼ', '`'], "'").replace("' ", "'");
     text.split_whitespace()
-        .map(|w| {
-            w.trim_matches(|c: char| !c.is_alphanumeric())
-                .to_owned()
-        })
+        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_owned())
         .filter(|w| !w.is_empty())
         .collect()
 }
@@ -55,7 +52,11 @@ fn likeness(a: &str, b: &str) -> f32 {
         let mut current = vec![i + 1];
         for (j, cb) in b.iter().enumerate() {
             let cost = usize::from(ca != cb);
-            current.push((previous[j] + cost).min(previous[j + 1] + 1).min(current[j] + 1));
+            current.push(
+                (previous[j] + cost)
+                    .min(previous[j + 1] + 1)
+                    .min(current[j] + 1),
+            );
         }
         previous = current;
     }

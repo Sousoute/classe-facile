@@ -92,13 +92,7 @@ impl TaskKind {
             TaskKind::Reading => &[ReadExplicit, ReadInference, ReadReference],
             TaskKind::Vocabulary => &[VocabContext, VocabRelations, VocabMorphology],
             TaskKind::Language => &[WordClasses, Functions, Conjugation],
-            TaskKind::Dictation => &[
-                Lexical,
-                NounAgreement,
-                VerbAgreement,
-                VerbForms,
-                Homophones,
-            ],
+            TaskKind::Dictation => &[Lexical, NounAgreement, VerbAgreement, VerbForms, Homophones],
             TaskKind::Writing => &[],
         }
     }

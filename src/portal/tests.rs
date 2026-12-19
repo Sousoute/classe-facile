@@ -425,8 +425,16 @@ fn la_dictee_tapee_est_recue_segment_par_segment() {
     let view = state.diag_task(&token, TaskKind::Dictation).unwrap();
     assert!(view.items.is_empty());
     // Le fichier n'existe pas : la page saura qu'il n'y a rien à écouter.
-    assert!(state.diag_audio(&token, TaskKind::Dictation, "segment-3").is_some());
-    assert!(state.diag_audio(&token, TaskKind::Dictation, "segment-30").is_none());
+    assert!(
+        state
+            .diag_audio(&token, TaskKind::Dictation, "segment-3")
+            .is_some()
+    );
+    assert!(
+        state
+            .diag_audio(&token, TaskKind::Dictation, "segment-30")
+            .is_none()
+    );
     let short = serde_json::to_string(&["le soir"]).unwrap();
     assert_eq!(
         code(state.diag_submit(&token, TaskKind::Dictation, &short, "", 1)),
@@ -441,5 +449,9 @@ fn la_dictee_tapee_est_recue_segment_par_segment() {
     };
     assert_eq!(result.segments[0], "le soir tombait");
     // Plus d'écoute une fois la copie rendue.
-    assert!(state.diag_audio(&token, TaskKind::Dictation, "support").is_none());
+    assert!(
+        state
+            .diag_audio(&token, TaskKind::Dictation, "support")
+            .is_none()
+    );
 }
