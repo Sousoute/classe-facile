@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.30.0" date="2026-12-19">
+      <description><p>Nouveau : évaluation diagnostique de 6e. Six épreuves sur les attendus de fin de CM2 (compréhension de l’oral et de l’écrit, vocabulaire, grammaire et conjugaison, dictée, production d’écrit), passées par les élèves sur les PC de la salle avec leur code personnel ; l’oral et la dictée sont lus avec la voix de l’enseignant, enregistrée dans l’application. Correction automatique par compétence, copies, groupes de besoin, profil de lecteur croisé avec la fluence, et un résumé par élève dans « Réunion parents ».</p></description>
+    </release>
     <release version="1.29.0" date="2026-12-18">
       <description><p>Nouveau : fluence de lecture. Textes importés d’un PDF ou collés, passation chronométrée d’une minute avec les mots mal lus, score en mots correctement lus par minute à chaque trimestre, médiane de la classe et repères du programme (120 en fin de CM2, 130 en fin de 6e). Les scores paraissent dans « Réunion parents », sous le graphique araignée.</p></description>
     </release>

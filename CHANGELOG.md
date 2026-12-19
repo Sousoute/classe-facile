@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.30.0] - 2026-12-19
+
 ### Ajouté
 
 - Évaluation diagnostique de 6e (menu « Suivi », visible seulement pour une classe dont le nom commence par 6) : six épreuves sur les attendus de fin de CM2, passées par les élèves sur les PC de la salle avec leur code personnel, comme les QCM du rallye.
@@ -624,6 +626,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.30.0]: https://github.com/Sousoute/classe-facile/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/Sousoute/classe-facile/compare/v1.28.2...v1.29.0
 [1.28.2]: https://github.com/Sousoute/classe-facile/compare/v1.28.1...v1.28.2
 [1.28.1]: https://github.com/Sousoute/classe-facile/compare/v1.28.0...v1.28.1
