@@ -590,9 +590,7 @@ impl ClasseFacileApp {
         });
         ui.add_space(8.0);
         let mut remove = None;
-        let count = draft.segments.len();
-        for i in 0..count {
-            let segment = &mut draft.segments[i];
+        for (i, segment) in draft.segments.iter_mut().enumerate() {
             Self::card(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
