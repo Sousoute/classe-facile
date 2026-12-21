@@ -244,6 +244,12 @@ impl ClasseFacileApp {
                     });
             }
         });
+        ui.add_space(12.0);
+        ui.label(
+            RichText::new(concat!("Classe Facile ", env!("CARGO_PKG_VERSION")))
+                .size(12.0)
+                .color(theme::muted(dark)),
+        );
     }
 
     /// Repasse du fichier chiffré à une copie JSON en clair.

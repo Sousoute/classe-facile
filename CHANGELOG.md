@@ -7,6 +7,20 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.32.0] - 2026-12-21
+
+### Modifié
+
+- L'accueil devient « Aujourd'hui » : la date, puis la liste de ce qui attend, le plus pressé en tête (livres en retard, productions d'écrit du diagnostic à corriger, notes à saisir, élèves sans fluence ce trimestre, bulletins manquants avant la réunion). Chaque ligne mène à l'écran où l'on règle la chose. À droite : l'état du portail avec un bouton pour l'ouvrir ou le fermer, la médiane de fluence de la classe face au repère de fin de 6e, les livres prêtés.
+- Barre latérale plus calme : l'écran actif est signalé par un fond pâle et un libellé en couleur, sans aplat plein. En bas, une seule ligne regroupe Paramètres, Annuler et Rétablir. Le numéro de version est désormais en bas des Paramètres.
+- Boutons secondaires blancs avec un filet, cartes bordées d'un filet et d'une ombre à peine visible, titres un peu moins gros : une même règle sur tous les écrans.
+- Réunion parents redessinée pour se lire d'un coup d'œil, parents assis en face :
+  - en tête, l'élève, le choix du trimestre, « Joindre un bulletin » et « Bulletin souvenir » ;
+  - quatre chiffres clés : moyenne générale et celle de la classe, avis du conseil de classe, fluence et ses progrès depuis le T1, profil de lecteur ;
+  - l'araignée et les matières côte à côte ; chaque matière a sa barre, le trait de la moyenne de la classe et son évolution depuis le T1 ; un clic sur une matière déplie l'appréciation du professeur ; la synthèse est dessous ;
+  - le reste en onglets (Fluence, Diagnostic 6e, Évaluations nationales, Mon carnet, Note privée) : un seul sujet à l'écran à la fois. La note privée se referme en passant à l'élève suivant.
+- Carnet de notes : onglets de trimestre neutres, soulignés quand ils sont choisis, au lieu des aplats de couleur ; « Tableau / Par évaluation » en sélecteur ; le mode d'emploi de la saisie passe en infobulle (« Raccourcis de saisie ») ; les appréciations de période prennent toute la largeur. Dans l'onglet « Tout », chaque colonne rappelle son trimestre.
+
 ## [1.31.0] - 2026-12-19
 
 ### Ajouté
@@ -637,6 +651,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.32.0]: https://github.com/Sousoute/classe-facile/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/Sousoute/classe-facile/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/Sousoute/classe-facile/compare/v1.29.0...v1.30.0
 [1.29.0]: https://github.com/Sousoute/classe-facile/compare/v1.28.2...v1.29.0

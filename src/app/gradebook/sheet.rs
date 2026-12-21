@@ -48,7 +48,8 @@ impl ClasseFacileApp {
             Vec2::new(AVG, HEAD + SUB),
         );
         let painter = ui.painter_at(left);
-        let ink = text_on(view.tab_fill);
+        let dark = ui.visuals().dark_mode;
+        let ink = theme::accent_text(dark);
         painter.rect_filled(
             rect.shrink2(Vec2::new(2.0, 0.0)),
             egui::CornerRadius {
@@ -57,7 +58,7 @@ impl ClasseFacileApp {
                 sw: 0,
                 se: 0,
             },
-            view.tab_fill,
+            theme::selected_fill(dark),
         );
         let title = if view.tab == ALL_TABS {
             "Moyenne\nannuelle".to_owned()
@@ -233,11 +234,6 @@ impl ClasseFacileApp {
         let dark = ui.visuals().dark_mode;
         let text = theme::text(dark);
         let head = egui::Rect::from_min_size(Pos2::new(x, top), Vec2::new(COL, HEAD));
-        painter.rect_filled(
-            egui::Rect::from_min_size(head.min, Vec2::new(COL - 2.0, 5.0)),
-            2.0,
-            column.color,
-        );
         let title = ui.fonts_mut(|f| {
             let mut job = egui::text::LayoutJob::simple(
                 column.title.clone(),
@@ -253,7 +249,10 @@ impl ClasseFacileApp {
         painter.text(
             Pos2::new(head.center().x, head.bottom() - 4.0),
             egui::Align2::CENTER_BOTTOM,
-            format!("Coef. {}", format_score(column.coefficient)),
+            match &column.period {
+                Some(period) => format!("{period} · coef. {}", format_score(column.coefficient)),
+                None => format!("Coef. {}", format_score(column.coefficient)),
+            },
             FontId::proportional(11.0),
             theme::muted(dark),
         );

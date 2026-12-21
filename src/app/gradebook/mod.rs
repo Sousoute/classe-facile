@@ -1,4 +1,4 @@
-//! Carnet de notes en tableau : onglets colorés (`tabs`), colonne de
+//! Carnet de notes en tableau : onglets (`tabs`), colonne de
 //! moyenne figée et colonnes d'évaluations (`sheet`), saisie directe au
 //! clavier (`cells`). Les règles (tri, déplacement, moyennes) sont dans
 //! `crate::grading` et `crate::stats`.
@@ -21,31 +21,6 @@ const COL: f32 = 104.0;
 
 /// Tous les trimestres réunis (valeur historique de `selected_period`).
 pub(crate) const ALL_TABS: &str = "Tous les trimestres";
-
-/// Couleurs des onglets, dans l'ordre.
-const TAB_COLORS: [Color32; 8] = [
-    Color32::from_rgb(67, 160, 71),
-    Color32::from_rgb(174, 213, 129),
-    Color32::from_rgb(239, 132, 44),
-    Color32::from_rgb(244, 190, 70),
-    Color32::from_rgb(220, 50, 47),
-    Color32::from_rgb(226, 105, 105),
-    Color32::from_rgb(126, 87, 194),
-    Color32::from_rgb(91, 186, 214),
-];
-
-pub(crate) fn tab_color(index: usize) -> Color32 {
-    TAB_COLORS[index % TAB_COLORS.len()]
-}
-
-fn text_on(fill: Color32) -> Color32 {
-    let luminance = 0.299 * fill.r() as f32 + 0.587 * fill.g() as f32 + 0.114 * fill.b() as f32;
-    if luminance > 160.0 {
-        INK
-    } else {
-        Color32::WHITE
-    }
-}
 
 fn fmt2(value: f32) -> String {
     format!("{value:.2}").replace('.', ",")
@@ -87,7 +62,8 @@ struct Column {
     max: f32,
     coefficient: f32,
     rubric: bool,
-    color: Color32,
+    /// Période de l'évaluation, rappelée dans l'onglet « Tout ».
+    period: Option<String>,
     cells: Vec<(Option<f32>, Option<Mark>)>,
 }
 
@@ -101,8 +77,6 @@ struct Row {
 /// Copie de ce qu'affiche le tableau, prise au début de l'image.
 struct View {
     tab: String,
-    /// Couleur de l'onglet affiché (en-tête de la moyenne).
-    tab_fill: Color32,
     rows: Vec<Row>,
     columns: Vec<Column>,
     /// Moyenne sur 20 de chaque élève dans l'onglet.
@@ -124,8 +98,6 @@ impl View {
                 photo: s.photo.clone(),
             })
             .collect();
-        let period_color =
-            |period: &str| tab_color(class.periods.iter().position(|p| p == period).unwrap_or(0));
         let columns: Vec<Column> = class
             .grades
             .iter()
@@ -138,7 +110,7 @@ impl View {
                 max: g.max,
                 coefficient: g.coefficient,
                 rubric: g.rubric.is_some(),
-                color: period_color(&g.period),
+                period: (tab == ALL_TABS).then(|| g.period.clone()),
                 cells: rows
                     .iter()
                     .map(|r| (g.score_for(r.id), g.mark_for(r.id)))
@@ -160,12 +132,6 @@ impl View {
         let names: Vec<String> = rows.iter().map(|r| r.name.clone()).collect();
         Self {
             tab: tab.to_owned(),
-            tab_fill: class
-                .periods
-                .iter()
-                .position(|p| p == tab)
-                .map(tab_color)
-                .unwrap_or(INK),
             order: grading::sheet_order(sort, &names, &averages, sorted_column.as_deref()),
             rows,
             columns,

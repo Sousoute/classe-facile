@@ -40,18 +40,8 @@ pub(crate) fn filled_button(
         if !enabled {
             fill = theme::mix(base, theme::card_fill(dark), 0.55);
         }
-        let painter = ui.painter();
-        painter.add(
-            egui::epaint::Shadow {
-                offset: [0, 1],
-                blur: 6,
-                spread: 0,
-                color: Color32::from_black_alpha((20.0 + 20.0 * hover) as u8),
-            }
-            .as_shape(rect, 9),
-        );
-        painter.rect_filled(rect, 9, fill);
-        painter.galley(
+        ui.painter().rect_filled(rect, 8, fill);
+        ui.painter().galley(
             rect.center() - galley.size() / 2.0,
             galley,
             theme::on_accent(dark),
@@ -165,104 +155,107 @@ pub(crate) fn progress(ctx: &egui::Context, since: std::time::Instant, seconds: 
     theme::ease_out(t)
 }
 
-/// Tuile de l'accueil : pastille de couleur avec son icône, titre, détail.
-/// Sans grand chiffre (`big`), c'est un raccourci cliquable qui se soulève
-/// au survol ; avec, une simple tuile de statistique.
-pub(crate) fn tile(
-    ui: &mut egui::Ui,
-    size: Vec2,
-    icon: Icon,
-    color: Color32,
-    title: &str,
-    detail: &str,
-    big: Option<&str>,
-) -> egui::Response {
-    let clickable = big.is_none();
+/// Sélecteur segmenté : une piste grise, l'option choisie posée sur une
+/// pastille blanche. Renvoie l'option cliquée.
+pub(crate) fn segmented(ui: &mut egui::Ui, labels: &[&str], selected: usize) -> Option<usize> {
     let dark = ui.visuals().dark_mode;
-    let sense = if clickable {
-        egui::Sense::click()
-    } else {
-        egui::Sense::hover()
-    };
-    let (rect, response) = ui.allocate_exact_size(size, sense);
-    if !ui.is_rect_visible(rect) {
-        return response;
+    let (pad, height, inset) = (16.0, 32.0, 3.0);
+    let galleys: Vec<_> = labels
+        .iter()
+        .map(|l| {
+            ui.painter().layout_no_wrap(
+                (*l).to_owned(),
+                theme::bold_font(13.5),
+                Color32::PLACEHOLDER,
+            )
+        })
+        .collect();
+    let widths: Vec<f32> = galleys.iter().map(|g| g.size().x + 2.0 * pad).collect();
+    let total = widths.iter().sum::<f32>() + 2.0 * inset;
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(total, height), egui::Sense::hover());
+    let painter = ui.painter().clone();
+    painter.rect_filled(rect, 9, theme::control_fill(dark));
+    let mut clicked = None;
+    let mut x = rect.left() + inset;
+    for (i, (galley, width)) in galleys.into_iter().zip(widths).enumerate() {
+        let segment = egui::Rect::from_min_size(
+            Pos2::new(x, rect.top() + inset),
+            Vec2::new(width, height - 2.0 * inset),
+        );
+        x += width;
+        let item = ui.interact(segment, response.id.with(i), egui::Sense::click());
+        let on = i == selected;
+        if on {
+            painter.add(theme::card_shadow(dark).as_shape(segment, 7));
+            painter.rect_filled(segment, 7, theme::card_fill(dark));
+        }
+        let color = if on || item.hovered() {
+            theme::text(dark)
+        } else {
+            theme::muted(dark)
+        };
+        painter.galley(segment.center() - galley.size() / 2.0, galley, color);
+        if item.hovered() && !on {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if item.clicked() && !on {
+            clicked = Some(i);
+        }
     }
-    let lift = if clickable {
-        theme::ease_out(ui.ctx().animate_bool_with_time(
-            response.id.with("lift"),
-            response.hovered(),
-            theme::motion(0.18),
-        ))
+    clicked
+}
+
+/// Un onglet souligné : texte gris, en gras et souligné d'accent s'il est
+/// choisi. À poser dans `tab_row`.
+pub(crate) fn tab_item(ui: &mut egui::Ui, label: &str, selected: bool) -> egui::Response {
+    let dark = ui.visuals().dark_mode;
+    let font = if selected {
+        theme::bold_font(14.0)
     } else {
-        0.0
+        FontId::proportional(14.0)
     };
-    let pressed = clickable && response.is_pointer_button_down_on();
-    let card = rect.translate(Vec2::new(
-        0.0,
-        -2.0 * lift + if pressed { 1.0 } else { 0.0 },
-    ));
-    let painter = ui.painter();
-    let mut shadow = theme::card_shadow(dark);
-    shadow.blur = (shadow.blur as f32 + 12.0 * lift) as u8;
-    shadow.offset = [0, (2.0 + 5.0 * lift) as i8];
-    painter.add(shadow.as_shape(card, 14));
-    painter.rect_filled(card, 14, theme::card_fill(dark));
-    if dark {
-        painter.rect_stroke(
-            card,
-            14,
-            Stroke::new(1.0, theme::border(true).gamma_multiply(0.6)),
-            egui::StrokeKind::Inside,
+    let galley = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font, Color32::PLACEHOLDER);
+    let size = Vec2::new(galley.size().x + 24.0, 40.0);
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let color = if selected || response.hovered() {
+        theme::text(dark)
+    } else {
+        theme::muted(dark)
+    };
+    ui.painter()
+        .galley(rect.center() - galley.size() / 2.0, galley, color);
+    if selected {
+        ui.painter().rect_filled(
+            egui::Rect::from_min_max(
+                Pos2::new(rect.left() + 8.0, rect.bottom() - 2.0),
+                Pos2::new(rect.right() - 8.0, rect.bottom()),
+            ),
+            1,
+            theme::accent(dark),
         );
     }
-    let badge = egui::Rect::from_min_size(card.min + Vec2::new(18.0, 18.0), Vec2::splat(34.0));
-    painter.rect_filled(badge, 9, color);
-    icons::paint(painter, badge.shrink(8.0), icon, Color32::WHITE);
-    let text_left = card.left() + 18.0;
-    match big {
-        Some(value) => {
-            painter.text(
-                Pos2::new(badge.right() + 12.0, badge.center().y),
-                egui::Align2::LEFT_CENTER,
-                title,
-                FontId::proportional(14.0),
-                theme::muted(dark),
-            );
-            painter.text(
-                Pos2::new(text_left, card.bottom() - 40.0),
-                egui::Align2::LEFT_BOTTOM,
-                value,
-                theme::bold_font(34.0),
-                theme::text(dark),
-            );
-            painter.text(
-                Pos2::new(text_left, card.bottom() - 18.0),
-                egui::Align2::LEFT_BOTTOM,
-                detail,
-                FontId::proportional(12.5),
-                theme::muted(dark),
-            );
-        }
-        None => {
-            painter.text(
-                Pos2::new(text_left, card.bottom() - 38.0),
-                egui::Align2::LEFT_BOTTOM,
-                title,
-                theme::bold_font(15.0),
-                theme::text(dark),
-            );
-            painter.text(
-                Pos2::new(text_left, card.bottom() - 18.0),
-                egui::Align2::LEFT_BOTTOM,
-                detail,
-                FontId::proportional(12.5),
-                theme::muted(dark),
-            );
-        }
-    }
-    if clickable && response.hovered() {
+    if response.hovered() && !selected {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     response
+}
+
+/// Rangée d'onglets soulignés, posée sur un filet qui court sur toute la
+/// largeur.
+pub(crate) fn tab_row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let dark = ui.visuals().dark_mode;
+    let left = ui.max_rect().left();
+    let right = ui.max_rect().right();
+    let inner = ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        add(ui)
+    });
+    let y = inner.response.rect.bottom() - 0.5;
+    ui.painter().line_segment(
+        [Pos2::new(left, y), Pos2::new(right, y)],
+        Stroke::new(1.0, theme::border(dark)),
+    );
+    inner.inner
 }

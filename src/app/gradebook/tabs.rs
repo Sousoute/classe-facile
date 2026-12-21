@@ -32,14 +32,12 @@ impl ClasseFacileApp {
             return;
         };
         let mut action = None;
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 4.0;
+        widgets::tab_row(ui, |ui| {
             self.all_tab_button(ui);
             for (i, period) in periods.iter().enumerate() {
-                action = self.tab_button(ui, i, period, counts[i]).or(action.take());
+                action = self.tab_button(ui, period, counts[i]).or(action.take());
             }
-            if ui
-                .add(egui::Button::new(RichText::new("+").size(18.0)).min_size(Vec2::splat(32.0)))
+            if widgets::tab_item(ui, "+", false)
                 .on_hover_text("Nouvel onglet (Grammaire T1, Fluence, Écriture…)")
                 .clicked()
             {
@@ -47,6 +45,7 @@ impl ClasseFacileApp {
                 self.sheet.tab_focus = Some(TabFocus::SelectAll);
             }
         });
+        ui.add_space(4.0);
         match action {
             Some(TabAction::Rename(old)) => {
                 self.sheet.tab_draft = Some((Some(old.clone()), old));
@@ -59,19 +58,8 @@ impl ClasseFacileApp {
     }
 
     fn all_tab_button(&mut self, ui: &mut egui::Ui) {
-        let dark = ui.visuals().dark_mode;
         let all = self.selected_period == ALL_TABS;
-        if ui
-            .add(
-                egui::Button::new(RichText::new("Tout").family(theme::bold()).color(if all {
-                    Color32::WHITE
-                } else {
-                    theme::text(dark)
-                }))
-                .fill(if all { INK } else { theme::subtle_fill(dark) })
-                .corner_radius(8)
-                .min_size(Vec2::new(0.0, 32.0)),
-            )
+        if widgets::tab_item(ui, "Tout", all)
             .on_hover_text("Toutes les évaluations de l'année")
             .clicked()
         {
@@ -79,36 +67,13 @@ impl ClasseFacileApp {
         }
     }
 
-    /// Onglet coloré d'une période ; clic droit pour le renommer ou le supprimer.
-    fn tab_button(
-        &mut self,
-        ui: &mut egui::Ui,
-        index: usize,
-        period: &str,
-        count: usize,
-    ) -> Option<TabAction> {
-        let fill = tab_color(index);
+    /// Onglet d'une période ; clic droit pour le renommer ou le supprimer.
+    fn tab_button(&mut self, ui: &mut egui::Ui, period: &str, count: usize) -> Option<TabAction> {
         let selected = self.selected_period == period;
-        let response = ui
-            .add(
-                egui::Button::new(
-                    RichText::new(period)
-                        .family(theme::bold())
-                        .color(text_on(fill)),
-                )
-                .fill(fill)
-                .stroke(if selected {
-                    Stroke::new(2.5, theme::text(ui.visuals().dark_mode))
-                } else {
-                    Stroke::NONE
-                })
-                .corner_radius(8)
-                .min_size(Vec2::new(0.0, 32.0)),
-            )
-            .on_hover_text(format!(
-                "{count} évaluation{} — clic droit pour renommer",
-                if count > 1 { "s" } else { "" }
-            ));
+        let response = widgets::tab_item(ui, period, selected).on_hover_text(format!(
+            "{count} évaluation{} — clic droit pour renommer",
+            if count > 1 { "s" } else { "" }
+        ));
         if response.clicked() {
             self.selected_period = period.to_owned();
             self.grades.tab_chosen(period);

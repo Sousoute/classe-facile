@@ -144,18 +144,13 @@ impl ClasseFacileApp {
             return;
         }
         let dark = ui.visuals().dark_mode;
-        ui.add_space(10.0);
-        ui.separator();
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new("Évaluations nationales (début de 6e)")
-                .size(15.0)
-                .family(theme::bold())
-                .color(theme::text(dark)),
-        );
+        let mut first = true;
         for subject in Subject::ALL {
             if let Some(eval) = crate::national::latest(&evals, subject) {
-                ui.add_space(6.0);
+                if !first {
+                    ui.add_space(10.0);
+                }
+                first = false;
                 ui.label(
                     RichText::new(format!("{} • {}", subject.label(), eval.year))
                         .family(theme::bold())

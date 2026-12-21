@@ -4,7 +4,7 @@ use super::*;
 use crate::diagnostic::{self, Level};
 
 impl ClasseFacileApp {
-    /// Sous la fluence : rien si l'élève n'a passé aucune épreuve.
+    /// Onglet « Diagnostic 6e » : rien si l'élève n'a passé aucune épreuve.
     pub(super) fn meeting_diagnostic(&self, ui: &mut egui::Ui, student_id: u64) {
         let Some(student) = self
             .current()
@@ -17,21 +17,12 @@ impl ClasseFacileApp {
         }
         let dark = ui.visuals().dark_mode;
         let tasks = &self.data.diagnostic;
-        ui.add_space(8.0);
-        ui.separator();
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new("Évaluation de début de 6e")
-                .size(15.0)
-                .family(theme::bold())
-                .color(theme::text(dark)),
-        );
         ui.label(
             RichText::new("Passée en septembre sur les attendus de fin de CM2 ; elle ne compte pas dans la moyenne.")
-                .size(11.5)
+                .size(12.5)
                 .color(theme::muted(dark)),
         );
-        ui.add_space(4.0);
+        ui.add_space(8.0);
         // Lignes serrées : l'épreuve et ses points à travailler vont ensemble
         // (dans un scope, la synthèse qui suit lit la hauteur de ligne).
         ui.scope(|ui| {
