@@ -211,8 +211,7 @@ impl ClasseFacileApp {
             ),
         );
         ui.add_space(14.0);
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
+        widgets::tab_row(ui, |ui| {
             for (tab, label) in [
                 (BankTab::Wallets, "Porte-monnaie"),
                 (BankTab::Shop, "Récompenses"),
@@ -226,24 +225,21 @@ impl ClasseFacileApp {
                 ),
                 (BankTab::Settings, "Motifs et réglages"),
             ] {
-                if ui
-                    .selectable_label(self.bank_ui.tab == tab, label)
-                    .clicked()
-                {
+                if widgets::tab_item(ui, label, self.bank_ui.tab == tab).clicked() {
                     self.bank_ui.tab = tab;
                 }
             }
             if self.data.bank_music.is_some() {
-                ui.separator();
-                let mut on = self.data.bank_music_on;
-                if ui
-                    .checkbox(&mut on, "Musique")
-                    .on_hover_text("Couper ou remettre la musique de la banque")
-                    .changed()
-                {
-                    self.data.bank_music_on = on;
-                    save(&self.data);
-                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let mut on = self.data.bank_music_on;
+                    if toggle(ui, &mut on, "Musique")
+                        .on_hover_text("Couper ou remettre la musique de la banque")
+                        .changed()
+                    {
+                        self.data.bank_music_on = on;
+                        save(&self.data);
+                    }
+                });
             }
         });
         ui.add_space(12.0);

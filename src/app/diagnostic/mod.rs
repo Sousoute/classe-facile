@@ -98,16 +98,13 @@ impl ClasseFacileApp {
             return;
         }
         ui.add_space(10.0);
-        ui.horizontal(|ui| {
+        widgets::tab_row(ui, |ui| {
             for (tab, label) in [
                 (Tab::Tasks, "Épreuves"),
                 (Tab::Results, "Résultats"),
                 (Tab::Groups, "Groupes de besoin"),
             ] {
-                if ui
-                    .selectable_label(self.diagnostic.tab == tab, RichText::new(label).size(15.0))
-                    .clicked()
-                {
+                if widgets::tab_item(ui, label, self.diagnostic.tab == tab).clicked() {
                     self.diagnostic.tab = tab;
                 }
             }

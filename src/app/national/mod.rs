@@ -131,20 +131,18 @@ impl ClasseFacileApp {
             ),
         );
         ui.add_space(12.0);
-        ui.horizontal(|ui| {
+        widgets::tab_row(ui, |ui| {
             for s in Subject::ALL {
-                if ui
-                    .selectable_label(subject == s, RichText::new(s.label()).size(15.0))
-                    .clicked()
-                {
+                if widgets::tab_item(ui, s.label(), subject == s).clicked() {
                     self.national.subject = s;
                     self.national.filter = None;
                 }
             }
-            ui.separator();
-            if Self::accent_button(ui, "Importer des fiches (PDF)…") {
-                self.national_pick_files();
-            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if Self::accent_button(ui, "Importer des fiches (PDF)…") {
+                    self.national_pick_files();
+                }
+            });
         });
         ui.add_space(10.0);
         if students.is_empty() {

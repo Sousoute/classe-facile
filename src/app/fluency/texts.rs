@@ -15,6 +15,7 @@ impl ClasseFacileApp {
         let (mut pick, mut edit, mut remove) = (None, None, None);
         let (mut import, mut blank) = (false, false);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new("Textes à lire")
                     .size(17.0)

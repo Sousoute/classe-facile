@@ -7,6 +7,21 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.33.0] - 2026-12-21
+
+### Modifié
+
+- Minuteur : un anneau qui se vide, à la couleur de l'application, au lieu du disque rouge plein ; il passe à l'orange dans la dernière minute seulement. Les chiffres sont au centre de l'anneau ; les durées se choisissent dans un sélecteur.
+- Roulette : six nuances de la couleur d'accent, claires et foncées en alternance, au lieu des quatre couleurs primaires ; flèche et étoile assorties.
+- Élèves : une liste compacte dans une seule carte ; « Supprimer » passe dans le menu « ··· » de chaque ligne, loin de « Modifier » ; le tri se choisit dans un sélecteur.
+- Plan de classe : « Placer les élèves / Déplacer les bureaux » devient le sélecteur principal ; « + Bureau » n'apparaît qu'en déplaçant les bureaux, « Élèves… » qu'en plaçant les élèves ; le mode d'emploi passe en infobulle (« Comment faire ? »).
+- Onglets uniformes, soulignés, sur la Banque, la Bibliothèque, les Évaluations nationales et le Diagnostic 6e ; sélecteurs pour le trimestre de fluence et le thème des Paramètres.
+- Fluence : « Faire lire » pour qui n'a pas lu ; « Refaire lire » en simple lien ; les deux cartes ont la même largeur.
+- Bibliothèque : étiquettes neutres marquées d'un point de couleur, en accent quand elles sont choisies ; titres de rayon neutres.
+- Rallye : les tuiles de chiffres se ressemblent toutes ; seul le nombre d'élèves sans livre lu passe en orange.
+- Diagnostic 6e : le « Déroulement conseillé » se replie dès que les premières copies arrivent.
+- Pages élèves (portail, diagnostic, QCM) : mêmes couleurs que l'application, vert et gris, au lieu du vert sapin et or ou du bleu.
+
 ## [1.32.0] - 2026-12-21
 
 ### Modifié
@@ -651,6 +666,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.33.0]: https://github.com/Sousoute/classe-facile/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/Sousoute/classe-facile/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/Sousoute/classe-facile/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/Sousoute/classe-facile/compare/v1.29.0...v1.30.0

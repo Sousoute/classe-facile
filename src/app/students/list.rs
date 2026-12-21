@@ -12,19 +12,7 @@ impl ClasseFacileApp {
                     .vertical_align(egui::Align::Center)
                     .margin(egui::Margin::symmetric(10, 4)),
             );
-            if ui
-                .add(
-                    egui::Button::new(
-                        RichText::new("+  Ajouter un élève")
-                            .family(theme::bold())
-                            .color(Color32::WHITE),
-                    )
-                    .fill(theme::accent(ui.visuals().dark_mode))
-                    .corner_radius(10)
-                    .min_size(Vec2::new(150.0, 38.0)),
-                )
-                .clicked()
-            {
+            if Self::accent_button(ui, "+  Ajouter un élève") {
                 self.students.form = Some(StudentForm {
                     editing: None,
                     draft: StudentDraft::default(),
@@ -37,26 +25,15 @@ impl ClasseFacileApp {
             ui.label(RichText::new("Trier par").color(theme::muted(ui.visuals().dark_mode)));
             let current = self.data.student_order;
             let mut chosen = current;
-            for (order, label, hint) in [
-                (
-                    StudentOrder::LastName,
-                    "Nom",
-                    "Par nom de famille : MARTIN Léa, comme dans Pronote",
-                ),
-                (StudentOrder::FirstName, "Prénom", "Par prénom : Léa Martin"),
-                (
-                    StudentOrder::Added,
-                    "Ordre d’ajout",
-                    "Dans l’ordre où les élèves ont été ajoutés",
-                ),
-            ] {
-                if ui
-                    .selectable_label(current == order, label)
-                    .on_hover_text(hint)
-                    .clicked()
-                {
-                    chosen = order;
-                }
+            let orders = [
+                StudentOrder::LastName,
+                StudentOrder::FirstName,
+                StudentOrder::Added,
+            ];
+            let selected = orders.iter().position(|o| *o == current).unwrap_or(0);
+            if let Some(i) = widgets::segmented(ui, &["Nom", "Prénom", "Ordre d’ajout"], selected)
+            {
+                chosen = orders[i];
             }
             if chosen != current {
                 self.set_student_order(chosen);
@@ -102,75 +79,77 @@ impl ClasseFacileApp {
             });
         }
         let order = self.data.student_order;
+        if students.is_empty() {
+            return;
+        }
+        let dark = ui.visuals().dark_mode;
         egui::ScrollArea::vertical().show(ui, |ui| {
-            for student in &students {
-                Self::card(ui, |ui| {
+            Self::card(ui, |ui| {
+                ui.set_width(ui.available_width());
+                for (i, student) in students.iter().enumerate() {
+                    if i > 0 {
+                        let y = ui.cursor().top();
+                        let x = ui.max_rect().x_range();
+                        ui.painter()
+                            .hline(x, y, Stroke::new(1.0, theme::border(dark)));
+                    }
+                    ui.add_space(6.0);
                     ui.horizontal(|ui| self.student_row(ui, student, order));
-                });
-                ui.add_space(8.0);
-            }
+                    ui.add_space(6.0);
+                }
+            });
         });
     }
 
     fn student_row(&mut self, ui: &mut egui::Ui, student: &Student, order: StudentOrder) {
         let dark = ui.visuals().dark_mode;
-        self.show_photo(ui, student.photo.as_deref(), 58.0);
-        ui.add_space(10.0);
-        // Place gardée à droite pour les boutons (Modifier, Supprimer, LSU).
-        let buttons = 230.0 + if student.lsu.is_empty() { 0.0 } else { 78.0 } + 130.0;
+        self.show_photo(ui, student.photo.as_deref(), 40.0);
+        ui.add_space(6.0);
+        // Place gardée à droite pour les boutons (Modifier, menu, LSU).
+        let buttons = 150.0 + if student.lsu.is_empty() { 0.0 } else { 60.0 } + 130.0;
         let text_width = (ui.available_width() - buttons).max(120.0);
         ui.vertical(|ui| {
             ui.set_max_width(text_width);
             ui.label(
                 RichText::new(student.display_name(order))
-                    .size(16.0)
+                    .size(14.5)
                     .family(theme::bold())
                     .color(theme::text(dark)),
             );
-            match student.comment.lines().find(|l| !l.trim().is_empty()) {
-                Some(line) => {
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(line.trim())
-                                .size(12.5)
-                                .color(theme::muted(dark)),
-                        )
-                        .truncate(),
-                    )
-                    .on_hover_text(&student.comment);
-                }
-                None => {
-                    ui.label(
-                        RichText::new("Pas de commentaire")
-                            .size(12.0)
+            if let Some(line) = student.comment.lines().find(|l| !l.trim().is_empty()) {
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(line.trim())
+                            .size(12.5)
                             .color(theme::muted(dark)),
-                    );
-                }
+                    )
+                    .truncate(),
+                )
+                .on_hover_text(&student.comment);
             }
         });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.button("✏ Modifier").clicked() {
+            ui.menu_button("···", |ui| {
+                if ui
+                    .button("Supprimer la fiche…")
+                    .on_hover_text("Supprimer l’élève, ses notes et sa place")
+                    .clicked()
+                {
+                    self.students.delete_pending = Some(student.id);
+                    ui.close();
+                }
+            });
+            if ui.button("Modifier").clicked() {
                 self.students.form = Some(StudentForm {
                     editing: Some(student.id),
                     draft: StudentDraft::of(student),
                     message: String::new(),
                 });
             }
-            if ui
-                .button("×  Supprimer")
-                .on_hover_text("Supprimer la fiche élève")
-                .clicked()
-            {
-                self.students.delete_pending = Some(student.id);
-            }
             self.borrowed_badge(ui, student.id);
             if let Some(file) = student.lsu.last() {
                 let exists = Path::new(&file.path).is_file();
-                let button = ui.add_enabled(
-                    exists,
-                    egui::Button::new(RichText::new("LSU").color(theme::accent_text(dark)))
-                        .fill(theme::selected_fill(dark)),
-                );
+                let button = ui.add_enabled(exists, egui::Button::new("LSU"));
                 if button
                     .on_hover_text(format!("Ouvrir le livret scolaire « {} »", file.name))
                     .on_disabled_hover_text("Fichier introuvable sur cet ordinateur.")
