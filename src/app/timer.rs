@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 
 const PRESETS: [u32; 8] = [1, 2, 3, 5, 10, 15, 20, 30];
 /// Couleur du temps restant (rouge doux, comme les minuteurs de classe).
-const DISC: Color32 = Color32::from_rgb(214, 72, 72);
 
 #[derive(Default)]
 pub(crate) struct Timer {
@@ -128,22 +127,22 @@ impl ClasseFacileApp {
             Self::heading(
                 ui,
                 "Minuteur",
-                "Le disque rouge montre le temps qui reste. Espace : lancer ou mettre en pause.",
+                "L’anneau se vide à mesure que le temps passe. Espace : lancer ou mettre en pause.",
             );
             ui.add_space(14.0);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                for minutes in PRESETS {
-                    let selected = self.timer.total == (minutes * 60) as f32;
-                    if ui
-                        .selectable_label(selected, format!("{minutes} min"))
-                        .clicked()
-                    {
-                        self.choose_timer(minutes * 60);
-                    }
+                let labels: Vec<String> = PRESETS.iter().map(|m| format!("{m} min")).collect();
+                let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+                let selected = PRESETS
+                    .iter()
+                    .position(|m| self.timer.total == (m * 60) as f32)
+                    .unwrap_or(usize::MAX);
+                if let Some(i) = widgets::segmented(ui, &labels, selected) {
+                    self.choose_timer(PRESETS[i] * 60);
                 }
-                ui.separator();
-                ui.label("Autre :");
+                ui.add_space(8.0);
+                ui.label(RichText::new("Autre").color(theme::muted(dark)));
                 let mut minutes = (self.data.timer_seconds / 60).max(1);
                 if ui
                     .add(
@@ -159,10 +158,9 @@ impl ClasseFacileApp {
             ui.add_space(8.0);
         }
 
-        // Le disque occupe toute la place restante, moins les commandes.
+        // L'anneau occupe toute la place restante, moins les commandes.
         let controls = if projection { 70.0 } else { 110.0 };
-        let digits = if self.timer.hide_digits { 0.0 } else { 90.0 };
-        let size = (ui.available_height() - controls - digits - 20.0)
+        let size = (ui.available_height() - controls - 20.0)
             .min(ui.available_width())
             .clamp(160.0, 900.0);
         ui.vertical_centered(|ui| {
@@ -174,19 +172,6 @@ impl ClasseFacileApp {
                 self.toggle_timer();
             }
             self.paint_timer(ui, rect, dark);
-            if !self.timer.hide_digits {
-                let done = self.timer.remaining() <= 0.0;
-                ui.label(
-                    RichText::new(if done {
-                        "Temps écoulé !".to_owned()
-                    } else {
-                        self.timer.clock()
-                    })
-                    .size(if projection { 72.0 } else { 56.0 })
-                    .family(theme::bold())
-                    .color(if done { DISC } else { theme::text(dark) }),
-                );
-            }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 // Centre la rangée de boutons sous le disque.
@@ -251,51 +236,68 @@ impl ClasseFacileApp {
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(on));
     }
 
+    /// Un anneau neutre qui se vide dans le sens des aiguilles d'une montre ;
+    /// il passe à l'orange dans la dernière minute seulement : un repère, pas
+    /// une alarme permanente. Les chiffres au centre.
     fn paint_timer(&self, ui: &egui::Ui, rect: egui::Rect, dark: bool) {
         let painter = ui.painter_at(rect.expand(2.0));
         let center = rect.center();
-        let radius = rect.width() / 2.0 - 4.0;
-        painter.circle_filled(center, radius, theme::card_fill(dark));
-        painter.circle_stroke(center, radius, Stroke::new(2.0, theme::border(dark)));
+        let width = (rect.width() * 0.07).clamp(10.0, 48.0);
+        let radius = rect.width() / 2.0 - width / 2.0 - 2.0;
         let total = self.timer.total.max(1.0);
-        let fraction = (self.timer.remaining() / total).clamp(0.0, 1.0);
+        let remaining = self.timer.remaining();
+        let fraction = (remaining / total).clamp(0.0, 1.0);
+        let last_minute = remaining <= 60.0 && total > 60.0;
+        let color = if last_minute || remaining <= 0.0 {
+            theme::urgent(dark)
+        } else {
+            theme::accent(dark)
+        };
+        painter.circle_stroke(center, radius, Stroke::new(width, theme::track(dark)));
         if fraction > 0.0 {
-            // Secteur du temps restant, à gauche de midi : son bord avance dans le sens
+            // Temps restant, à gauche de midi : son bord avance dans le sens
             // des aiguilles d'une montre, comme sur les minuteurs de classe.
-            let inner = radius * 0.94;
             let steps = (240.0 * fraction).ceil().max(2.0) as usize;
-            let mut points = vec![center];
-            for i in 0..=steps {
-                let a = -PI / 2.0 - TAU * fraction * i as f32 / steps as f32;
-                points.push(center + inner * Vec2::new(a.cos(), a.sin()));
+            let points: Vec<Pos2> = (0..=steps)
+                .map(|i| {
+                    let a = -PI / 2.0 - TAU * fraction * i as f32 / steps as f32;
+                    center + radius * Vec2::new(a.cos(), a.sin())
+                })
+                .collect();
+            for end in [points[0], points[steps]] {
+                painter.circle_filled(end, width / 2.0, color);
             }
-            // Un seul maillage, sans lissage entre triangles : pas de coutures visibles.
-            let mut mesh = egui::Mesh::default();
-            mesh.colored_vertex(center, DISC);
-            for p in &points[1..] {
-                mesh.colored_vertex(*p, DISC);
-            }
-            for k in 1..points.len() as u32 - 1 {
-                mesh.add_triangle(0, k, k + 1);
-            }
-            painter.add(egui::Shape::mesh(mesh));
-            // Bords lissés par-dessus le maillage.
-            let mut outline = points.clone();
-            outline.push(center);
-            painter.add(egui::Shape::line(outline, Stroke::new(1.2, DISC)));
+            painter.add(egui::Shape::line(points, Stroke::new(width, color)));
         }
-        // Graduations : une par minute jusqu'à 15 min, sinon toutes les 5 min.
+        // Graduations discrètes à l'extérieur : une par minute jusqu'à 15 min,
+        // sinon douze.
         let minutes = (total / 60.0).round().max(1.0) as usize;
         let marks = if minutes <= 15 { minutes } else { 12 };
         for k in 0..marks {
             let a = -PI / 2.0 + TAU * k as f32 / marks as f32;
             let dir = Vec2::new(a.cos(), a.sin());
+            let inner = radius - width / 2.0 - 4.0;
             painter.line_segment(
-                [center + dir * radius * 0.86, center + dir * radius * 0.98],
-                Stroke::new(3.0, theme::text(dark).gamma_multiply(0.55)),
+                [center + dir * (inner - width * 0.35), center + dir * inner],
+                Stroke::new(2.0, theme::muted(dark).gamma_multiply(0.6)),
             );
         }
-        painter.circle_filled(center, radius * 0.06, theme::text(dark));
+        if !self.timer.hide_digits {
+            let done = remaining <= 0.0;
+            let text = if done {
+                "Temps écoulé".to_owned()
+            } else {
+                self.timer.clock()
+            };
+            let size = if done { radius * 0.22 } else { radius * 0.42 };
+            painter.text(
+                center,
+                egui::Align2::CENTER_CENTER,
+                text,
+                theme::bold_font(size.max(18.0)),
+                if done { color } else { theme::text(dark) },
+            );
+        }
     }
 }
 

@@ -6,12 +6,12 @@
 <title>Rallye lecture — Classe Facile</title>
 <style>
 /* Direction « Tableau noir » : aucune police distante, le réseau du collège peut être fermé. */
-:root{--chalk:#15302A;--chalk2:#1F4A40;--slot:#2C4A43;--gold:#E8C547;--gold2:#F3DA7E;--paper:#F2F4F1;--ink:#15201C;--muted:#55625D;--line:#DDE3DE;--soft:#B9CCC4;--red:#A8322B;
+:root{--chalk:#1E6E33;--chalk2:#248A3D;--slot:#3C7F4D;--gold:#CDEBD5;--gold2:#E2F4E7;--paper:#F6F6F3;--ink:#1D1D1F;--muted:#5B626B;--line:#E3E3DE;--soft:#D3E9D9;--red:#A8322B;
   --title:"Avenir Next","Segoe UI Variable Display","Segoe UI",Ubuntu,Cantarell,system-ui,sans-serif;
   font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;color:var(--ink);background:var(--paper);font-size:16px}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--paper)}
-button{font:inherit;cursor:pointer}a{color:var(--gold)}a:hover{color:var(--gold2)}
-:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button{font:inherit;cursor:pointer}a{color:var(--chalk2)}a:hover{color:var(--chalk)}
+:focus-visible{outline:3px solid var(--chalk2);outline-offset:2px}
 .hd{background:var(--chalk);color:#EEF4F1}
 .hd-in,.main{max-width:760px;margin:0 auto;padding:22px 20px}
 .hd-in{display:flex;flex-direction:column;gap:14px;padding-bottom:24px}
@@ -34,13 +34,13 @@ h1{margin:0;font-family:var(--title);font-size:28px;line-height:1.15;font-weight
 .tile small{font-size:13px}
 button.tile{border:1px solid var(--line);background:#fff;color:var(--ink)}
 button.tile small{color:var(--muted)}button.tile .go{margin-top:auto;font-weight:700;color:var(--chalk2)}
-button.tile:hover{border-color:var(--chalk2);box-shadow:0 4px 14px #15302a1f}
+button.tile:hover{border-color:var(--chalk2);box-shadow:0 4px 14px #1e6e331f}
 div.tile{background:var(--chalk);color:#EEF4F1}div.tile small{color:var(--soft)}
 .tile .sc{margin-top:auto;font-family:var(--title);font-size:24px;font-weight:700;color:var(--gold)}
 .empty{color:var(--muted);padding:12px 2px}
 .diag{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:16px;padding:16px 18px;border-radius:14px;background:var(--gold);color:var(--chalk);text-decoration:none}
 .diag strong{font-family:var(--title);font-size:18px}.diag span{flex:1}.diag b{white-space:nowrap}
-a.diag:hover{color:var(--chalk);box-shadow:0 4px 14px #15302a33}
+a.diag:hover{color:var(--chalk);box-shadow:0 4px 14px #1e6e3333}
 .tile .cover{display:block;width:100%;height:150px;object-fit:cover;background:var(--slot)}
 .sh-head{display:flex;gap:14px;align-items:flex-start}.sh-head img{width:72px;height:104px;object-fit:cover;border-radius:6px;flex:none;box-shadow:0 2px 8px #0003}
 .listen{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 18px;border-radius:999px;border:0;background:var(--gold);color:var(--chalk);font-weight:700;margin-top:4px}
@@ -65,7 +65,7 @@ label{display:block;font-weight:600;margin:16px 0 6px}
 .choice.multi .mark{border-radius:8px}
 .choice:has(input:checked){border-color:var(--chalk2);background:#EAF2EE}
 .choice:has(input:checked) .mark{background:var(--chalk2);border-color:var(--chalk2);color:#fff}
-.choice:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:2px}
+.choice:has(input:focus-visible){outline:3px solid var(--chalk2);outline-offset:2px}
 .sheet{position:fixed;inset:0;background:#0d1d19b3;display:flex;align-items:flex-end;justify-content:center;padding:16px;z-index:5}
 .sheet .card{width:100%;max-width:520px;border-radius:20px}
 .sheet h2{margin:0 0 8px;font-family:var(--title);font-size:22px}

@@ -60,16 +60,13 @@ impl ClasseFacileApp {
             ui.horizontal(|ui| {
                 ui.label("Thème");
                 ui.add_space(8.0);
-                for (label, value) in [("Clair", false), ("Sombre", true)] {
-                    if ui
-                        .selectable_label(self.dark_theme == value, label)
-                        .clicked()
-                        && self.dark_theme != value
-                    {
-                        self.dark_theme = value;
-                        self.data.dark_theme = value;
-                        save(&self.data);
-                    }
+                if let Some(i) =
+                    widgets::segmented(ui, &["Clair", "Sombre"], usize::from(self.dark_theme))
+                {
+                    let value = i == 1;
+                    self.dark_theme = value;
+                    self.data.dark_theme = value;
+                    save(&self.data);
                 }
             });
             ui.add_space(4.0);

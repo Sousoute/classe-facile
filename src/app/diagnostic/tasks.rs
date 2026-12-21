@@ -5,22 +5,31 @@ impl ClasseFacileApp {
     pub(super) fn diag_tasks(&mut self, ui: &mut egui::Ui) {
         let dark = self.dark_theme;
         self.portal_card(ui);
+        // Le mode d'emploi s'ouvre tant qu'aucune copie n'est arrivée ;
+        // ensuite, il reste replié : on le connaît.
+        let started = self
+            .current()
+            .is_some_and(|c| c.students.iter().any(|s| !s.diagnostic.is_empty()));
         Self::card(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(
+            egui::CollapsingHeader::new(
                 RichText::new("Déroulement conseillé")
-                    .size(16.0)
+                    .size(15.0)
                     .family(theme::bold())
                     .color(theme::text(dark)),
-            );
-            for line in [
-                "1. Préparez les épreuves : l'oral et la dictée sont lus avec votre voix (enregistrez-vous une fois, au calme).",
-                "2. Le jour venu, ouvrez une épreuve et le portail ; les élèves se connectent avec leur code, casque sur les oreilles.",
-                "3. Trois séances suffisent : oral + vocabulaire ; lecture + langue ; dictée + écrit. Refermez l'épreuve après la séance.",
-                "Pas de note au carnet : des niveaux par compétence, pour former des groupes de besoin dès septembre.",
-            ] {
-                ui.label(RichText::new(line).size(12.5).color(theme::muted(dark)));
-            }
+            )
+            .id_salt("diag_howto")
+            .default_open(!started)
+            .show(ui, |ui| {
+                for line in [
+                    "1. Préparez les épreuves : l'oral et la dictée sont lus avec votre voix (enregistrez-vous une fois, au calme).",
+                    "2. Le jour venu, ouvrez une épreuve et le portail ; les élèves se connectent avec leur code, casque sur les oreilles.",
+                    "3. Trois séances suffisent : oral + vocabulaire ; lecture + langue ; dictée + écrit. Refermez l'épreuve après la séance.",
+                    "Pas de note au carnet : des niveaux par compétence, pour former des groupes de besoin dès septembre.",
+                ] {
+                    ui.label(RichText::new(line).size(12.5).color(theme::muted(dark)));
+                }
+            });
         });
         ui.add_space(12.0);
         let students: Vec<Vec<TaskKind>> = self

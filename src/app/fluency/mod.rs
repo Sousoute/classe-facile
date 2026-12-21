@@ -139,6 +139,7 @@ impl ClasseFacileApp {
             .count();
         let mut start = None;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new("Passations")
                     .size(17.0)
@@ -170,13 +171,11 @@ impl ClasseFacileApp {
             );
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
-                ui.label("Trimestre");
-                for p in PERIODS {
-                    if ui.selectable_label(p == period, p).clicked() {
-                        self.fluency.period = Some(p);
-                    }
+                let selected = PERIODS.iter().position(|p| *p == period).unwrap_or(0);
+                if let Some(i) = widgets::segmented(ui, &PERIODS, selected) {
+                    self.fluency.period = Some(PERIODS[i]);
                 }
-                ui.separator();
+                ui.add_space(8.0);
                 match &text {
                     Some(title) => {
                         ui.label(
@@ -231,16 +230,20 @@ impl ClasseFacileApp {
                         for p in PERIODS {
                             score_cell(ui, fluency::find(runs, p), year, dark);
                         }
-                        let label = if fluency::find(runs, period).is_some() {
-                            "Refaire lire"
-                        } else {
-                            "Faire lire"
-                        };
-                        if ui
-                            .add_enabled(text.is_some(), egui::Button::new(label))
-                            .on_hover_text(format!("Passation du {period}"))
-                            .clicked()
-                        {
+                        // L'élève qui n'a pas lu a un bouton ; refaire lire reste
+                        // possible, en simple lien (pas de mur de boutons verts
+                        // en début de trimestre).
+                        let done = fluency::find(runs, period).is_some();
+                        let clicked = ui
+                            .add_enabled_ui(text.is_some(), |ui| {
+                                if done {
+                                    Self::quiet_button(ui, "Refaire lire")
+                                } else {
+                                    ui.button("Faire lire").clicked()
+                                }
+                            })
+                            .inner;
+                        if clicked {
                             start = Some(*id);
                         }
                         ui.end_row();

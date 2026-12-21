@@ -166,11 +166,23 @@ impl ClasseFacileApp {
                  L’élève assis suit son bureau. Pour supprimer un bureau : la croix qui apparaît au survol, ou clic droit."
                 .into(),
         };
-        ui.label(
-            RichText::new(hint)
-                .size(12.5)
-                .color(theme::muted(ui.visuals().dark_mode)),
-        );
+        // L'élève choisi est un état : il s'affiche. Le mode d'emploi, lu une
+        // fois, reste au survol.
+        let dark = ui.visuals().dark_mode;
+        if self.seating.pick.is_some() {
+            ui.label(
+                RichText::new(hint)
+                    .size(13.0)
+                    .color(theme::accent_text(dark)),
+            );
+        } else {
+            ui.label(
+                RichText::new("Comment faire ?")
+                    .size(12.5)
+                    .color(theme::muted(dark)),
+            )
+            .on_hover_text(hint);
+        }
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.seating.pick = None;
         }

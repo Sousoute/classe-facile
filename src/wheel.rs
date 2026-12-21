@@ -1,4 +1,4 @@
-//! Roulette des élèves : quartiers de couleurs vives, prénom écrit le long du rayon,
+//! Roulette des élèves : quartiers aux nuances de la couleur d'accent, prénom écrit le long du rayon,
 //! médaillon rond (photo ou initiales) au bord, étoile au centre, flèche en haut.
 use crate::theme;
 use eframe::egui::{self, Color32, Mesh, Pos2, Shape, Stroke, Vec2, epaint::TextShape};
@@ -11,25 +11,31 @@ pub struct WheelChoice {
     pub photo: Option<egui::TextureHandle>,
 }
 
-/// Couleur de fond d'un quartier et couleur du texte posé dessus (contraste ≥ 4,5:1).
-const PALETTE: [(Color32, Color32); 6] = [
-    (Color32::from_rgb(255, 222, 61), INK_ON_LIGHT),
-    (Color32::from_rgb(178, 226, 52), INK_ON_LIGHT),
-    (Color32::from_rgb(98, 184, 240), INK_ON_LIGHT),
-    (Color32::from_rgb(42, 72, 214), Color32::WHITE),
-    (Color32::from_rgb(196, 52, 206), Color32::WHITE),
-    (Color32::from_rgb(222, 52, 40), Color32::WHITE),
-];
+/// Nombre de teintes des quartiers.
+const SHADES: usize = 6;
+
+/// Couleur de fond d'un quartier et couleur du texte posé dessus : six
+/// nuances de la couleur d'accent, claires et foncées en alternance, pour
+/// que deux voisins se distinguent sans bariolage.
+fn shade(k: usize, dark: bool) -> (Color32, Color32) {
+    let accent = theme::accent(dark);
+    let light = |t: f32| (theme::mix(accent, Color32::WHITE, t), INK_ON_LIGHT);
+    let deep = |t: f32| (theme::mix(accent, INK_ON_LIGHT, t), Color32::WHITE);
+    match k % SHADES {
+        0 => light(0.82),
+        1 => deep(0.18),
+        2 => light(0.55),
+        3 => deep(0.42),
+        4 => light(0.68),
+        _ => deep(0.30),
+    }
+}
 const INK_ON_LIGHT: Color32 = Color32::from_rgb(24, 33, 43);
-const RIM: Color32 = Color32::from_rgb(40, 44, 52);
-const GOLD: Color32 = Color32::from_rgb(255, 210, 63);
-const GOLD_DARK: Color32 = Color32::from_rgb(214, 160, 20);
-const POINTER: Color32 = Color32::from_rgb(222, 52, 40);
 
 /// Index de couleur du quartier : on évite que le dernier et le premier se touchent
 /// avec la même couleur quand le nombre d'élèves n'est pas un multiple de 6.
 fn color_index(index: usize, count: usize) -> usize {
-    let n = PALETTE.len();
+    let n = SHADES;
     if count > n && count % n == 1 && index == count - 1 {
         2
     } else {
@@ -112,7 +118,8 @@ pub fn draw(
         radius + 6.0,
         Color32::from_black_alpha(40),
     );
-    painter.circle_filled(center, radius + 5.0, RIM);
+    let rim = theme::control_stroke(dark);
+    painter.circle_filled(center, radius + 5.0, rim);
     if choices.is_empty() {
         painter.circle_filled(center, radius, theme::card_fill(dark));
         painter.text(
@@ -141,7 +148,7 @@ pub fn draw(
     for (index, choice) in choices.iter().enumerate() {
         let start = angle + index as f32 * slice - FRAC_PI_2;
         let mid = start + slice * 0.5;
-        let (fill, ink) = PALETTE[color_index(index, count)];
+        let (fill, ink) = shade(color_index(index, count), dark);
         let won = winner == Some(choice.id);
 
         let steps = ((slice / TAU) * 160.0).ceil().max(3.0) as usize;
@@ -181,7 +188,7 @@ pub fn draw(
             avatar_r,
             Stroke::new(
                 if won { 3.0 } else { 1.5 },
-                if won { Color32::WHITE } else { RIM },
+                if won { Color32::WHITE } else { rim },
             ),
         );
 
@@ -229,10 +236,16 @@ pub fn draw(
     }
 
     // Moyeu et étoile.
-    painter.circle_filled(center, hub_r + 3.0, RIM);
-    painter.circle_filled(center, hub_r, Color32::from_rgb(255, 238, 170));
-    painter.circle_stroke(center, hub_r * 0.86, Stroke::new(1.5, GOLD_DARK));
-    star(&painter, center, hub_r * 0.72, GOLD, GOLD_DARK);
+    let accent = theme::accent(dark);
+    painter.circle_filled(center, hub_r + 3.0, rim);
+    painter.circle_filled(center, hub_r, theme::card_fill(dark));
+    star(
+        &painter,
+        center,
+        hub_r * 0.72,
+        accent,
+        theme::mix(accent, INK_ON_LIGHT, 0.3),
+    );
 
     // Flèche en haut, pointée vers le quartier tiré.
     let tip = Pos2::new(center.x, center.y - radius + 10.0);
@@ -249,8 +262,8 @@ pub fn draw(
     ));
     painter.add(Shape::convex_polygon(
         pointer,
-        POINTER,
-        Stroke::new(1.5, Color32::WHITE),
+        theme::text(dark),
+        Stroke::new(1.5, theme::card_fill(dark)),
     ));
 
     if response.hovered() {

@@ -83,13 +83,14 @@ impl ClasseFacileApp {
     fn shelf_heading(&self, ui: &mut egui::Ui, title: &str, color: Color32, count: usize) {
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            let (rect, _) = ui.allocate_exact_size(Vec2::new(6.0, 22.0), egui::Sense::hover());
-            ui.painter().rect_filled(rect, 3.0, color);
+            // La teinte de l'étiquette en simple point : le titre reste neutre.
+            let (rect, _) = ui.allocate_exact_size(Vec2::new(8.0, 22.0), egui::Sense::hover());
+            ui.painter().circle_filled(rect.center(), 4.0, color);
             ui.label(
                 RichText::new(title)
-                    .size(17.0)
+                    .size(16.0)
                     .family(theme::bold())
-                    .color(color),
+                    .color(theme::text(ui.visuals().dark_mode)),
             );
             ui.label(
                 RichText::new(format!("{count} livre{}", plural(count)))

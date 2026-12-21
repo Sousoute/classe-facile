@@ -90,24 +90,22 @@ impl ClasseFacileApp {
         let (average, idle) = (stats.average, &stats.idle);
         let open = quizzes.iter().filter(|q| q.portal).count();
         let kpi = |ui: &mut egui::Ui, label: &str, value: String, suffix: &str, warn: bool| {
-            let (fill, stroke, label_color, value_color) = if warn {
-                (
-                    theme::warn_fill(dark),
-                    theme::warn_fill(dark),
-                    theme::warn_text(dark),
-                    theme::warn_text(dark),
-                )
+            // Toutes les tuiles se ressemblent ; seul le chiffre qui alerte
+            // prend la couleur d'urgence.
+            let (fill, stroke, label_color) = (
+                theme::card_fill(dark),
+                theme::border(dark),
+                theme::muted(dark),
+            );
+            let value_color = if warn {
+                theme::urgent(dark)
             } else {
-                (
-                    theme::card_fill(dark),
-                    theme::border(dark),
-                    theme::muted(dark),
-                    theme::text(dark),
-                )
+                theme::text(dark)
             };
             egui::Frame::new()
                 .fill(fill)
                 .stroke(Stroke::new(1.0, stroke))
+                .shadow(theme::card_shadow(dark))
                 .corner_radius(CornerRadius::same(12))
                 .inner_margin(egui::Margin::symmetric(18, 14))
                 .show(ui, |ui| {

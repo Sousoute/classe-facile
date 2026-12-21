@@ -9,19 +9,21 @@ impl ClasseFacileApp {
             ui.spacing_mut().item_spacing.x = 8.0;
             self.plan_select(ui, view);
             sticky_menu(ui, "Plans…", |ui| self.plans_menu(ui, view));
-            ui.separator();
+            ui.add_space(8.0);
             self.mode_buttons(ui);
-            ui.separator();
+            ui.add_space(8.0);
             sticky_menu(ui, "Disposition…", |ui| self.layout_menu(ui, view));
-            if ui.button("+ Bureau").clicked() {
+            if self.seating.mode == SeatMode::Desks && ui.button("+ Bureau").clicked() {
                 let (x, y) =
                     plan::clamp(0.5 - plan::desk_size(view.scale).0 / 2.0, 0.45, view.scale);
                 self.edit_plan(|plan, next| {
                     plan::add_desk(plan, x, y, 0, next);
                 });
             }
-            ui.menu_button("Élèves…", |ui| self.students_menu(ui, view));
-            ui.separator();
+            if self.seating.mode == SeatMode::Students {
+                ui.menu_button("Élèves…", |ui| self.students_menu(ui, view));
+            }
+            ui.add_space(8.0);
             self.size_slider(ui, view);
         });
     }
@@ -161,18 +163,16 @@ impl ClasseFacileApp {
         ui.close();
     }
 
+    /// Le geste principal de l'écran : placer les élèves ou déplacer les
+    /// bureaux. Les commandes propres à chaque mode n'apparaissent qu'avec lui.
     fn mode_buttons(&mut self, ui: &mut egui::Ui) {
-        for (mode, label) in [
-            (SeatMode::Students, "Placer les élèves"),
-            (SeatMode::Desks, "Déplacer les bureaux"),
-        ] {
-            if ui
-                .selectable_label(self.seating.mode == mode, label)
-                .clicked()
-            {
-                self.seating.mode = mode;
-                self.seating.pick = None;
-            }
+        let modes = [SeatMode::Students, SeatMode::Desks];
+        let selected = usize::from(self.seating.mode == SeatMode::Desks);
+        if let Some(i) =
+            widgets::segmented(ui, &["Placer les élèves", "Déplacer les bureaux"], selected)
+        {
+            self.seating.mode = modes[i];
+            self.seating.pick = None;
         }
     }
 

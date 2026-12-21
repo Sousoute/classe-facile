@@ -100,28 +100,32 @@ fn tag_color(tag: &str) -> Color32 {
     PALETTE[(hash % PALETTE.len() as u32) as usize]
 }
 
-/// Pastille cliquable d'étiquette.
+/// Pastille cliquable d'étiquette : neutre, sa teinte réduite à un point ;
+/// en accent quand elle est choisie. Une seule couleur forte à l'écran.
 fn tag_chip(ui: &mut egui::Ui, text: &str, color: Color32, on: bool) -> egui::Response {
-    ui.add(
-        egui::Button::new(
-            RichText::new(text)
-                .size(13.0)
-                .family(theme::bold())
-                .color(if on { Color32::WHITE } else { color }),
-        )
-        .fill(if on {
-            color
-        } else {
-            color.gamma_multiply(0.12)
-        })
-        .stroke(Stroke::new(1.2, color))
-        .corner_radius(12),
-    )
+    let dark = ui.visuals().dark_mode;
+    let ink = if on {
+        theme::on_accent(dark)
+    } else {
+        theme::text(dark)
+    };
+    let dot = RichText::new("●")
+        .size(9.0)
+        .color(if on { ink } else { color });
+    let button = egui::Button::new((dot, RichText::new(text).size(13.0).color(ink)))
+        .corner_radius(12)
+        .min_size(Vec2::new(0.0, 28.0));
+    ui.add(if on {
+        button.fill(theme::accent(dark)).stroke(Stroke::NONE)
+    } else {
+        button
+    })
 }
 
-/// Petite étiquette non cliquable, sur les fiches.
+/// Petite étiquette non cliquable, sur les fiches : grise.
 fn tag_label(ui: &mut egui::Ui, tag: &str) {
-    super::meeting::badge(ui, tag, tag_color(tag), false, 11.0);
+    let dark = ui.visuals().dark_mode;
+    super::meeting::badge(ui, tag, theme::muted(dark), false, 11.0);
 }
 
 fn plural(n: usize) -> &'static str {
@@ -188,18 +192,20 @@ impl ClasseFacileApp {
     /// Onglets, recherche, ajout, import du rallye, durée des prêts.
     fn library_toolbar(&mut self, ui: &mut egui::Ui, lib: &Library, open: usize) {
         let dark = ui.visuals().dark_mode;
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing.x = 8.0;
+        widgets::tab_row(ui, |ui| {
             for (tab, label) in [
                 (LibraryTab::Books, "Livres".to_owned()),
                 (LibraryTab::Loans, format!("Prêts en cours ({open})")),
                 (LibraryTab::History, "Historique".to_owned()),
             ] {
-                if ui.selectable_label(self.shelf.tab == tab, label).clicked() {
+                if widgets::tab_item(ui, &label, self.shelf.tab == tab).clicked() {
                     self.shelf.tab = tab;
                 }
             }
-            ui.separator();
+        });
+        ui.add_space(10.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
             ui.add(
                 egui::TextEdit::singleline(&mut self.shelf.search)
                     .hint_text("Rechercher un livre, un élève…")
@@ -217,7 +223,7 @@ impl ClasseFacileApp {
                 self.shelf.tab = LibraryTab::Books;
             }
             self.import_rally_button(ui);
-            ui.separator();
+            ui.add_space(8.0);
             ui.label(RichText::new("Durée d’un prêt").color(theme::muted(dark)));
             let current = (lib.loan_days / 7).clamp(1, 8);
             let mut weeks = current;
