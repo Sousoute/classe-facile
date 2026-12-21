@@ -33,6 +33,7 @@ mod snapshots;
 mod stats;
 mod storage;
 mod theme;
+mod today;
 mod voice;
 mod wheel;
 

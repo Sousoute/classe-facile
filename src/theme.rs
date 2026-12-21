@@ -1,8 +1,9 @@
 //! Jetons visuels partagés et style egui de l'application.
 //!
-//! Direction « macOS » : fond gris très clair, cartes blanches sans bordure
-//! portées par une ombre douce, barre latérale grise, une couleur d'accent au
-//! choix (bleu système par défaut), contrôles arrondis et animations courtes.
+//! Une règle par décision : fond neutre, cartes blanches cernées d'un filet,
+//! trois sortes de boutons (principal plein, secondaire blanc cerné, discret
+//! en texte), une couleur d'accent au choix qui ne sert qu'à l'action
+//! principale et à la sélection, quatre tailles de texte.
 use eframe::egui::{
     self, Color32, FontData, FontDefinitions, FontFamily, FontId, Shadow, Stroke, Vec2,
 };
@@ -15,11 +16,11 @@ pub const GREEN: Color32 = Color32::from_rgb(36, 138, 61);
 pub const AMBER: Color32 = Color32::from_rgb(150, 92, 0);
 pub const AMBER_WASH: Color32 = Color32::from_rgb(255, 243, 220);
 
-const LIGHT_CANVAS: Color32 = Color32::from_rgb(245, 245, 247);
-const LIGHT_SIDEBAR: Color32 = Color32::from_rgb(236, 236, 239);
-const LIGHT_SECONDARY: Color32 = Color32::from_rgb(110, 110, 115);
-const LIGHT_SEPARATOR: Color32 = Color32::from_rgb(222, 222, 227);
-const LIGHT_FILL: Color32 = Color32::from_rgb(233, 233, 237);
+const LIGHT_CANVAS: Color32 = Color32::from_rgb(246, 246, 243);
+const LIGHT_SIDEBAR: Color32 = Color32::from_rgb(239, 239, 235);
+const LIGHT_SECONDARY: Color32 = Color32::from_rgb(91, 98, 107);
+const LIGHT_SEPARATOR: Color32 = Color32::from_rgb(227, 227, 222);
+const LIGHT_FILL: Color32 = Color32::from_rgb(236, 236, 232);
 
 const DARK_CANVAS: Color32 = Color32::from_rgb(22, 22, 24);
 const DARK_SIDEBAR: Color32 = Color32::from_rgb(32, 32, 35);
@@ -209,7 +210,17 @@ pub fn hover_fill(dark: bool) -> Color32 {
     if dark {
         Color32::from_rgb(50, 50, 54)
     } else {
-        Color32::from_rgb(226, 226, 230)
+        Color32::from_rgb(228, 228, 223)
+    }
+}
+
+/// Filet des boutons secondaires et des champs, un peu plus marqué que celui
+/// des cartes.
+pub fn control_stroke(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(78, 78, 84)
+    } else {
+        Color32::from_rgb(214, 214, 208)
     }
 }
 
@@ -242,6 +253,15 @@ pub fn warn_fill(dark: bool) -> Color32 {
     }
 }
 
+/// Pastille « à traiter vite ».
+pub fn urgent(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(251, 146, 60)
+    } else {
+        Color32::from_rgb(194, 65, 12)
+    }
+}
+
 pub fn warn_text(dark: bool) -> Color32 {
     if dark {
         Color32::from_rgb(255, 204, 102)
@@ -253,22 +273,22 @@ pub fn warn_text(dark: bool) -> Color32 {
 /// Lavis de l'accent : sélection discrète, pastilles.
 pub fn selected_fill(dark: bool) -> Color32 {
     if dark {
-        mix(DARK_CARD, accent(true), 0.28)
+        mix(DARK_CARD, accent(true), 0.18)
     } else {
         mix(Color32::WHITE, accent(false), 0.13)
     }
 }
 
-/// Ombre portée des cartes.
+/// Ombre des cartes : à peine un relief, le filet fait le contour.
 pub fn card_shadow(dark: bool) -> Shadow {
     Shadow {
-        offset: [0, 2],
-        blur: 14,
+        offset: [0, 1],
+        blur: 3,
         spread: 0,
         color: if dark {
-            Color32::from_black_alpha(70)
+            Color32::from_black_alpha(50)
         } else {
-            Color32::from_black_alpha(16)
+            Color32::from_black_alpha(8)
         },
     }
 }
@@ -308,35 +328,46 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     visuals.widgets.noninteractive.weak_bg_fill = card_fill(dark);
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, border(dark));
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, text(dark));
+    // Bouton secondaire : blanc cerné d'un filet (`weak_bg_fill` est le fond
+    // des boutons et des menus déroulants). `bg_fill` reste gris : rails des
+    // curseurs et cases à cocher doivent se voir sur une carte blanche.
     let neutral = control_fill(dark);
+    let button = if dark { DARK_ELEVATED } else { Color32::WHITE };
+    let button_hover = if dark {
+        Color32::from_rgb(58, 58, 63)
+    } else {
+        Color32::from_rgb(243, 243, 240)
+    };
     let hovered = if dark {
         Color32::from_rgb(70, 70, 75)
     } else {
-        Color32::from_rgb(221, 221, 226)
+        Color32::from_rgb(226, 226, 221)
     };
     let pressed = if dark {
         Color32::from_rgb(84, 84, 90)
     } else {
-        Color32::from_rgb(208, 208, 214)
+        Color32::from_rgb(232, 232, 227)
     };
+    let edge = Stroke::new(1.0, control_stroke(dark));
     visuals.widgets.inactive.bg_fill = neutral;
-    visuals.widgets.inactive.weak_bg_fill = neutral;
-    visuals.widgets.inactive.bg_stroke = Stroke::NONE;
+    visuals.widgets.inactive.weak_bg_fill = button;
+    visuals.widgets.inactive.bg_stroke = edge;
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, text(dark));
     visuals.widgets.hovered.bg_fill = hovered;
-    visuals.widgets.hovered.weak_bg_fill = hovered;
-    visuals.widgets.hovered.bg_stroke = Stroke::NONE;
+    visuals.widgets.hovered.weak_bg_fill = button_hover;
+    visuals.widgets.hovered.bg_stroke =
+        Stroke::new(1.0, mix(control_stroke(dark), text(dark), 0.25));
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, text(dark));
     visuals.widgets.hovered.expansion = 0.0;
     visuals.widgets.active.bg_fill = pressed;
     visuals.widgets.active.weak_bg_fill = pressed;
-    visuals.widgets.active.bg_stroke = Stroke::NONE;
+    visuals.widgets.active.bg_stroke = edge;
     visuals.widgets.active.fg_stroke = Stroke::new(1.0, text(dark));
     visuals.widgets.active.expansion = 0.0;
     visuals.widgets.open.bg_fill = hovered;
     // Sert aussi de barre de titre à la fenêtre au premier plan : discrète.
     visuals.widgets.open.weak_bg_fill = neutral;
-    visuals.widgets.open.bg_stroke = Stroke::NONE;
+    visuals.widgets.open.bg_stroke = edge;
     visuals.widgets.open.fg_stroke = Stroke::new(1.0, text(dark));
     visuals.selection.bg_fill = selected_fill(dark);
     // En sombre, l'accent pur se lit mal sur son propre lavis : on l'éclaircit.

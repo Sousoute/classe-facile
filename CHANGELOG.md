@@ -7,6 +7,12 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- L'accueil devient « Aujourd'hui » : la date, puis la liste de ce qui attend, le plus pressé en tête (livres en retard, productions d'écrit du diagnostic à corriger, notes à saisir, élèves sans fluence ce trimestre, bulletins manquants avant la réunion). Chaque ligne mène à l'écran où l'on règle la chose. À droite : l'état du portail avec un bouton pour l'ouvrir ou le fermer, la médiane de fluence de la classe face au repère de fin de 6e, les livres prêtés.
+- Barre latérale plus calme : l'écran actif est signalé par un fond pâle et un libellé en couleur, sans aplat plein. En bas, une seule ligne regroupe Paramètres, Annuler et Rétablir. Le numéro de version est désormais en bas des Paramètres.
+- Boutons secondaires blancs avec un filet, cartes bordées d'un filet et d'une ombre à peine visible, titres un peu moins gros : une même règle sur tous les écrans.
+
 ## [1.31.0] - 2026-12-19
 
 ### Ajouté

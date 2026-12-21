@@ -615,25 +615,21 @@ impl ClasseFacileApp {
         let dark = ui.visuals().dark_mode;
         ui.label(
             RichText::new(title)
-                .size(28.0)
+                .size(26.0)
                 .family(theme::bold())
                 .color(theme::text(dark)),
         );
         ui.add_space(2.0);
         ui.label(RichText::new(sub).size(14.0).color(theme::muted(dark)));
     }
-    /// Carte blanche portée par une ombre douce, sans bordure (thème clair).
+    /// Carte blanche cernée d'un filet, à peine en relief.
     pub(crate) fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         let dark = ui.visuals().dark_mode;
         egui::Frame::new()
             .fill(theme::card_fill(dark))
-            .stroke(if dark {
-                Stroke::new(1.0, theme::border(true).gamma_multiply(0.6))
-            } else {
-                Stroke::NONE
-            })
+            .stroke(Stroke::new(1.0, theme::border(dark)))
             .shadow(theme::card_shadow(dark))
-            .corner_radius(CornerRadius::same(14))
+            .corner_radius(CornerRadius::same(12))
             .inner_margin(egui::Margin::same(20))
             .show(ui, add)
             .inner

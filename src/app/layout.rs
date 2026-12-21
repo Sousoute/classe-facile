@@ -1,8 +1,9 @@
 use super::*;
 
 impl ClasseFacileApp {
-    /// Entrée de la barre latérale : icône teintée d'accent, libellé, survol
-    /// adouci. La pastille de sélection est dessinée à part, sous les entrées.
+    /// Entrée de la barre latérale : icône et libellé gris foncé, survol
+    /// adouci ; la page ouverte passe à l'accent sur un fond doux. La pastille
+    /// de sélection est dessinée à part, sous les entrées.
     fn nav_row(ui: &mut egui::Ui, height: f32) -> (egui::Rect, egui::Response) {
         ui.allocate_exact_size(
             Vec2::new(ui.available_width(), height),
@@ -32,8 +33,9 @@ impl ClasseFacileApp {
                 theme::hover_fill(dark).gamma_multiply(hover * (1.0 - selected)),
             );
         }
-        let icon_color = theme::mix(theme::accent(dark), Color32::WHITE, selected);
-        let text_color = theme::mix(theme::nav_text(dark), Color32::WHITE, selected);
+        let idle = theme::mix(theme::nav_text(dark), theme::muted(dark), 0.35);
+        let icon_color = theme::mix(idle, theme::accent_text(dark), selected);
+        let text_color = theme::mix(theme::nav_text(dark), theme::accent_text(dark), selected);
         icons::paint(
             ui.painter(),
             egui::Rect::from_center_size(
@@ -43,11 +45,16 @@ impl ClasseFacileApp {
             icon,
             icon_color,
         );
+        let font = if selected > 0.5 {
+            theme::bold_font(13.5)
+        } else {
+            FontId::proportional(13.5)
+        };
         ui.painter().text(
             Pos2::new(rect.left() + 37.0, rect.center().y),
             egui::Align2::LEFT_CENTER,
             label,
-            FontId::proportional(13.5),
+            font,
             text_color,
         );
         if response.hovered() {
@@ -149,7 +156,7 @@ impl ClasseFacileApp {
                     (
                         "Classe",
                         &[
-                            (Page::Accueil, Icon::Home, "Vue d’ensemble"),
+                            (Page::Accueil, Icon::Home, "Aujourd’hui"),
                             (Page::Eleves, Icon::Users, "Élèves"),
                             (Page::Notes, Icon::Grades, "Carnet de notes"),
                             (Page::Plan, Icon::Seating, "Plan de classe"),
@@ -225,7 +232,7 @@ impl ClasseFacileApp {
                     egui::Rect::from_min_size(Pos2::new(target.left(), y), target.size());
                 ui.painter().set(
                     pill,
-                    egui::Shape::rect_filled(pill_rect, 7.0, theme::accent(dark)),
+                    egui::Shape::rect_filled(pill_rect, 7.0, theme::selected_fill(dark)),
                 );
                 for (page, icon, label, rect, response) in &rows {
                     // Minuteur en marche : le temps restant reste visible partout.
@@ -240,59 +247,51 @@ impl ClasseFacileApp {
                     Self::paint_nav(ui, *rect, response, *icon, label, overlap);
                 }
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
+                    // Paramètres, puis annuler et rétablir en icônes, sur une ligne.
                     ui.horizontal(|ui| {
-                        ui.add_space(10.0);
-                        ui.label(
-                            RichText::new(concat!("Version ", env!("CARGO_PKG_VERSION")))
-                                .size(11.0)
-                                .color(theme::muted(dark)),
+                        ui.spacing_mut().item_spacing.x = 2.0;
+                        let width = ui.available_width() - 2.0 * (32.0 + 2.0);
+                        let (rect, response) =
+                            ui.allocate_exact_size(Vec2::new(width, 32.0), egui::Sense::click());
+                        if response.clicked() {
+                            self.settings_open = !self.settings_open;
+                        }
+                        let open = ui.ctx().animate_bool_with_time(
+                            egui::Id::new("settings_open"),
+                            self.settings_open,
+                            theme::motion(0.16),
                         );
-                    });
-                    ui.add_space(10.0);
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0;
-                        let half = (ui.available_width() - 6.0) / 2.0;
-                        for (icon, label, tip, redo) in [
-                            (Icon::Undo, "Annuler", "Annuler · Ctrl+Z", false),
-                            (Icon::Redo, "Rétablir", "Rétablir · Ctrl+Y", true),
+                        if open > 0.0 {
+                            ui.painter().rect_filled(
+                                rect,
+                                7.0,
+                                theme::selected_fill(dark).gamma_multiply(open),
+                            );
+                        }
+                        Self::paint_nav(ui, rect, &response, Icon::Settings, "Paramètres", open);
+                        for (icon, tip, redo) in [
+                            (Icon::Undo, "Annuler · Ctrl+Z", false),
+                            (Icon::Redo, "Rétablir · Ctrl+Y", true),
                         ] {
                             let (rect, response) =
-                                ui.allocate_exact_size(Vec2::new(half, 30.0), egui::Sense::click());
+                                ui.allocate_exact_size(Vec2::splat(32.0), egui::Sense::click());
                             let hover = ui.ctx().animate_bool_with_time(
                                 response.id.with("hover"),
                                 response.hovered(),
                                 theme::motion(0.12),
                             );
-                            ui.painter().rect_filled(
-                                rect,
-                                7.0,
-                                theme::mix(
-                                    theme::control_fill(dark),
-                                    theme::hover_fill(dark),
-                                    hover,
-                                )
-                                .gamma_multiply(if dark {
-                                    1.0
-                                } else {
-                                    0.9
-                                }),
-                            );
-                            let color = theme::nav_text(dark);
+                            if hover > 0.0 {
+                                ui.painter().rect_filled(
+                                    rect,
+                                    7.0,
+                                    theme::hover_fill(dark).gamma_multiply(hover),
+                                );
+                            }
                             icons::paint(
                                 ui.painter(),
-                                egui::Rect::from_center_size(
-                                    Pos2::new(rect.left() + 17.0, rect.center().y),
-                                    Vec2::splat(14.0),
-                                ),
+                                egui::Rect::from_center_size(rect.center(), Vec2::splat(16.0)),
                                 icon,
-                                color,
-                            );
-                            ui.painter().text(
-                                Pos2::new(rect.left() + 30.0, rect.center().y),
-                                egui::Align2::LEFT_CENTER,
-                                label,
-                                FontId::proportional(13.0),
-                                color,
+                                theme::nav_text(dark),
                             );
                             if response.hovered() {
                                 ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -306,24 +305,6 @@ impl ClasseFacileApp {
                             }
                         }
                     });
-                    ui.add_space(6.0);
-                    let (rect, response) = Self::nav_row(ui, 30.0);
-                    if response.clicked() {
-                        self.settings_open = !self.settings_open;
-                    }
-                    let open = ui.ctx().animate_bool_with_time(
-                        egui::Id::new("settings_open"),
-                        self.settings_open,
-                        theme::motion(0.16),
-                    );
-                    if open > 0.0 {
-                        ui.painter().rect_filled(
-                            rect,
-                            7.0,
-                            theme::accent(dark).gamma_multiply(open),
-                        );
-                    }
-                    Self::paint_nav(ui, rect, &response, Icon::Settings, "Paramètres", open);
                     ui.add_space(6.0);
                     ui.separator();
                     let top = ui.min_rect().top();
