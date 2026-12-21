@@ -78,6 +78,7 @@ impl ClasseFacileApp {
             self.grades.notes.period = view.periods[0].clone();
         }
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new("Appréciations de période")
                     .family(theme::bold())
@@ -98,11 +99,12 @@ impl ClasseFacileApp {
                 return;
             };
             notes.student = Some(student);
-            ui.label(view.name_of(student));
+            ui.add_space(4.0);
             ui.add(
                 egui::TextEdit::multiline(notes.texts.entry(student).or_default())
                     .desired_rows(3)
-                    .hint_text("Appréciation de la période…"),
+                    .desired_width(f32::INFINITY)
+                    .hint_text(format!("Appréciation de {}…", view.name_of(student))),
             );
             if ui.button("Enregistrer l’appréciation").clicked() {
                 let text = notes.texts.get(&student).cloned().unwrap_or_default();

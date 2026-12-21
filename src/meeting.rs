@@ -168,6 +168,35 @@ pub(crate) fn short_period(period: &str) -> String {
     period.replace("Trimestre ", "T")
 }
 
+/// Bulletin affiché : celui du trimestre demandé s'il est joint, sinon le
+/// plus récent.
+pub(crate) fn shown_bulletin<'a>(
+    bulletins: &'a [Bulletin],
+    wanted: Option<&str>,
+) -> Option<&'a Bulletin> {
+    wanted
+        .and_then(|p| crate::bulletin::find(bulletins, p))
+        .or_else(|| {
+            crate::bulletin::PERIODS
+                .iter()
+                .rev()
+                .find_map(|p| crate::bulletin::find(bulletins, p))
+        })
+}
+
+/// Bulletins joints, dans l'ordre des trimestres, jusqu'à `until` compris :
+/// l'évolution se lit jusqu'au trimestre affiché, pas au-delà.
+pub(crate) fn bulletins_until<'a>(bulletins: &'a [Bulletin], until: &str) -> Vec<&'a Bulletin> {
+    let last = crate::bulletin::PERIODS
+        .iter()
+        .position(|p| *p == until)
+        .unwrap_or(crate::bulletin::PERIODS.len() - 1);
+    crate::bulletin::PERIODS[..=last]
+        .iter()
+        .filter_map(|p| crate::bulletin::find(bulletins, p))
+        .collect()
+}
+
 /// Moyenne de l'élève (ou de la classe) dans une matière du bulletin.
 pub(crate) fn subject_value(b: &Bulletin, name: &str, class: bool) -> Option<f32> {
     b.subjects
@@ -370,6 +399,37 @@ mod tests {
         draft.rows[0].class = String::new();
         draft.general = "abc".into();
         assert!(draft.parse().unwrap_err().starts_with("Moyenne générale"));
+    }
+
+    #[test]
+    fn trimestre_affiche_et_evolution_jusqu_a_lui() {
+        let of = |period: &str| Bulletin {
+            period: period.into(),
+            ..bulletin()
+        };
+        let all = vec![of("Trimestre 2"), of("Trimestre 1"), of("Trimestre 3")];
+        assert_eq!(shown_bulletin(&all, None).unwrap().period, "Trimestre 3");
+        assert_eq!(
+            shown_bulletin(&all, Some("Trimestre 1")).unwrap().period,
+            "Trimestre 1"
+        );
+        let partial = vec![of("Trimestre 1"), of("Trimestre 2")];
+        // Le trimestre choisi chez l'élève précédent manque : le plus récent.
+        assert_eq!(
+            shown_bulletin(&partial, Some("Trimestre 3"))
+                .unwrap()
+                .period,
+            "Trimestre 2"
+        );
+        assert!(shown_bulletin(&[], Some("Trimestre 1")).is_none());
+        let periods = |until: &str| -> Vec<String> {
+            bulletins_until(&all, until)
+                .iter()
+                .map(|b| b.period.clone())
+                .collect()
+        };
+        assert_eq!(periods("Trimestre 2"), ["Trimestre 1", "Trimestre 2"]);
+        assert_eq!(periods("Trimestre 3").len(), 3);
     }
 
     #[test]

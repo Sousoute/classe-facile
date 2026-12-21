@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.32.0" date="2026-12-21">
+      <description><p>Interface repensée : l'accueil « Aujourd'hui » liste ce qui attend une action ; barre latérale plus calme ; boutons et cartes harmonisés. Réunion parents redessinée : chiffres clés en tête, araignée et matières côte à côte avec l'appréciation de chaque professeur, le reste en onglets. Carnet de notes aux onglets neutres.</p></description>
+    </release>
     <release version="1.31.0" date="2026-12-19">
       <description><p>Nouveau : bulletin souvenir en PDF, pour un élève ou toute la classe, depuis « Réunion parents » : moyennes avec celle de la classe, appréciations des professeurs, graphique araignée, courbe de fluence, synthèse du conseil de classe. Les appréciations de chaque matière sont désormais lues dans le bulletin PDF et se corrigent dans « Corriger ». Le nom du collège se règle dans Paramètres.</p></description>
     </release>

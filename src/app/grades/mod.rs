@@ -271,17 +271,36 @@ impl ClasseFacileApp {
                     self.rubric_editor = None;
                 }
             }
-            ui.separator();
-            ui.selectable_value(&mut self.gradebook_compact, false, "Tableau");
-            ui.selectable_value(&mut self.gradebook_compact, true, "Par évaluation");
-            ui.separator();
-            if ui.button("Export CSV").clicked() {
-                self.export_grades_csv();
+            ui.add_space(8.0);
+            if let Some(i) = widgets::segmented(
+                ui,
+                &["Tableau", "Par évaluation"],
+                usize::from(self.gradebook_compact),
+            ) {
+                self.gradebook_compact = i == 1;
             }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button("Export CSV").clicked() {
+                    self.export_grades_csv();
+                }
+                if !self.gradebook_compact {
+                    ui.label(
+                        RichText::new("Raccourcis de saisie")
+                            .size(12.5)
+                            .color(theme::muted(ui.visuals().dark_mode)),
+                    )
+                    .on_hover_text(
+                        "Cliquez une case et tapez la note : Entrée descend, Tab passe à droite, \
+                         Échap annule.\nABS (absent) et DISP (dispensé) ne comptent pas ; \
+                         NR (non rendu) compte 0.\nEn-tête : clic pour modifier, clic droit \
+                         pour trier ou supprimer.",
+                    );
+                }
+            });
         });
     }
 
-    /// Vue « Tableau » : la grille de saisie, puis son mode d'emploi.
+    /// Vue « Tableau » : la grille de saisie (son mode d'emploi est en infobulle).
     fn grades_sheet(&mut self, ui: &mut egui::Ui, requests: &mut Requests) {
         let sheet = self.gradebook_sheet(ui);
         requests.edit = requests.edit.or(sheet.edit);
@@ -290,16 +309,6 @@ impl ClasseFacileApp {
         if sheet.pronote.is_some() {
             self.pronote_grade = sheet.pronote;
         }
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new(
-                "Cliquez une case et tapez la note : Entrée descend, Tab passe à droite, Échap annule. \
-                 ABS (absent) et DISP (dispensé) ne comptent pas ; NR (non rendu) compte 0. \
-                 En-tête : clic pour modifier, clic droit pour trier ou supprimer.",
-            )
-            .size(11.0)
-            .color(theme::muted(ui.visuals().dark_mode)),
-        );
     }
 
     pub(crate) fn export_grades_csv(&mut self) {

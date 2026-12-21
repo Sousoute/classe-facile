@@ -1,6 +1,14 @@
-//! Corps de la fiche : araignée, tableau des moyennes, carnet, banque.
+//! Corps de la fiche : l'araignée et les matières du trimestre affiché, côte
+//! à côte ; la correction du bulletin dessous.
 use super::*;
-use crate::meeting::{MyPeriod, Trend};
+use crate::meeting::Trend;
+
+/// Ce que demandent les liens de la carte « Matières ».
+enum Request {
+    Edit(String),
+    Remove(String),
+    Reread(String),
+}
 
 impl ClasseFacileApp {
     pub(super) fn meeting_body(
@@ -8,383 +16,410 @@ impl ClasseFacileApp {
         ui: &mut egui::Ui,
         student_id: u64,
         bulletins: &[Bulletin],
-        comment: &str,
+        shown: &Bulletin,
     ) {
-        let dark = ui.visuals().dark_mode;
         let axes = crate::bulletin::subject_names(bulletins);
-        let value = crate::meeting::subject_value;
-        let mut series = Vec::new();
-        let mut last_shown = None;
-        for (i, period) in PERIODS.iter().enumerate() {
-            if let Some(b) = crate::bulletin::find(bulletins, period)
-                && self.meeting.shown[i]
-            {
-                series.push(Series {
-                    label: short_period(period),
-                    color: SERIES[i],
-                    values: axes.iter().map(|a| value(b, a, false)).collect(),
-                    dashed: false,
-                });
-                last_shown = Some(b);
-            }
-        }
-        if self.meeting.class
-            && let Some(b) = last_shown
-        {
-            series.insert(
-                0,
-                Series {
-                    label: format!("Classe ({})", short_period(&b.period)),
-                    color: CLASS,
-                    values: axes.iter().map(|a| value(b, a, true)).collect(),
-                    dashed: true,
-                },
-            );
-        }
-
-        let wide = ui.available_width() >= 840.0;
-        let chart = if wide {
-            (ui.available_width() * 0.5).min(560.0)
+        let total = ui.available_width();
+        let wide = total >= 820.0;
+        let chart_w = if wide {
+            (total * 0.4).clamp(300.0, 440.0)
         } else {
-            ui.available_width().min(560.0)
+            total
         };
-        let layout = |ui: &mut egui::Ui, this: &mut Self| {
-            Self::card(ui, |ui| {
-                ui.set_width(chart - 40.0);
-                ui.vertical(|ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        for (i, period) in PERIODS.iter().enumerate() {
-                            if crate::bulletin::find(bulletins, period).is_none() {
-                                continue;
-                            }
-                            let on = this.meeting.shown[i];
-                            if ui
-                                .add(
-                                    egui::Button::new(
-                                        RichText::new(*period)
-                                            .color(if on { Color32::WHITE } else { SERIES[i] })
-                                            .family(theme::bold()),
-                                    )
-                                    .fill(if on {
-                                        SERIES[i]
-                                    } else {
-                                        theme::card_fill(dark)
-                                    })
-                                    .stroke(Stroke::new(1.5, SERIES[i]))
-                                    .corner_radius(14),
-                                )
-                                .clicked()
-                            {
-                                this.meeting.shown[i] = !on;
-                            }
-                        }
-                        toggle(ui, &mut this.meeting.class, "Moyenne de la classe");
-                    });
-                    ui.add_space(6.0);
-                    if axes.len() < 3 {
-                        ui.label(
-                            RichText::new(
-                                "Il faut au moins 3 matières pour dessiner le graphique : \
-                             corrigez les moyennes ci-contre.",
-                            )
-                            .color(theme::muted(dark)),
-                        );
-                    } else {
-                        paint_radar(ui, chart - 40.0, &axes, &series);
-                    }
-                    this.meeting_fluency(ui, student_id);
-                    this.meeting_diagnostic(ui, student_id);
-                    this.meeting_synthesis(ui, student_id, bulletins);
-                });
-            });
-        };
+        let mut request = None;
         if wide {
             ui.horizontal_top(|ui| {
-                layout(ui, self);
-                ui.add_space(12.0);
-                ui.vertical(|ui| self.meeting_table(ui, student_id, bulletins, &axes, comment));
+                ui.spacing_mut().item_spacing.x = 12.0;
+                ui.vertical(|ui| self.meeting_profile(ui, chart_w, bulletins, shown, &axes));
+                ui.vertical(|ui| {
+                    request = self.meeting_subjects(ui, bulletins, shown, &axes);
+                });
             });
         } else {
-            layout(ui, self);
+            self.meeting_profile(ui, chart_w, bulletins, shown, &axes);
             ui.add_space(12.0);
-            self.meeting_table(ui, student_id, bulletins, &axes, comment);
+            request = self.meeting_subjects(ui, bulletins, shown, &axes);
         }
-    }
-
-    pub(super) fn meeting_table(
-        &mut self,
-        ui: &mut egui::Ui,
-        student_id: u64,
-        bulletins: &[Bulletin],
-        axes: &[String],
-        comment: &str,
-    ) {
-        let dark = ui.visuals().dark_mode;
-        let muted = theme::muted(dark);
-        let present = PERIODS
-            .iter()
-            .enumerate()
-            .filter_map(|(i, p)| crate::bulletin::find(bulletins, p).map(|b| (i, b)))
-            .collect::<Vec<_>>();
-        let latest = present.last().map(|(_, b)| *b);
-        let mut edit = None;
-        let mut remove = None;
-        Self::card(ui, |ui| {
-            egui::Grid::new("meeting_table")
-                .striped(true)
-                .spacing([10.0, 6.0])
-                .show(ui, |ui| {
-                    ui.label(RichText::new("Matière").family(theme::bold()));
-                    for (i, b) in &present {
-                        ui.label(
-                            RichText::new(short_period(&b.period))
-                                .family(theme::bold())
-                                .color(SERIES[*i]),
-                        );
-                    }
-                    ui.label(RichText::new("Classe").family(theme::bold()).color(muted));
-                    ui.label(RichText::new("Évolution").family(theme::bold()));
-                    ui.end_row();
-                    let row = |ui: &mut egui::Ui,
-                               label: &str,
-                               values: Vec<Option<f32>>,
-                               class: Option<f32>,
-                               bold: bool| {
-                        let text = |s: String| {
-                            let r = RichText::new(s);
-                            if bold { r.family(theme::bold()) } else { r }
-                        };
-                        ui.label(text(label.to_owned()));
-                        for v in &values {
-                            ui.label(text(
-                                v.map(crate::model::format_score)
-                                    .unwrap_or_else(|| "—".into()),
-                            ));
-                        }
-                        ui.label(
-                            RichText::new(
-                                class
-                                    .map(crate::model::format_score)
-                                    .unwrap_or_else(|| "—".into()),
-                            )
-                            .color(muted),
-                        );
-                        match crate::meeting::evolution(&values) {
-                            Some((trend, text)) => {
-                                let color = match trend {
-                                    Trend::Up => GREEN,
-                                    Trend::Down => Color32::from_rgb(200, 60, 50),
-                                    Trend::Same | Trend::About => muted,
-                                };
-                                ui.label(RichText::new(text).color(color));
-                            }
-                            None => {
-                                ui.label("");
-                            }
-                        }
-                        ui.end_row();
-                    };
-                    for axis in axes {
-                        let values = present
-                            .iter()
-                            .map(|(_, b)| crate::meeting::subject_value(b, axis, false))
-                            .collect();
-                        let class =
-                            latest.and_then(|b| crate::meeting::subject_value(b, axis, true));
-                        row(ui, axis, values, class, false);
-                    }
-                    row(
-                        ui,
-                        "Moyenne générale",
-                        present.iter().map(|(_, b)| b.general).collect(),
-                        latest.and_then(|b| b.class_general),
-                        true,
-                    );
-                });
-            ui.add_space(8.0);
-            for (_, b) in &present {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(&b.period).color(muted));
-                    let exists = Path::new(&b.path).is_file();
-                    if ui
-                        .add_enabled(exists, egui::Button::new("PDF"))
-                        .on_disabled_hover_text("Fichier introuvable sur cet ordinateur.")
-                        .clicked()
-                    {
-                        crate::desktop::open_with_system(&b.path);
-                    }
-                    if ui
-                        .button("Corriger")
-                        .on_hover_text("Vérifier ce qui a été lu dans le PDF")
-                        .clicked()
-                    {
-                        edit = Some(b.period.clone());
-                    }
-                    if ui.button("Retirer").clicked() {
-                        remove = Some(b.period.clone());
-                    }
-                });
-            }
-        });
-        if let Some(period) = edit {
-            self.open_bulletin_editor(student_id, &period);
-        }
-        if let Some(period) = remove {
-            self.push_undo_snapshot();
-            if let Some(student) = self
-                .current_mut()
-                .and_then(|c| c.students.iter_mut().find(|s| s.id == student_id))
-            {
-                student.bulletins.retain(|b| b.period != period);
-            }
-            if self
-                .meeting
-                .draft
-                .as_ref()
-                .is_some_and(|d| d.period == period)
-            {
-                self.meeting.draft = None;
-            }
-            save(&self.data);
-            self.toast(format!(
-                "Bulletin du {period} retiré (Annuler pour le récupérer)."
-            ));
+        match request {
+            Some(Request::Edit(period)) => self.open_bulletin_editor(student_id, &period),
+            Some(Request::Reread(period)) => self.reread_synthesis(student_id, &period),
+            Some(Request::Remove(period)) => self.remove_bulletin(student_id, &period),
+            None => {}
         }
         if self.meeting.draft.is_some() {
-            ui.add_space(10.0);
+            ui.add_space(12.0);
             self.bulletin_editor(ui);
         }
+    }
 
-        // Ce que Classe Facile sait de l'élève dans votre matière.
-        ui.add_space(10.0);
-        let mine = self
-            .current()
-            .map(|class| crate::meeting::my_periods(class, student_id))
-            .unwrap_or_default();
+    /// L'araignée : le trimestre affiché, le précédent en pâle, la classe en
+    /// pointillés.
+    fn meeting_profile(
+        &mut self,
+        ui: &mut egui::Ui,
+        width: f32,
+        bulletins: &[Bulletin],
+        shown: &Bulletin,
+        axes: &[String],
+    ) {
+        let dark = ui.visuals().dark_mode;
+        let value = crate::meeting::subject_value;
+        let history = crate::meeting::bulletins_until(bulletins, &shown.period);
+        let mut series = Vec::new();
+        if !self.meeting.hide_class {
+            series.push(Series {
+                label: "classe".into(),
+                color: CLASS,
+                values: axes.iter().map(|a| value(shown, a, true)).collect(),
+                dashed: true,
+            });
+        }
+        if let [.., before, _] = history[..] {
+            series.push(Series {
+                label: short_period(&before.period),
+                color: theme::mix(theme::accent(dark), theme::card_fill(dark), 0.6),
+                values: axes.iter().map(|a| value(before, a, false)).collect(),
+                dashed: false,
+            });
+        }
+        series.push(Series {
+            label: short_period(&shown.period),
+            color: theme::accent(dark),
+            values: axes.iter().map(|a| value(shown, a, false)).collect(),
+            dashed: false,
+        });
         Self::card(ui, |ui| {
-            ui.label(
-                RichText::new("Dans mon carnet de notes")
-                    .family(theme::bold())
-                    .color(theme::text(dark)),
-            );
-            if mine.is_empty() {
-                ui.label(RichText::new("Pas encore de notes.").color(muted));
-            }
-            egui::Grid::new("meeting_mine")
-                .spacing([14.0, 4.0])
-                .show(ui, |ui| {
-                    for MyPeriod {
-                        period,
-                        own,
-                        class,
-                        count,
-                    } in &mine
-                    {
-                        ui.label(period);
-                        ui.label(
-                            RichText::new(
-                                own.map(|v| {
-                                    format!(
-                                        "{}/20",
-                                        crate::model::format_score((v * 100.0).round() / 100.0)
-                                    )
-                                })
-                                .unwrap_or_else(|| "—".into()),
-                            )
-                            .family(theme::bold()),
-                        );
-                        ui.label(
-                            RichText::new(format!(
-                                "classe {} • {count} évaluation{}",
-                                class
-                                    .map(|v| crate::model::format_score(
-                                        (v * 100.0).round() / 100.0
-                                    ))
-                                    .unwrap_or_else(|| "—".into()),
-                                if *count > 1 { "s" } else { "" }
-                            ))
-                            .color(muted),
-                        );
-                        ui.end_row();
+            ui.set_width(width - 42.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("Profil")
+                        .size(15.0)
+                        .family(theme::bold())
+                        .color(theme::text(dark)),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let mut class = !self.meeting.hide_class;
+                    if toggle(ui, &mut class, RichText::new("Classe").size(12.5)).changed() {
+                        self.meeting.hide_class = !class;
                     }
                 });
-            if !comment.trim().is_empty() {
-                ui.add_space(6.0);
-                let mut shown = self.meeting.comment == Some(student_id);
-                if toggle(ui, &mut shown, "Afficher mon commentaire privé").changed() {
-                    self.meeting.comment = shown.then_some(student_id);
-                }
-                if shown {
-                    ui.label(RichText::new(comment).color(theme::text(dark)));
-                }
+            });
+            if axes.len() < 3 {
+                ui.add_space(8.0);
+                ui.label(
+                    RichText::new(
+                        "Il faut au moins 3 matières pour dessiner le graphique : corrigez \
+                         les moyennes du bulletin.",
+                    )
+                    .color(theme::muted(dark)),
+                );
+            } else {
+                paint_radar(ui, width - 42.0, axes, &series);
             }
-            self.meeting_bank(ui, student_id);
-            self.meeting_national(ui, student_id);
         });
     }
 
-    /// Banque de la classe : ce que l'élève a gagné, et pourquoi. Les retraits
-    /// restent masqués tant qu'on ne les demande pas : la réunion n'est pas un
-    /// réquisitoire.
-    pub(super) fn meeting_bank(&mut self, ui: &mut egui::Ui, student_id: u64) {
-        let Some(bank) = self.current().map(|c| c.bank.clone()) else {
-            return;
-        };
-        let counts = bank.motive_counts(student_id);
-        let all = bank.summary(student_id, None);
-        if counts.is_empty() && all.spent == 0 && all.given == 0 {
-            return;
-        }
+    /// Les matières du trimestre affiché : moyenne, barre avec le trait de la
+    /// classe, évolution depuis le premier trimestre ; la synthèse dessous.
+    fn meeting_subjects(
+        &mut self,
+        ui: &mut egui::Ui,
+        bulletins: &[Bulletin],
+        shown: &Bulletin,
+        axes: &[String],
+    ) -> Option<Request> {
         let dark = ui.visuals().dark_mode;
-        let red = Color32::from_rgb(214, 84, 84);
-        ui.add_space(10.0);
-        ui.separator();
-        ui.add_space(4.0);
-        ui.label(
-            RichText::new("Banque de la classe")
-                .size(15.0)
-                .family(theme::bold())
-                .color(theme::text(dark)),
-        );
-        let line = crate::meeting::bank_line(&all, bank.balance(student_id));
-        ui.label(RichText::new(line).color(theme::muted(dark)));
-        let gains: Vec<_> = counts.iter().filter(|c| c.1).collect();
-        let losses: Vec<_> = counts.iter().filter(|c| !c.1).collect();
-        if gains.is_empty() {
-            ui.label(RichText::new("Aucun gain pour l’instant.").color(theme::muted(dark)));
-        } else {
-            ui.horizontal_wrapped(|ui| {
-                for (label, _, n) in gains.iter().take(8) {
-                    badge(
-                        ui,
-                        &format!("{label} × {n}"),
-                        theme::accent(dark),
-                        false,
-                        12.0,
-                    );
-                }
-            });
-        }
-        if !losses.is_empty() {
-            ui.add_space(4.0);
-            // Case propre à l'élève : en passant au suivant, les retraits sont de nouveau masqués.
-            let mut shown = self.meeting.bank_losses == Some(student_id);
-            if ui
-                .checkbox(
-                    &mut shown,
-                    format!("Afficher aussi les retraits ({} €)", all.lost),
-                )
-                .changed()
-            {
-                self.meeting.bank_losses = shown.then_some(student_id);
-            }
-            if shown {
-                ui.horizontal_wrapped(|ui| {
-                    for (label, _, n) in losses.iter().take(8) {
-                        badge(ui, &format!("{label} × {n}"), red, false, 12.0);
+        let muted = theme::muted(dark);
+        let history = crate::meeting::bulletins_until(bulletins, &shown.period);
+        let mut request = None;
+        Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new("Matières")
+                        .size(15.0)
+                        .family(theme::bold())
+                        .color(theme::text(dark)),
+                );
+                ui.label(RichText::new(&shown.period).size(12.5).color(muted));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if Self::quiet_button(ui, "Retirer") {
+                        request = Some(Request::Remove(shown.period.clone()));
+                    }
+                    if Self::quiet_button(ui, "Corriger") {
+                        request = Some(Request::Edit(shown.period.clone()));
+                    }
+                    if Path::new(&shown.path).is_file() && Self::quiet_button(ui, "Voir le PDF") {
+                        crate::desktop::open_with_system(&shown.path);
                     }
                 });
+            });
+            ui.add_space(6.0);
+            let table = Table::new(ui, axes, history.len() > 1);
+            table.header(ui, &short_period(&shown.period));
+            for axis in axes {
+                let values: Vec<Option<f32>> = history
+                    .iter()
+                    .map(|b| crate::meeting::subject_value(b, axis, false))
+                    .collect();
+                let comment = shown
+                    .subjects
+                    .iter()
+                    .find(|s| &s.name == axis)
+                    .map(|s| s.comment.trim())
+                    .filter(|c| !c.is_empty());
+                let open = self.meeting.subject.as_deref() == Some(axis.as_str());
+                let row = table.row(
+                    ui,
+                    axis,
+                    crate::meeting::subject_value(shown, axis, false),
+                    crate::meeting::subject_value(shown, axis, true),
+                    crate::meeting::evolution(&values),
+                    false,
+                );
+                if let Some(comment) = comment {
+                    let row = row.on_hover_text("Cliquer pour lire l'appréciation");
+                    if row.hovered() {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    }
+                    if row.clicked() {
+                        self.meeting.subject = (!open).then(|| axis.clone());
+                    }
+                    if open {
+                        ui.add(
+                            egui::Label::new(
+                                RichText::new(comment)
+                                    .size(13.0)
+                                    .italics()
+                                    .color(theme::text(dark)),
+                            )
+                            .wrap(),
+                        );
+                        ui.add_space(6.0);
+                    }
+                }
             }
+            table.row(
+                ui,
+                "Moyenne générale",
+                shown.general,
+                shown.class_general,
+                crate::meeting::evolution(&history.iter().map(|b| b.general).collect::<Vec<_>>()),
+                true,
+            );
+            if shown.subjects.iter().any(|s| !s.comment.trim().is_empty()) {
+                ui.label(
+                    RichText::new("Un clic sur une matière montre l'appréciation du professeur.")
+                        .size(12.0)
+                        .color(muted),
+                );
+            }
+            ui.add_space(10.0);
+            if let Some(r) = synthesis::synthesis(ui, shown, dark) {
+                request = Some(match r {
+                    synthesis::SynthesisAction::Edit(p) => Request::Edit(p),
+                    synthesis::SynthesisAction::Reread(p) => Request::Reread(p),
+                });
+            }
+        });
+        request
+    }
+
+    fn remove_bulletin(&mut self, student_id: u64, period: &str) {
+        self.push_undo_snapshot();
+        if let Some(student) = self
+            .current_mut()
+            .and_then(|c| c.students.iter_mut().find(|s| s.id == student_id))
+        {
+            student.bulletins.retain(|b| b.period != period);
         }
+        if self
+            .meeting
+            .draft
+            .as_ref()
+            .is_some_and(|d| d.period == period)
+        {
+            self.meeting.draft = None;
+        }
+        save(&self.data);
+        self.toast(format!(
+            "Bulletin du {period} retiré (Annuler pour le récupérer)."
+        ));
+    }
+}
+
+/// Colonnes du tableau des matières, mesurées une fois.
+struct Table {
+    left: f32,
+    width: f32,
+    name: f32,
+    /// Largeur de la colonne « Évolution » : nulle avec un seul trimestre.
+    evolution: f32,
+}
+
+const VALUE: f32 = 44.0;
+const CLASS_W: f32 = 48.0;
+const ROW: f32 = 34.0;
+
+impl Table {
+    fn new(ui: &egui::Ui, axes: &[String], evolution: bool) -> Self {
+        let name = axes
+            .iter()
+            .map(String::as_str)
+            .chain(["Moyenne générale"])
+            .map(|a| {
+                ui.painter()
+                    .layout_no_wrap(a.to_owned(), theme::bold_font(14.0), Color32::WHITE)
+                    .size()
+                    .x
+            })
+            .fold(0.0_f32, f32::max)
+            .min(190.0)
+            + 12.0;
+        Self {
+            left: ui.cursor().left(),
+            width: ui.available_width(),
+            name,
+            evolution: if evolution { 64.0 } else { 0.0 },
+        }
+    }
+
+    fn bar_span(&self) -> (f32, f32) {
+        let start = self.left + self.name + VALUE + 14.0;
+        let end = self.left + self.width - CLASS_W - self.evolution - 14.0;
+        (start, end.max(start + 40.0))
+    }
+
+    fn header(&self, ui: &mut egui::Ui, period: &str) {
+        let dark = ui.visuals().dark_mode;
+        let muted = theme::muted(dark);
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(self.width, 22.0), egui::Sense::hover());
+        let painter = ui.painter();
+        let font = FontId::proportional(12.0);
+        let y = rect.center().y;
+        painter.text(
+            Pos2::new(self.left, y),
+            egui::Align2::LEFT_CENTER,
+            "Matière",
+            font.clone(),
+            muted,
+        );
+        painter.text(
+            Pos2::new(self.left + self.name + VALUE, y),
+            egui::Align2::RIGHT_CENTER,
+            period,
+            font.clone(),
+            muted,
+        );
+        let (start, _) = self.bar_span();
+        painter.line_segment(
+            [Pos2::new(start, y - 6.0), Pos2::new(start, y + 6.0)],
+            Stroke::new(2.0, theme::text(dark)),
+        );
+        painter.text(
+            Pos2::new(start + 6.0, y),
+            egui::Align2::LEFT_CENTER,
+            "trait : moyenne de la classe",
+            font.clone(),
+            muted,
+        );
+        painter.text(
+            Pos2::new(self.left + self.width - self.evolution, y),
+            egui::Align2::RIGHT_CENTER,
+            "Classe",
+            font.clone(),
+            muted,
+        );
+        if self.evolution > 0.0 {
+            painter.text(
+                Pos2::new(self.left + self.width, y),
+                egui::Align2::RIGHT_CENTER,
+                "Évolution",
+                font,
+                muted,
+            );
+        }
+    }
+
+    fn row(
+        &self,
+        ui: &mut egui::Ui,
+        label: &str,
+        own: Option<f32>,
+        class: Option<f32>,
+        evolution: Option<(Trend, String)>,
+        total: bool,
+    ) -> egui::Response {
+        let dark = ui.visuals().dark_mode;
+        let muted = theme::muted(dark);
+        let text = theme::text(dark);
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(self.width, ROW), egui::Sense::click());
+        let painter = ui.painter();
+        painter.line_segment(
+            [rect.left_top(), rect.right_top()],
+            Stroke::new(1.0, theme::border(dark)),
+        );
+        if response.hovered() {
+            painter.rect_filled(rect, 4, theme::hover_fill(dark).gamma_multiply(0.6));
+        }
+        let y = rect.center().y;
+        let font = if total {
+            theme::bold_font(14.0)
+        } else {
+            FontId::proportional(14.0)
+        };
+        let name = painter.layout(label.to_owned(), font, text, self.name - 8.0);
+        painter.galley(Pos2::new(self.left, y - name.size().y / 2.0), name, text);
+        let score = |v: Option<f32>| {
+            v.map(crate::model::format_score)
+                .unwrap_or_else(|| "—".into())
+        };
+        painter.text(
+            Pos2::new(self.left + self.name + VALUE, y),
+            egui::Align2::RIGHT_CENTER,
+            score(own),
+            theme::bold_font(14.0),
+            text,
+        );
+        let (start, end) = self.bar_span();
+        let track = egui::Rect::from_min_max(Pos2::new(start, y - 4.0), Pos2::new(end, y + 4.0));
+        let x = |v: f32| start + (end - start) * (v / 20.0).clamp(0.0, 1.0);
+        painter.rect_filled(track, 4, theme::track(dark));
+        if let Some(v) = own {
+            painter.rect_filled(
+                egui::Rect::from_min_max(track.min, Pos2::new(x(v), track.max.y)),
+                4,
+                theme::accent(dark),
+            );
+        }
+        if let Some(c) = class {
+            painter.line_segment(
+                [Pos2::new(x(c), y - 8.0), Pos2::new(x(c), y + 8.0)],
+                Stroke::new(2.0, text),
+            );
+        }
+        painter.text(
+            Pos2::new(self.left + self.width - self.evolution, y),
+            egui::Align2::RIGHT_CENTER,
+            score(class),
+            FontId::proportional(14.0),
+            muted,
+        );
+        if let Some((trend, label)) = evolution {
+            let color = match trend {
+                Trend::Up => theme::accent_text(dark),
+                Trend::Down => theme::warn_text(dark),
+                Trend::Same | Trend::About => muted,
+            };
+            painter.text(
+                Pos2::new(self.left + self.width, y),
+                egui::Align2::RIGHT_CENTER,
+                label,
+                FontId::proportional(12.5),
+                color,
+            );
+        }
+        response
     }
 }
