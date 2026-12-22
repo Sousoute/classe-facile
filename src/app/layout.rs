@@ -434,6 +434,8 @@ impl ClasseFacileApp {
             CornerRadius::ZERO,
             background,
         );
+        #[cfg(target_os = "linux")]
+        titlebar::show(root_ui);
         if !(self.timer.projection && self.page == Page::Minuteur) {
             self.sidebar(root_ui);
         }

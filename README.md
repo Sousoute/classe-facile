@@ -18,9 +18,9 @@ Téléchargez la dernière AppImage depuis la page [Releases GitHub](https://git
 
 Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cela nécessite Rust/Cargo, `mksquashfs` (paquet `squashfs-tools`) et une connexion Internet au premier lancement, qui télécharge `appimagetool`. Pour rester compatible avec Zorin OS, construisez sur Ubuntu 22.04 ou une version antérieure (glibc ≤ 2.35) ; le script refuse désormais une AppImage qui requiert une glibc plus récente.
 
-### Mac (Apple Silicon et Intel)
+### Mac
 
-Téléchargez `Classe-Facile-macOS.dmg` depuis la même page, ouvrez-le et glissez « Classe Facile » sur « Applications ». L'application n'est pas notarisée par Apple : au premier lancement, autorisez-la dans Réglages Système → Confidentialité et sécurité → « Ouvrir quand même » (détails dans « Première ouverture.txt » du DMG). Pour construire le DMG sur un Mac : `./scripts/build-dmg.sh`.
+Le DMG n'est plus publié depuis la version 1.34.0 ; les versions précédentes restent sur la page des Releases. Le script `./scripts/build-dmg.sh` permet encore d'en construire un sur un Mac, sans vérification automatique.
 
 ### Changer d'ordinateur
 
@@ -36,7 +36,7 @@ La voix d'accueil et l'annonce des prénoms utilisent [Piper](https://github.com
 
 ### Publier une version
 
-Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release AppImage » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG, puis y ajoute le DMG pour Mac. Une fusion qui ne change pas le numéro ne publie rien.
+Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release AppImage » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG. Une fusion qui ne change pas le numéro ne publie rien.
 
 ## Fonctions disponibles
 

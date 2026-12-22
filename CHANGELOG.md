@@ -7,6 +7,17 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.34.0] - 2026-12-22
+
+### Modifié
+
+- Sous Linux, la fenêtre a sa propre barre de titre, avec les boutons réduire, agrandir et fermer à la manière de Windows : traits fins, fond gris au survol, rouge pour fermer. Elle est la même partout, y compris sous Wayland, où le système laissait une barre de secours rudimentaire. On déplace la fenêtre par la barre, un double-clic l'agrandit, les bords la redimensionnent. Le Mac garde ses boutons.
+- Seule l'AppImage est publiée désormais : plus de DMG pour Mac.
+
+### Corrigé
+
+- Minuteur : le fond gris de l'anneau débordait à l'extérieur et était rogné.
+
 ## [1.33.0] - 2026-12-21
 
 ### Modifié
@@ -666,6 +677,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.34.0]: https://github.com/Sousoute/classe-facile/compare/v1.33.0...v1.34.0
 [1.33.0]: https://github.com/Sousoute/classe-facile/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/Sousoute/classe-facile/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/Sousoute/classe-facile/compare/v1.30.0...v1.31.0
