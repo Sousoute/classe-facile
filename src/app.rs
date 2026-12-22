@@ -34,6 +34,8 @@ mod settings;
 mod students;
 mod textures;
 mod timer;
+#[cfg(target_os = "linux")]
+mod titlebar;
 mod transfer;
 mod widgets;
 use widgets::toggle;

@@ -253,7 +253,18 @@ impl ClasseFacileApp {
         } else {
             theme::accent(dark)
         };
-        painter.circle_stroke(center, radius, Stroke::new(width, theme::track(dark)));
+        // Un trait de cercle s'épaissit vers l'extérieur : la piste est donc un
+        // tracé fermé, centré comme l'arc qui la recouvre.
+        let track: Vec<Pos2> = (0..240)
+            .map(|i| {
+                let a = TAU * i as f32 / 240.0;
+                center + radius * Vec2::new(a.cos(), a.sin())
+            })
+            .collect();
+        painter.add(egui::Shape::closed_line(
+            track,
+            Stroke::new(width, theme::track(dark)),
+        ));
         if fraction > 0.0 {
             // Temps restant, à gauche de midi : son bord avance dans le sens
             // des aiguilles d'une montre, comme sur les minuteurs de classe.

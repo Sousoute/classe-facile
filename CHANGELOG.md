@@ -7,6 +7,14 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+
+- Sous Linux, la fenêtre a sa propre barre de titre, avec les boutons réduire, agrandir et fermer à la manière de Windows : traits fins, fond gris au survol, rouge pour fermer. Elle est la même partout, y compris sous Wayland, où le système laissait une barre de secours rudimentaire. On déplace la fenêtre par la barre, un double-clic l'agrandit, les bords la redimensionnent. Le Mac garde ses boutons.
+
+### Corrigé
+
+- Minuteur : le fond gris de l'anneau débordait à l'extérieur et était rogné.
+
 ## [1.33.0] - 2026-12-21
 
 ### Modifié

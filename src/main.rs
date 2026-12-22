@@ -57,7 +57,9 @@ fn main() -> eframe::Result<()> {
         .with_title("Classe Facile")
         // Doit correspondre au lanceur (classe-facile.desktop) pour que GNOME
         // rattache la fenêtre à son icône et permette de l'épingler.
-        .with_app_id(desktop::APP_ID);
+        .with_app_id(desktop::APP_ID)
+        // Sous Linux, l'application dessine sa barre de titre (`titlebar`).
+        .with_decorations(!cfg!(target_os = "linux"));
     if let Some(icon) = desktop::window_icon() {
         viewport = viewport.with_icon(icon);
     }
