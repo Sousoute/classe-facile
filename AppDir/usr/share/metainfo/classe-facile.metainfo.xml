@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.34.1" date="2026-12-23">
+      <description><p>L'icône et l'épingle du dash tiennent d'une mise à jour à l'autre : l'application se copie à un emplacement fixe, que le raccourci vise toujours.</p></description>
+    </release>
     <release version="1.34.0" date="2026-12-22">
       <description><p>Sous Linux, la fenêtre a sa propre barre de titre, avec les boutons réduire, agrandir et fermer à la manière de Windows. L'anneau du minuteur ne déborde plus. Le DMG pour Mac n'est plus publié.</p></description>
     </release>

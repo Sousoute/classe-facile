@@ -7,6 +7,12 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.34.1] - 2026-12-23
+
+### Corrigé
+
+- L'icône et l'épingle du dash tiennent d'une mise à jour à l'autre. L'application se copie dans `~/.local/share/classe-facile/app` et le raccourci vise toujours cette copie : on peut supprimer les fichiers téléchargés. Pour mettre à jour, il suffit d'ouvrir une fois la nouvelle AppImage.
+
 ## [1.34.0] - 2026-12-22
 
 ### Modifié
@@ -677,6 +683,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.34.1]: https://github.com/Sousoute/classe-facile/compare/v1.34.0...v1.34.1
 [1.34.0]: https://github.com/Sousoute/classe-facile/compare/v1.33.0...v1.34.0
 [1.33.0]: https://github.com/Sousoute/classe-facile/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/Sousoute/classe-facile/compare/v1.31.0...v1.32.0
