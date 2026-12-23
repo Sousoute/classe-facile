@@ -7,6 +7,10 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+
+- L'icône et l'épingle du dash tiennent d'une mise à jour à l'autre. L'application se copie dans `~/.local/share/classe-facile/app` et le raccourci vise toujours cette copie : on peut supprimer les fichiers téléchargés. Pour mettre à jour, il suffit d'ouvrir une fois la nouvelle AppImage.
+
 ## [1.34.0] - 2026-12-22
 
 ### Modifié

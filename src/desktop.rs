@@ -1,10 +1,11 @@
 //! Intégration au bureau quand l'application tourne depuis une AppImage.
 //!
 //! Une AppImage n'est pas « installée » : GNOME (et donc le Dash de Zorin) ne connaît
-//! pas d'entrée de menu pour elle, et refuse de l'épingler. Au démarrage, on dépose
-//! donc dans le dossier de l'utilisateur un lanceur `classe-facile.desktop` qui pointe
-//! vers l'AppImage, avec son icône. Si l'AppImage est déplacée, le lanceur est mis à
-//! jour au lancement suivant.
+//! pas d'entrée de menu pour elle, et refuse de l'épingler. De plus, GNOME écarte un
+//! lanceur dont le fichier a disparu : supprimer l'ancienne AppImage faisait perdre
+//! l'icône et l'épingle. Au démarrage, l'application se copie donc à un emplacement
+//! fixe, et le lanceur `classe-facile.desktop` pointe toujours vers cette copie. Lancer
+//! une version plus récente remplace la copie ; une plus ancienne n'y touche pas.
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -112,6 +113,61 @@ fn integrate_into(data_home: &Path, appimage: &Path) -> std::io::Result<bool> {
     Ok(changed)
 }
 
+fn parse_version(text: &str) -> Vec<u32> {
+    text.trim()
+        .split('.')
+        .map(|part| part.parse().unwrap_or(0))
+        .collect()
+}
+
+/// Copie l'AppImage lancée dans `folder` si elle est plus récente que celle qui s'y
+/// trouve, et rend le chemin de la copie, que le lanceur doit viser.
+fn install_into(folder: &Path, source: &Path, version: &str) -> std::io::Result<PathBuf> {
+    let installed = folder.join("Classe-Facile.AppImage");
+    let version_file = folder.join("version.txt");
+    let started_from_copy = match (source.canonicalize(), installed.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    };
+    if !started_from_copy {
+        let same_size = fs::metadata(&installed)
+            .and_then(|copy| Ok(copy.len() == fs::metadata(source)?.len()))
+            .unwrap_or(false);
+        if installed.is_file() {
+            let known = fs::read_to_string(&version_file).unwrap_or_default();
+            let (known, new) = (parse_version(&known), parse_version(version));
+            if known > new || (known == new && same_size) {
+                return Ok(installed);
+            }
+        }
+        fs::create_dir_all(folder)?;
+        // Copie à côté puis renommage : jamais d'application à moitié écrite, et une
+        // version ouverte garde l'ancien fichier.
+        let partial = folder.join("Classe-Facile.AppImage.copie");
+        let copied = fs::copy(source, &partial)
+            .and_then(|_| make_executable(&partial))
+            .and_then(|()| fs::File::open(&partial)?.sync_all())
+            .and_then(|()| fs::rename(&partial, &installed));
+        if let Err(error) = copied {
+            let _ = fs::remove_file(&partial);
+            return Err(error);
+        }
+    }
+    write_if_changed(&version_file, version.as_bytes())?;
+    Ok(installed)
+}
+
+#[cfg(unix)]
+fn make_executable(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
+}
+
+#[cfg(not(unix))]
+fn make_executable(_path: &Path) -> std::io::Result<()> {
+    Ok(())
+}
+
 /// À appeler au démarrage. Ne fait rien hors AppImage (`cargo run`, paquet installé).
 pub(crate) fn integrate() {
     let Some(appimage) = std::env::var_os("APPIMAGE").map(PathBuf::from) else {
@@ -120,7 +176,10 @@ pub(crate) fn integrate() {
     let Some(dirs) = directories::BaseDirs::new() else {
         return;
     };
-    if let Ok(true) = integrate_into(dirs.data_dir(), &appimage) {
+    let folder = dirs.data_dir().join(APP_ID).join("app");
+    // Copie impossible (disque plein…) : le lanceur vise le fichier ouvert, comme avant.
+    let target = install_into(&folder, &appimage, env!("CARGO_PKG_VERSION")).unwrap_or(appimage);
+    if let Ok(true) = integrate_into(dirs.data_dir(), &target) {
         // Facultatif : accélère la prise en compte par certains bureaux.
         let _ = std::process::Command::new("update-desktop-database")
             .arg(dirs.data_dir().join("applications"))
@@ -162,6 +221,42 @@ mod tests {
         );
         assert!(!integrate_into(&dir, app).unwrap(), "rien à réécrire");
         assert!(integrate_into(&dir, Path::new("/ailleurs/Classe.AppImage")).unwrap());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn la_copie_suit_les_mises_a_jour_sans_changer_de_chemin() {
+        let dir = std::env::temp_dir().join(format!("cf-copie-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let folder = dir.join("app");
+        let file = |name: &str, content: &str| {
+            let path = dir.join(name);
+            fs::write(&path, content).unwrap();
+            path
+        };
+        let v9 = file("neuf.AppImage", "neuf");
+        let v10 = file("dix(1).AppImage", "dix !");
+        let copy = install_into(&folder, &v9, "1.9.0").unwrap();
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "neuf");
+        assert_eq!(install_into(&folder, &v10, "1.10.0").unwrap(), copy);
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "dix !");
+        // Une version plus ancienne ne remplace pas la copie.
+        assert_eq!(install_into(&folder, &v9, "1.9.0").unwrap(), copy);
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "dix !");
+        // Fichiers téléchargés supprimés : la copie se lance seule et reste en place.
+        fs::remove_file(&v9).unwrap();
+        fs::remove_file(&v10).unwrap();
+        assert_eq!(install_into(&folder, &copy, "1.10.0").unwrap(), copy);
+        assert_eq!(fs::read_to_string(&copy).unwrap(), "dix !");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&copy).unwrap().permissions().mode();
+            assert_eq!(mode & 0o111, 0o111);
+        }
+        assert!(install_into(&folder, &dir.join("absent"), "2.0.0").is_err());
+        assert!(copy.is_file());
         fs::remove_dir_all(&dir).unwrap();
     }
 
