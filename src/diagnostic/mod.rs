@@ -455,7 +455,7 @@ fn quiz_outcome(task: &Task, result: &TaskResult) -> Outcome {
     skills.sort_by_key(|s| s.skill);
     Outcome {
         skills,
-        ratio: (!task.items.is_empty()).then(|| right_total as f32 / task.items.len() as f32),
+        ratio: (!task.items.is_empty()).then_some(right_total as f32 / task.items.len() as f32),
         unknown,
     }
 }

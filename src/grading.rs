@@ -347,7 +347,7 @@ pub(crate) fn mean(values: impl IntoIterator<Item = f32>) -> Option<f32> {
     let (sum, count) = values
         .into_iter()
         .fold((0.0, 0usize), |(s, c), v| (s + v, c + 1));
-    (count > 0).then(|| sum / count as f32)
+    (count > 0).then_some(sum / count as f32)
 }
 
 #[cfg(test)]
