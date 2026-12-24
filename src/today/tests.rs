@@ -80,14 +80,15 @@ fn retards_et_copies_d_abord_puis_le_reste() {
     assert_eq!(
         titles,
         [
-            "1 livre en retard",
-            "1 production d’écrit à corriger",
-            "Notes à saisir : Dictée 3"
+            "Réclamer un livre en retard",
+            "Corriger une production d’écrit",
+            "Compléter « Dictée 3 »"
         ]
     );
     assert_eq!(list[0].detail, "L’Odyssée (Noé Petit)");
-    assert_eq!(list[1].detail, "Diagnostic 6e · Léa Martin");
-    assert_eq!(list[2].detail, "2 élèves sans note · Trimestre 1");
+    assert_eq!(list[1].detail, "Diagnostic de 6e : Léa Martin");
+    assert_eq!(list[2].detail, "2 élèves sans note, trimestre 1");
+    assert_eq!(list[2].target, Target::Grades(Some(0)));
     assert!(list[0].urgent && list[1].urgent && !list[2].urgent);
     // Le diagnostic n'existe qu'en 6e.
     class.name = "5e B".into();
@@ -123,13 +124,85 @@ fn fluence_du_trimestre_et_bulletins_du_dernier_trimestre() {
         ..Default::default()
     });
     let list = todos(&data, &class, "2026-12-21");
-    assert_eq!(list[0].title, "2 élèves sans fluence au trimestre 1");
-    assert_eq!(list[0].detail, "Noé Petit, Inès Roux");
-    assert_eq!(list[1].title, "2 bulletins du trimestre 1 manquent");
-    assert_eq!(list[1].detail, "Réunion parents · 1 élève sur 3 prêt");
+    assert_eq!(list[0].title, "Faire lire Noé Petit et Inès Roux");
+    assert_eq!(list[0].detail, "Pas encore de fluence au trimestre 1");
+    assert_eq!(list[1].title, "Joindre deux bulletins");
+    assert_eq!(
+        list[1].detail,
+        "Réunion parents, trimestre 1 : 1 élève prêt sur 3"
+    );
     // En janvier, c'est le trimestre 2 qu'on attend.
     let list = todos(&data, &class, "2027-01-12");
-    assert_eq!(list[0].title, "3 élèves sans fluence au trimestre 2");
+    assert_eq!(list[0].title, "Faire lire la classe");
+    assert_eq!(list[0].detail, "Pas encore de fluence au trimestre 2");
+    // Au-delà de deux élèves, leur nombre ; leurs noms passent en dessous.
+    class.students.push(student(4, "Paul", "Arnaud"));
+    class.students.push(student(5, "Lou", "Henry"));
+    let list = todos(&data, &class, "2026-12-21");
+    assert_eq!(list[0].title, "Faire lire quatre élèves");
+    assert_eq!(
+        list[0].detail,
+        "Pas encore de fluence au trimestre 1 : Noé Petit, Inès Roux et 2 autres"
+    );
+}
+
+fn grade(title: &str, date: &str) -> Grade {
+    Grade {
+        title: title.into(),
+        date: date.into(),
+        period: "Trimestre 1".into(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn une_evaluation_prevue_plus_tard_ne_reclame_pas_ses_notes() {
+    let (data, mut class) = quiet();
+    class.grades.push(grade("Récit", "22/12/2026"));
+    assert!(todos(&data, &class, "2026-12-21").is_empty());
+    // Le jour venu, elle attend.
+    let list = todos(&data, &class, "2026-12-22");
+    assert_eq!(list[0].title, "Noter « Récit »");
+    assert_eq!(list[0].detail, "Aucune note, trimestre 1");
+    assert_eq!(list[0].action, "Noter");
+    // Sans date, on ne sait pas : elle attend aussi.
+    class.grades[0].date.clear();
+    assert_eq!(todos(&data, &class, "2026-12-21").len(), 1);
+}
+
+#[test]
+fn trois_evaluations_a_completer_tiennent_en_une_ligne() {
+    let (data, mut class) = quiet();
+    class.grades = vec![grade("Dictée", ""), grade("Récit", "")];
+    let list = todos(&data, &class, "2026-12-21");
+    assert_eq!(list.len(), 2);
+    assert_eq!(list[1].target, Target::Grades(Some(1)));
+    class.grades.push(grade("Grammaire", ""));
+    let list = todos(&data, &class, "2026-12-21");
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].title, "Compléter trois évaluations");
+    assert_eq!(list[0].detail, "Dictée, Récit, Grammaire");
+    assert_eq!(list[0].target, Target::Grades(None));
+}
+
+#[test]
+fn une_classe_vide_attend_ses_eleves() {
+    let class = Classroom::new("6e A".into());
+    let list = todos(&Data::default(), &class, "2026-12-21");
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].target, Target::Students);
+}
+
+#[test]
+fn la_phrase_sous_la_date() {
+    assert_eq!(summary("6e A", 0), "Rien n’attend avec la 6e A.");
+    assert_eq!(summary("6e A", 1), "Une chose attend avec la 6e A.");
+    assert_eq!(summary("6e A", 3), "Trois choses attendent avec la 6e A.");
+    assert_eq!(
+        summary("Groupe 2", 2),
+        "Deux choses attendent pour Groupe 2."
+    );
+    assert_eq!(summary("6e A", 12), "12 choses attendent avec la 6e A.");
 }
 
 #[test]

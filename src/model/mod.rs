@@ -60,6 +60,9 @@ pub(crate) struct Data {
     /// Couleur d'accent choisie (index dans `theme::ACCENTS`).
     #[serde(default)]
     pub(crate) accent: usize,
+    /// Carnet de notes : cases colorées selon la note.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) sheet_colors: bool,
     /// Animations réduites (préférence d'accessibilité).
     #[serde(default)]
     pub(crate) reduce_motion: bool,
@@ -309,6 +312,7 @@ impl Default for Data {
             student_order: StudentOrder::Added,
             dark_theme: false,
             accent: 0,
+            sheet_colors: false,
             reduce_motion: false,
             bank_music: None,
             bank_music_on: true,

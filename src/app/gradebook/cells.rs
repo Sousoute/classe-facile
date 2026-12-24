@@ -13,6 +13,12 @@ pub(super) struct CellEdit {
     pub(super) fresh: bool,
 }
 
+impl CellEdit {
+    pub(super) fn untouched(&self) -> bool {
+        self.text.trim() == self.original.trim()
+    }
+}
+
 /// Touche qui termine ou déplace la saisie.
 #[derive(Clone, Copy)]
 pub(super) enum Key {
@@ -101,11 +107,11 @@ impl ClasseFacileApp {
 
     /// Enregistre la case en cours. `false` si la saisie est invalide : la
     /// case reste ouverte pour être corrigée.
-    fn commit_cell(&mut self) -> bool {
+    pub(super) fn commit_cell(&mut self) -> bool {
         let Some(edit) = &self.sheet.edit else {
             return true;
         };
-        if edit.text.trim() == edit.original.trim() {
+        if edit.untouched() {
             return true;
         }
         let (grade_index, student, text) = (edit.grade, edit.student, edit.text.clone());
@@ -141,41 +147,60 @@ impl ClasseFacileApp {
         true
     }
 
-    /// Zone de texte de la case en saisie.
-    pub(super) fn cell_editor(&mut self, ui: &mut egui::Ui, cell: egui::Rect, events: &mut Events) {
+    /// Zone de texte de la case en saisie. Elle reste à l'écran : la page suit
+    /// quand on descend dans la classe ou qu'on passe à l'évaluation suivante.
+    pub(super) fn cell_editor(
+        &mut self,
+        ui: &mut egui::Ui,
+        view: &View,
+        cell: egui::Rect,
+        events: &mut Events,
+    ) {
         let Some(edit) = self.sheet.edit.as_mut() else {
             return;
         };
         let dark = ui.visuals().dark_mode;
         let fresh = std::mem::take(&mut edit.fresh);
+        let frame = cell.shrink2(Vec2::new(2.0, 2.0));
         ui.painter().rect(
-            cell,
-            0.0,
+            frame,
+            8.0,
             theme::card_fill(dark),
             Stroke::new(2.0, theme::accent(dark)),
             egui::StrokeKind::Inside,
         );
+        // Le texte tapé se pose exactement où sera la note.
+        let font = FontId::proportional(16.0);
+        let height = ui.fonts_mut(|f| f.row_height(&font));
+        let inside = egui::Rect::from_min_max(
+            Pos2::new(frame.left() + 6.0, cell.center().y - height / 2.0),
+            Pos2::new(cell.right() - PAD, cell.center().y + height / 2.0),
+        );
+        // Chaque case a son propre historique de frappe : Ctrl+Z n'y ramène pas
+        // la note de l'élève précédent.
+        let id = egui::Id::new(("grade_cell", edit.grade, edit.student));
         let mut output = ui
-            .scope_builder(egui::UiBuilder::new().max_rect(cell.shrink(4.0)), |ui| {
+            .scope_builder(egui::UiBuilder::new().max_rect(inside), |ui| {
                 egui::TextEdit::singleline(&mut edit.text)
-                    .horizontal_align(egui::Align::Center)
-                    .font(theme::bold_font(16.0))
+                    .id(id)
+                    .horizontal_align(egui::Align::RIGHT)
+                    .font(font)
+                    .margin(egui::Margin::ZERO)
                     .frame(egui::Frame::NONE)
-                    .desired_width(cell.width() - 8.0)
+                    .desired_width(inside.width())
                     .show(ui)
             })
             .inner;
         if fresh {
             output.response.request_focus();
             let len = edit.text.chars().count();
-            output
-                .state
-                .cursor
-                .set_char_range(Some(egui::text::CCursorRange::two(
-                    egui::text::CCursor::new(0),
-                    egui::text::CCursor::new(len),
-                )));
-            output.state.store(ui.ctx(), output.response.id);
+            widgets::select_all(ui.ctx(), &mut output, len);
+            // L'en-tête et la ligne de la classe couvrent le bord de la page.
+            let around = egui::Rect::from_min_max(
+                cell.min - Vec2::new(0.0, view.head() + 2.0),
+                cell.max + Vec2::new(0.0, FOOT + 2.0),
+            );
+            ui.scroll_to_rect(around, None);
         } else if output.response.lost_focus() {
             events.lost_focus = true;
         }

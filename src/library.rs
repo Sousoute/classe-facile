@@ -527,7 +527,7 @@ fn plural(n: usize) -> &'static str {
 // ── Dates (sans dépendance) : jours depuis le 1er janvier 1970 ──────────────
 
 /// Algorithme de Howard Hinnant.
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+pub(crate) fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = y.div_euclid(400);
     let yoe = y - era * 400;
@@ -537,7 +537,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-fn civil_from_days(z: i64) -> (i64, i64, i64) {
+pub(crate) fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -565,20 +565,6 @@ pub(crate) fn long_date(iso: &str) -> String {
     const DAYS: [&str; 7] = [
         "jeudi", "vendredi", "samedi", "dimanche", "lundi", "mardi", "mercredi",
     ];
-    const MONTHS: [&str; 12] = [
-        "janvier",
-        "février",
-        "mars",
-        "avril",
-        "mai",
-        "juin",
-        "juillet",
-        "août",
-        "septembre",
-        "octobre",
-        "novembre",
-        "décembre",
-    ];
     let Some(days) = parse_date(iso) else {
         return String::new();
     };
@@ -590,7 +576,7 @@ pub(crate) fn long_date(iso: &str) -> String {
     } else {
         d.to_string()
     };
-    format!("{weekday} {day} {}", MONTHS[(m - 1) as usize])
+    format!("{weekday} {day} {}", crate::dates::MONTHS[(m - 1) as usize])
 }
 
 /// Date du jour (heure de Paris approchée : UTC + 1 h, + 2 h en été).

@@ -42,13 +42,14 @@ Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et
 
 Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs de saisie utilisent l’IME système pour les accents et la composition de texte sous Wayland. Le minuteur est une limite globale de session. Testez le chiffrement, les QCM mélangés et le réseau local dans votre environnement de classe avant de les utiliser lors d’une évaluation.
 
-- Interface graphique avec navigation latérale, couleurs et panneaux lisibles
+- Une seule barre, en haut : la classe à gauche, les pages au centre, les réglages à droite ; thème clair ou sombre, couleur d’accent au choix
+- « Aujourd’hui » : ce qui attend avec la classe (livre en retard, évaluation à compléter, élèves à faire lire, bulletins à joindre), chaque ligne ouvrant le bon écran
 - Plusieurs classes
 - Fiches élèves : ajout, modification des noms/photos et suppression avec confirmation des notes et places associées
-- Carnet de notes en matrice visuelle : élèves avec photos en lignes, évaluations en colonnes, notes colorées, moyennes pondérées, et modification des notes/coefficient
+- Carnet de notes : élèves en lignes, évaluations en colonnes, saisie au clavier de case en case, tri par nom, par évaluation ou par moyenne, notes en couleur en option
 - Plans de classe libres : bureaux déplaçables, photos élèves à glisser-déposer, plusieurs plans enregistrables
 - Roulette aléatoire avec noms et photos, bouton de lancement et retrait temporaire des élèves déjà tirés
-- Coefficients d'évaluation et calcul de la moyenne pondérée par élève
+- Date et coefficient de chaque évaluation dans l'en-tête de sa colonne, modifiables d'un clic ; la moyenne pondérée se recalcule aussitôt, et le survol d'une moyenne en donne le calcul
 - Icônes personnalisables pour distinguer les classes
 - Carnet : export CSV, statistiques (moyenne, médiane, écart-type, min/max, histogramme), seuils d’accessibilité, périodes trimestrielles et appréciations par élève
 - Rallye lecture : portail QCM permanent pour toutes les classes, codes élèves personnels, notes envoyées automatiquement au carnet
@@ -62,7 +63,7 @@ Les photos choisies sont copiées dans `~/.local/share/classe-facile/photos` pou
 
 ## Envoyer les notes vers Pronote
 
-Pronote n'offre pas d'accès direct aux enseignants ; Classe Facile passe donc par le presse-papiers. Dans le carnet de notes, « Copier pour Pronote… » (carte « Modifier l'évaluation » ou clic droit sur l'en-tête) copie la colonne d'une évaluation, une valeur par ligne, dans l'ordre alphabétique de Pronote (nom puis prénom, sans tenir compte des accents). ABS → A, DISP → D, NR → W (non rendu compté 0) ; case vide sans note. Dans Pronote, créez le devoir avec le même barème, cliquez la case du premier élève et collez. Vérifiez que les deux listes comptent les mêmes élèves : un élève de plus ou de moins décale la colonne.
+Pronote n'offre pas d'accès direct aux enseignants ; Classe Facile passe donc par le presse-papiers. Dans le carnet de notes, cliquez l'en-tête d'une évaluation puis « Pronote… » : la fenêtre copie la colonne d'une évaluation, une valeur par ligne, dans l'ordre alphabétique de Pronote (nom puis prénom, sans tenir compte des accents). ABS → A, DISP → D, NR → W (non rendu compté 0) ; case vide sans note. Dans Pronote, créez le devoir avec le même barème, cliquez la case du premier élève et collez. Vérifiez que les deux listes comptent les mêmes élèves : un élève de plus ou de moins décale la colonne.
 
 ## Classement des QCM
 
@@ -140,6 +141,9 @@ Si une sauvegarde échoue, si le mot de passe est incorrect ou si le fichier est
 | `src/model.rs` | Données (classes, élèves, notes, QCM…), migration des anciens fichiers, suppression d'un élève |
 | `src/storage.rs` | Lecture/écriture du fichier, sauvegardes tournantes, chiffrement, alertes de stockage |
 | `src/stats.rs` | Calculs purs : saisie des notes, moyenne pondérée /20, statistiques, seuils de couleur |
+| `src/grading.rs` | Fiche d'une évaluation, moyennes et leur calcul, déplacement de case en case |
+| `src/dates.rs` | Lecture et écriture des dates, calendrier d'un mois |
+| `src/today.rs` | Ce qui attend sur la page « Aujourd'hui » |
 | `src/export.rs` | Export CSV du carnet de notes |
 | `src/server.rs` | Serveur HTTP local des sessions QCM en direct |
 | `src/portal.rs` | Portail QCM permanent (rallye lecture) : identification, tentatives, correction |
@@ -147,7 +151,7 @@ Si une sauvegarde échoue, si le mot de passe est incorrect ou si le fichier est
 | `src/icons.rs` | Icônes vectorielles, interrupteur et barre de progression dessinés au trait |
 | `src/app.rs` | État de l'interface et actions communes |
 | `eleve/portail.html` | Page élève du rallye (servie par le portail, sans dépendance externe) |
-| `src/app/*.rs` | Une page par fichier : accueil, élèves, notes, QCM, roulette, plan de classe, mise en page |
+| `src/app/` | Une page par fichier ou par dossier, la barre du haut (`navbar.rs`), les boutons de la fenêtre (`titlebar.rs`) et la mise en page (`layout.rs`) |
 
 La police [Inter](https://github.com/rsms/inter) est embarquée dans l'exécutable sous licence SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).
 

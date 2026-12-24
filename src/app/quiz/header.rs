@@ -12,19 +12,14 @@ impl ClasseFacileApp {
         let total = quizzes.len();
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
-                ui.label(
-                    RichText::new("Rallye lecture")
-                        .size(28.0)
-                        .family(theme::bold())
-                        .color(theme::text(dark)),
-                );
-                ui.label(
-                    RichText::new(format!(
+                Self::heading(
+                    ui,
+                    "Rallye lecture",
+                    &format!(
                         "{class_name} · {total} livre{} · {open} ouvert{} · une tentative par élève",
                         if total > 1 { "s" } else { "" },
                         if open > 1 { "s" } else { "" },
-                    ))
-                    .color(theme::muted(dark)),
+                    ),
                 );
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -170,6 +165,7 @@ impl ClasseFacileApp {
 
     pub(super) fn live_session_card(&mut self, ui: &mut egui::Ui, quizzes: &[Quiz]) {
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new("QCM en réseau — démarrage rapide")
                     .family(theme::bold())

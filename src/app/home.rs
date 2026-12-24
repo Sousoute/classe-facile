@@ -1,393 +1,377 @@
+//! Page « Aujourd'hui » : la date, ce qui attend avec la classe, puis trois
+//! repères discrets. Une ligne, une action.
+
 use super::*;
+use crate::today::{Target, Todo};
+
+/// Taille de la date, et hauteur du bloc qu'elle forme avec sa phrase.
+const DATE: f32 = 52.0;
+const TITLE: f32 = 132.0;
+/// Hauteur du bloc des repères, et l'espace qui le précède.
+const GLANCES: f32 = 76.0;
+const GLANCES_GAP: f32 = 44.0;
+/// Hauteur d'une tâche : aérée, ou resserrée pour tout montrer sans défiler.
+const ROW: f32 = 92.0;
+const ROW_MIN: f32 = 72.0;
+const TOP: f32 = 64.0;
+
+/// Espace au-dessus de la date et hauteur d'une ligne, pour `rows` tâches.
+fn spacing(available: f32, rows: usize) -> (f32, f32) {
+    let free = available - TITLE - GLANCES_GAP - GLANCES;
+    let rows = rows as f32;
+    let row = (free / rows.max(1.0)).clamp(ROW_MIN, ROW);
+    ((free - row * rows).clamp(0.0, TOP), row)
+}
+
+/// Un repère sous la liste : ce que c'est, où on en est, où aller.
+struct Glance {
+    label: String,
+    value: String,
+    /// Précision grise, à la suite de la valeur.
+    note: String,
+    action: &'static str,
+}
 
 impl ClasseFacileApp {
     pub(crate) fn home(&mut self, ui: &mut egui::Ui) {
         let Some(class) = self.current() else {
-            Self::heading(
-                ui,
-                "Bienvenue dans Classe Facile",
-                "Votre espace de classe, simple et privé.",
-            );
-            ui.add_space(24.0);
-            Self::card(ui, |ui| {
-                ui.vertical_centered(|ui| {
-                    ui.label(
-                        RichText::new("Commençons par créer votre classe")
-                            .size(20.0)
-                            .family(theme::bold())
-                            .color(theme::text(ui.visuals().dark_mode)),
-                    );
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new(
-                            "Ajoutez vos élèves, gérez les notes et dessinez votre plan de classe.",
-                        )
-                        .color(theme::muted(ui.visuals().dark_mode)),
-                    );
-                    ui.add_space(18.0);
-                    ui.horizontal(|ui| {
-                        ui.label("Nom de la classe");
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.new_class_name)
-                                .hint_text("Ex. 6e A")
-                                .desired_width(220.0),
-                        );
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new("Créer ma classe  →")
-                                        .family(theme::bold())
-                                        .color(Color32::WHITE),
-                                )
-                                .fill(theme::accent(ui.visuals().dark_mode))
-                                .corner_radius(10),
-                            )
-                            .clicked()
-                        {
-                            let name = self.new_class_name.trim().to_owned();
-                            if !name.is_empty() {
-                                self.push_undo_snapshot();
-                                self.data.classes.push(Classroom::new(name));
-                                self.data.active_class = self.data.classes.len() - 1;
-                                self.class_changed();
-                                save(&self.data);
-                                self.toast("Votre classe est prête !");
-                            }
-                        }
-                    });
-                });
-            });
-            ui.add_space(14.0);
-            Self::card(ui, |ui| self.welcome_import(ui));
+            self.welcome(ui);
             return;
         };
-        let name = class.name.clone();
+        let dark = ui.visuals().dark_mode;
         let today = crate::library::today();
         let todos = crate::today::todos(&self.data, class, &today);
-        let ids: Vec<u64> = class.students.iter().map(|s| s.id).collect();
-        let lent = self
-            .data
-            .library
-            .loans
-            .iter()
-            .filter(|l| l.is_open() && ids.contains(&l.student_id))
-            .count();
-        // Médiane de fluence du dernier trimestre où la classe a lu.
-        let fluency = crate::bulletin::PERIODS.iter().rev().find_map(|p| {
-            let values: Vec<u32> = class
+        let summary = crate::today::summary(&class.name, todos.len());
+        let fluency = self.fluency_glance(class);
+        let library = self.library_glance(class);
+
+        let (top, row) = spacing(ui.available_height(), todos.len());
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.add_space(top);
+        let title = ui.cursor().top();
+        ui.label(widgets::title_job(
+            &long_date(&today),
+            DATE,
+            theme::text(dark),
+        ));
+        ui.add_space(2.0);
+        ui.label(RichText::new(summary).size(19.0).color(theme::muted(dark)));
+        if todos.is_empty() {
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new("Notes saisies, copies corrigées, livres rendus : tout est à jour.")
+                    .size(15.0)
+                    .color(theme::muted(dark)),
+            );
+        }
+        ui.add_space((title + TITLE - ui.cursor().top()).max(0.0));
+
+        let mut chosen = None;
+        for todo in &todos {
+            if todo_row(ui, todo, row).clicked() {
+                chosen = Some(todo.target);
+            }
+        }
+        ui.add_space(GLANCES_GAP);
+        if let Some(page) = self.glances(ui, fluency, library) {
+            self.page = page;
+        }
+        if let Some(target) = chosen {
+            self.open_task(target);
+        }
+    }
+
+    /// Ouvre l'écran où se règle une tâche ; pour des notes, le carnet s'ouvre
+    /// sur l'évaluation, sa première case vide prête à être remplie.
+    fn open_task(&mut self, target: Target) {
+        self.page = match target {
+            Target::Students => Page::Eleves,
+            Target::Library => Page::Bibliotheque,
+            Target::Diagnostic => Page::Diagnostic,
+            Target::Fluency => Page::Fluence,
+            Target::Meeting => Page::Reunion,
+            Target::Grades(index) => {
+                let period = index
+                    .and_then(|i| self.current()?.grades.get(i))
+                    .map_or(gradebook::ALL_TABS, |g| g.period.as_str())
+                    .to_owned();
+                self.selected_period = period;
+                if let Some(index) = index {
+                    self.start_marking(index);
+                }
+                Page::Notes
+            }
+        };
+    }
+
+    /// La médiane du dernier trimestre où la classe a lu, avec son repère.
+    fn fluency_glance(&self, class: &Classroom) -> Option<Glance> {
+        let (period, median) = crate::bulletin::PERIODS.iter().rev().find_map(|p| {
+            let speeds: Vec<u32> = class
                 .students
                 .iter()
                 .filter_map(|s| crate::fluency::find(&s.fluency, p).map(|r| r.wcpm()))
                 .collect();
-            crate::fluency::median(values).map(|m| (crate::meeting::short_period(p), m))
-        });
-        let sixth = class.school_year() == Some(6);
-        let dark = ui.visuals().dark_mode;
-        let mut go = None;
-
-        ui.horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.spacing_mut().item_spacing.y = 4.0;
-                let date = crate::library::long_date(&today);
-                let mut date_chars = date.chars();
-                let date = date_chars
-                    .next()
-                    .map(|c| c.to_uppercase().collect::<String>() + date_chars.as_str())
-                    .unwrap_or_default();
-                ui.label(RichText::new(date).size(13.0).color(theme::muted(dark)));
-                ui.label(
-                    RichText::new(format!("{name} — aujourd’hui"))
-                        .size(26.0)
-                        .family(theme::bold())
-                        .color(theme::text(dark)),
-                );
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.button("Minuteur").clicked() {
-                    go = Some(Page::Minuteur);
-                }
-                if ui.button("Roulette").clicked() {
-                    go = Some(Page::Roulette);
-                }
-            });
-        });
-        ui.add_space(20.0);
-
-        let gap = 20.0;
-        let total = ui.available_width();
-        let side = ((total - gap) / 3.0).clamp(240.0, 340.0);
-        let main = total - gap - side;
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = gap;
-            ui.allocate_ui_with_layout(
-                Vec2::new(main, 0.0),
-                egui::Layout::top_down(egui::Align::Min),
-                |ui| {
-                    ui.set_width(main);
-                    Self::card(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        let title = match todos.len() {
-                            0 => "Rien n’attend aujourd’hui".to_owned(),
-                            1 => "1 chose attend".to_owned(),
-                            n => format!("{n} choses attendent"),
-                        };
-                        ui.label(
-                            RichText::new(title)
-                                .size(15.0)
-                                .family(theme::bold())
-                                .color(theme::text(dark)),
-                        );
-                        if todos.is_empty() {
-                            ui.add_space(4.0);
-                            ui.label(
-                                RichText::new(
-                                    "Notes saisies, copies corrigées, livres rendus : tout est à jour.",
-                                )
-                                .color(theme::muted(dark)),
-                            );
-                        }
-                        for (i, todo) in todos.iter().enumerate() {
-                            ui.add_space(6.0);
-                            ui.separator();
-                            ui.add_space(6.0);
-                            if Self::todo_row(ui, todo, i == 0) {
-                                go = Some(match todo.target {
-                                    crate::today::Target::Grades => Page::Notes,
-                                    crate::today::Target::Library => Page::Bibliotheque,
-                                    crate::today::Target::Diagnostic => Page::Diagnostic,
-                                    crate::today::Target::Fluency => Page::Fluence,
-                                    crate::today::Target::Meeting => Page::Reunion,
-                                });
-                            }
-                        }
-                    });
-                },
-            );
-            ui.allocate_ui_with_layout(
-                Vec2::new(side, 0.0),
-                egui::Layout::top_down(egui::Align::Min),
-                |ui| {
-                    ui.set_width(side);
-                    ui.spacing_mut().item_spacing.y = 16.0;
-                    self.home_portal(ui);
-                    if let Some((period, median)) = &fluency {
-                        Self::card(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.spacing_mut().item_spacing.y = 8.0;
-                            ui.label(
-                                RichText::new("Fluence de la classe")
-                                    .size(15.0)
-                                    .family(theme::bold())
-                                    .color(theme::text(dark)),
-                            );
-                            ui.with_layout(egui::Layout::left_to_right(egui::Align::Max), |ui| {
-                                ui.spacing_mut().item_spacing.x = 6.0;
-                                ui.label(
-                                    RichText::new(median.to_string())
-                                        .size(28.0)
-                                        .family(theme::bold())
-                                        .color(theme::text(dark)),
-                                );
-                                ui.label(
-                                    RichText::new(format!("mots/min, médiane {period}"))
-                                        .size(13.0)
-                                        .color(theme::muted(dark)),
-                                );
-                            });
-                            if sixth {
-                                let goal = crate::fluency::END_OF_SIXTH as f32;
-                                let scale = 150.0;
-                                let (rect, _) = ui.allocate_exact_size(
-                                    Vec2::new(ui.available_width(), 16.0),
-                                    egui::Sense::hover(),
-                                );
-                                let track = egui::Rect::from_min_size(
-                                    Pos2::new(rect.left(), rect.center().y - 4.0),
-                                    Vec2::new(rect.width(), 8.0),
-                                );
-                                let painter = ui.painter();
-                                painter.rect_filled(track, 4.0, theme::track(dark));
-                                let filled = track.width() * (*median as f32 / scale).min(1.0);
-                                painter.rect_filled(
-                                    egui::Rect::from_min_size(track.min, Vec2::new(filled, 8.0)),
-                                    4.0,
-                                    theme::accent(dark),
-                                );
-                                let x = track.left() + track.width() * goal / scale;
-                                painter.line_segment(
-                                    [Pos2::new(x, rect.top()), Pos2::new(x, rect.bottom())],
-                                    Stroke::new(2.0, theme::text(dark)),
-                                );
-                                ui.label(
-                                    RichText::new(format!(
-                                        "Repère de fin de 6e : {}",
-                                        crate::fluency::END_OF_SIXTH
-                                    ))
-                                    .size(13.0)
-                                    .color(theme::muted(dark)),
-                                );
-                            }
-                        });
-                    }
-                    if lent > 0 {
-                        Self::card(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
-                                ui.vertical(|ui| {
-                                    ui.spacing_mut().item_spacing.y = 2.0;
-                                    ui.label(
-                                        RichText::new("Bibliothèque")
-                                            .size(15.0)
-                                            .family(theme::bold())
-                                            .color(theme::text(dark)),
-                                    );
-                                    ui.label(
-                                        RichText::new(format!(
-                                            "{lent} livre{} prêté{}",
-                                            if lent > 1 { "s" } else { "" },
-                                            if lent > 1 { "s" } else { "" }
-                                        ))
-                                        .size(13.0)
-                                        .color(theme::muted(dark)),
-                                    );
-                                });
-                                ui.with_layout(
-                                    egui::Layout::right_to_left(egui::Align::Center),
-                                    |ui| {
-                                        if Self::quiet_button(ui, "Voir") {
-                                            go = Some(Page::Bibliotheque);
-                                        }
-                                    },
-                                );
-                            });
-                        });
-                    }
-                },
-            );
-        });
-        if let Some(page) = go {
-            self.page = page;
-        }
-    }
-
-    /// Bouton discret : texte d'accent, sans fond ni filet.
-    pub(crate) fn quiet_button(ui: &mut egui::Ui, text: &str) -> bool {
-        let dark = ui.visuals().dark_mode;
-        ui.add(
-            egui::Button::new(
-                RichText::new(text)
-                    .family(theme::bold())
-                    .color(theme::accent_text(dark)),
-            )
-            .frame(false),
-        )
-        .clicked()
-    }
-
-    /// Une tâche : pastille, titre, détail, et son bouton à droite (le
-    /// premier de la liste est l'action principale de l'écran).
-    fn todo_row(ui: &mut egui::Ui, todo: &crate::today::Todo, primary: bool) -> bool {
-        let dark = ui.visuals().dark_mode;
-        let mut clicked = false;
-        ui.horizontal(|ui| {
-            let (dot, _) = ui.allocate_exact_size(Vec2::new(8.0, 36.0), egui::Sense::hover());
-            ui.painter().circle_filled(
-                dot.center(),
-                4.0,
-                if todo.urgent {
-                    theme::urgent(dark)
-                } else {
-                    theme::muted(dark).gamma_multiply(0.6)
-                },
-            );
-            ui.add_space(6.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                clicked = if primary {
-                    Self::accent_button(ui, todo.action)
-                } else {
-                    ui.button(todo.action).clicked()
-                };
-                ui.add_space(8.0);
-                ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(&todo.title)
-                                .family(theme::bold())
-                                .color(theme::text(dark)),
-                        )
-                        .truncate(),
-                    );
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(&todo.detail)
-                                .size(13.0)
-                                .color(theme::muted(dark)),
-                        )
-                        .truncate(),
-                    );
-                });
-            });
-        });
-        clicked
-    }
-
-    /// Carte du portail élèves : ouvert ou fermé, et le bouton qui bascule.
-    fn home_portal(&mut self, ui: &mut egui::Ui) {
-        let dark = ui.visuals().dark_mode;
-        let address = self.portal_address();
-        let mut toggle = false;
-        Self::card(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 8.0;
-            ui.label(
-                RichText::new("Portail élèves")
-                    .size(15.0)
-                    .family(theme::bold())
-                    .color(theme::text(dark)),
-            );
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 8.0;
-                let (dot, _) = ui.allocate_exact_size(Vec2::splat(8.0), egui::Sense::hover());
-                ui.painter().circle_filled(
-                    dot.center(),
-                    4.0,
-                    if address.is_some() {
-                        theme::accent(dark)
-                    } else {
-                        theme::muted(dark).gamma_multiply(0.6)
-                    },
-                );
-                ui.label(
-                    RichText::new(match &address {
-                        Some(a) => format!("Ouvert · {}", a.trim_start_matches("http://")),
-                        None => "Fermé".to_owned(),
-                    })
-                    .color(theme::muted(dark)),
-                );
-            });
-            let label = if address.is_some() {
-                "Fermer le portail"
+            crate::fluency::median(speeds).map(|m| (p.to_lowercase(), m))
+        })?;
+        Some(Glance {
+            label: format!("Fluence médiane, {period}"),
+            value: format!("{median} mots/min"),
+            note: if class.school_year() == Some(6) {
+                format!("visée {}", crate::fluency::END_OF_SIXTH)
             } else {
-                "Ouvrir le portail"
-            };
-            toggle = ui
-                .add_sized([ui.available_width(), 34.0], egui::Button::new(label))
-                .clicked();
-            if let Some(error) = &self.portal_error {
-                ui.label(
-                    RichText::new(error)
-                        .size(13.0)
-                        .color(theme::warn_text(dark)),
-                );
+                String::new()
+            },
+            action: "Voir",
+        })
+    }
+
+    fn library_glance(&self, class: &Classroom) -> Option<Glance> {
+        let ours = |id: u64| class.students.iter().any(|s| s.id == id);
+        let loans = &self.data.library.loans;
+        let lent = loans
+            .iter()
+            .filter(|l| l.is_open() && ours(l.student_id))
+            .count();
+        let s = if lent > 1 { "s" } else { "" };
+        (lent > 0).then(|| Glance {
+            label: "Bibliothèque".into(),
+            value: format!("{lent} livre{s} prêté{s}"),
+            note: String::new(),
+            action: "Voir",
+        })
+    }
+
+    /// Les repères, côte à côte : le portail élèves, puis la fluence et la
+    /// bibliothèque s'il y a quelque chose à en dire.
+    fn glances(
+        &mut self,
+        ui: &mut egui::Ui,
+        fluency: Option<Glance>,
+        library: Option<Glance>,
+    ) -> Option<Page> {
+        let address = self.portal_address();
+        let open = address.is_some();
+        let portal = Glance {
+            label: if open {
+                "Portail élèves, ouvert"
+            } else {
+                "Portail élèves"
             }
+            .into(),
+            value: match &address {
+                Some(a) => a.trim_start_matches("http://").to_owned(),
+                None => "Fermé".into(),
+            },
+            note: String::new(),
+            action: if open { "Fermer" } else { "Ouvrir" },
+        };
+        let (area, _) = ui.allocate_exact_size(
+            Vec2::new(ui.available_width(), GLANCES),
+            egui::Sense::hover(),
+        );
+        let width = area.width() / 3.0;
+        let mut slots = (0..3).map(|k| {
+            egui::Rect::from_min_size(
+                area.min + Vec2::new(width * k as f32, 0.0),
+                Vec2::new(width - 24.0, GLANCES),
+            )
         });
-        if toggle {
-            if self.portal.is_some() {
+        let mut go = None;
+        if let Some(slot) = slots.next()
+            && glance(ui, slot, &portal)
+        {
+            if open {
                 self.stop_portal();
             } else {
                 self.start_portal();
             }
         }
+        for (shown, page) in [(fluency, Page::Fluence), (library, Page::Bibliotheque)] {
+            if let Some(shown) = shown
+                && let Some(slot) = slots.next()
+                && glance(ui, slot, &shown)
+            {
+                go = Some(page);
+            }
+        }
+        if let Some(error) = &self.portal_error {
+            let ink = theme::warn_text(ui.visuals().dark_mode);
+            ui.add_space(12.0);
+            ui.label(RichText::new(error).size(14.0).color(ink));
+        }
+        go
+    }
+
+    /// Premier lancement : nommer sa classe, ou reprendre celles d'un autre
+    /// ordinateur.
+    fn welcome(&mut self, ui: &mut egui::Ui) {
+        let dark = ui.visuals().dark_mode;
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.add_space(24.0);
+        let logo = self.logo_texture(ui.ctx());
+        ui.add(egui::Image::new(&logo).fit_to_exact_size(Vec2::splat(64.0)));
+        ui.add_space(20.0);
+        ui.label(widgets::title_job("Bienvenue", DATE, theme::text(dark)));
+        ui.add_space(2.0);
+        ui.label(
+            RichText::new("Donnez un nom à votre première classe, les élèves viendront ensuite.")
+                .size(19.0)
+                .color(theme::muted(dark)),
+        );
+        ui.add_space(32.0);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut self.classes.new_name)
+                    .hint_text("Par exemple 6e A")
+                    .font(FontId::proportional(17.0))
+                    .margin(egui::Margin::symmetric(14, 10))
+                    .desired_width(260.0),
+            );
+            let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let height = field.rect.height();
+            let create = widgets::filled_button(ui, "Créer la classe", None, height).clicked();
+            let name = std::mem::take(&mut self.classes.new_name);
+            if (create || entered) && !name.trim().is_empty() {
+                self.create_class(&name, &default_class_icon());
+            } else {
+                self.classes.new_name = name;
+            }
+        });
+        ui.add_space(56.0);
+        let line = ui.max_rect().x_range();
+        let y = ui.cursor().top();
+        ui.painter()
+            .hline(line, y, Stroke::new(1.0, theme::border(dark)));
+        ui.add_space(24.0);
+        ui.spacing_mut().item_spacing.y = 6.0;
+        self.welcome_import(ui);
+    }
+}
+
+/// « Mardi 5 janvier ».
+fn long_date(today: &str) -> String {
+    let date = crate::library::long_date(today);
+    let mut chars = date.chars();
+    let first = chars.next().map(|c| c.to_uppercase().to_string());
+    first.unwrap_or_default() + chars.as_str()
+}
+
+/// Une tâche sous son filet : titre, détail, et l'action à droite. Toute la
+/// ligne se clique ; un point orange pend dans la marge de ce qui presse.
+fn todo_row(ui: &mut egui::Ui, todo: &Todo, height: f32) -> egui::Response {
+    let dark = ui.visuals().dark_mode;
+    let (rect, response) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), height),
+        egui::Sense::click(),
+    );
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &todo.title));
+    let painter = ui.painter();
+    painter.hline(
+        rect.x_range(),
+        rect.top() + 0.5,
+        Stroke::new(1.0, theme::border(dark)),
+    );
+    let action = painter.layout_no_wrap(
+        todo.action.to_owned(),
+        theme::bold_font(15.0),
+        theme::accent_text(dark),
+    );
+    let at = Pos2::new(
+        rect.right() - action.size().x,
+        rect.center().y - action.size().y / 2.0,
+    );
+    if response.hovered() || response.has_focus() {
+        let around = egui::Rect::from_min_size(at, action.size());
+        painter.rect_filled(
+            around.expand2(Vec2::new(12.0, 8.0)),
+            around.height() / 2.0 + 8.0,
+            theme::control_fill(dark),
+        );
+    }
+    let room = rect.width() - action.size().x - 40.0;
+    painter.galley(at, action, theme::accent_text(dark));
+
+    let line = |text: &str, size: f32, ink: Color32| {
+        let mut job = egui::text::LayoutJob::simple_singleline(
+            text.to_owned(),
+            FontId::proportional(size),
+            ink,
+        );
+        job.wrap = egui::text::TextWrapping::truncate_at_width(room);
+        painter.layout_job(job)
+    };
+    let title = line(&todo.title, 19.0, theme::text(dark));
+    let detail = line(&todo.detail, 15.0, theme::muted(dark));
+    let block = title.size().y + 4.0 + detail.size().y;
+    let top = rect.center().y - block / 2.0;
+    if todo.urgent {
+        painter.circle_filled(
+            Pos2::new(rect.left() - 18.0, top + title.size().y / 2.0),
+            4.0,
+            theme::urgent(dark),
+        );
+    }
+    let under = Pos2::new(rect.left(), top + title.size().y + 4.0);
+    painter.galley(Pos2::new(rect.left(), top), title, theme::text(dark));
+    painter.galley(under, detail, theme::muted(dark));
+    response
+}
+
+/// Un repère, dans sa colonne. Vrai si son action est cliquée.
+fn glance(ui: &mut egui::Ui, slot: egui::Rect, glance: &Glance) -> bool {
+    let dark = ui.visuals().dark_mode;
+    let mut column = ui.new_child(egui::UiBuilder::new().max_rect(slot).id_salt(glance.action));
+    let ui = &mut column;
+    ui.spacing_mut().item_spacing.y = 0.0;
+    ui.add(
+        egui::Label::new(
+            RichText::new(&glance.label)
+                .size(13.0)
+                .color(theme::muted(dark)),
+        )
+        .truncate(),
+    );
+    ui.add_space(4.0);
+    let mut value = egui::text::LayoutJob::simple_singleline(
+        glance.value.clone(),
+        FontId::proportional(17.0),
+        theme::text(dark),
+    );
+    if !glance.note.is_empty() {
+        value.append(
+            &glance.note,
+            8.0,
+            egui::TextFormat::simple(FontId::proportional(14.0), theme::muted(dark)),
+        );
+    }
+    ui.add(egui::Label::new(value).truncate());
+    widgets::text_action(ui, glance.action, 14.0).clicked()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn la_page_respire_puis_se_resserre() {
+        // Trois tâches dans une fenêtre ordinaire : tout l'espace prévu.
+        let (top, row) = spacing(640.0, 3);
+        assert_eq!((top, row), (TOP, ROW));
+        // Cinq : les lignes se resserrent, tout tient encore.
+        let (top, row) = spacing(640.0, 5);
+        assert_eq!(top, 0.0);
+        assert!((ROW_MIN..ROW).contains(&row));
+        assert!(TITLE + 5.0 * row + GLANCES_GAP + GLANCES <= 640.0);
+        // Dix : la page défile, les lignes restent lisibles.
+        assert_eq!(spacing(640.0, 10), (0.0, ROW_MIN));
+        assert_eq!(spacing(640.0, 0).0, TOP);
+    }
+
+    #[test]
+    fn la_date_commence_par_une_majuscule() {
+        assert_eq!(long_date("2027-01-05"), "Mardi 5 janvier");
     }
 }

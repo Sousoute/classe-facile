@@ -93,7 +93,11 @@ impl ClasseFacileApp {
                 ui.label(format!("Renommer « {old} » en"));
                 // Lue avant le champ, qui garde la touche pour lui.
                 let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
-                let edit = ui.add(egui::TextEdit::singleline(&mut new).desired_width(140.0));
+                let edit = ui.add(
+                    egui::TextEdit::singleline(&mut new)
+                        .margin(widgets::FIELD)
+                        .desired_width(140.0),
+                );
                 if ui.memory(|m| m.focused().is_none()) {
                     edit.request_focus();
                 }
@@ -136,6 +140,7 @@ impl ClasseFacileApp {
         let count = self.shelf.selection.as_ref().map_or(0, Vec::len);
         ui.add_space(8.0);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
                 ui.label(
                     RichText::new(format!(
@@ -154,7 +159,7 @@ impl ClasseFacileApp {
                 }
                 ui.separator();
                 ui.add(
-                    egui::TextEdit::singleline(&mut self.shelf.bulk_tag)
+                    egui::TextEdit::singleline(&mut self.shelf.bulk_tag).margin(widgets::FIELD)
                         .hint_text("Étiquette, ex. 6C")
                         .desired_width(130.0),
                 );
@@ -246,9 +251,17 @@ impl ClasseFacileApp {
         );
         ui.horizontal_wrapped(|ui| {
             ui.label("Premier jeu");
-            ui.add(egui::TextEdit::singleline(&mut first).desired_width(110.0));
+            ui.add(
+                egui::TextEdit::singleline(&mut first)
+                    .margin(widgets::FIELD)
+                    .desired_width(110.0),
+            );
             ui.label("Second jeu");
-            ui.add(egui::TextEdit::singleline(&mut second).desired_width(110.0));
+            ui.add(
+                egui::TextEdit::singleline(&mut second)
+                    .margin(widgets::FIELD)
+                    .desired_width(110.0),
+            );
             let valid = !library::clean_tag(&first).is_empty()
                 && !library::clean_tag(&second).is_empty()
                 && library::normalize(&first) != library::normalize(&second);

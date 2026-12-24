@@ -13,6 +13,7 @@ impl ClasseFacileApp {
         );
         ui.add(
             egui::TextEdit::multiline(&mut form.draft.comment)
+                .margin(widgets::FIELD)
                 .hint_text("Points d’appui, besoins, aménagements, échanges avec la famille…")
                 .desired_rows(4)
                 .desired_width(f32::INFINITY),

@@ -73,6 +73,7 @@ impl ClasseFacileApp {
         // Les retards d'abord, puis par date de retour.
         let loans = lib.find_loans(&self.shelf.search, true);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             if loans.is_empty() {
                 ui.label(RichText::new("Aucun prêt en cours.").color(theme::muted(dark)));
             }
@@ -92,6 +93,7 @@ impl ClasseFacileApp {
         let dark = ui.visuals().dark_mode;
         let past = lib.find_loans(&self.shelf.search, false);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             if past.is_empty() {
                 ui.label(
                     RichText::new("Aucun livre rendu pour l’instant.").color(theme::muted(dark)),

@@ -122,6 +122,7 @@ impl ClasseFacileApp {
                         ui.label(label);
                         ui.add(
                             egui::TextEdit::singleline(value)
+                                .margin(widgets::FIELD)
                                 .hint_text(hint)
                                 .desired_width(width),
                         );
@@ -177,6 +178,7 @@ impl ClasseFacileApp {
                         let enter_pressed = ui.input(|i| i.key_pressed(egui::Key::Enter));
                         let edit = ui.add(
                             egui::TextEdit::singleline(&mut draft.tag_input)
+                                .margin(widgets::FIELD)
                                 .hint_text("Autre étiquette")
                                 .desired_width(120.0),
                         );
@@ -191,6 +193,7 @@ impl ClasseFacileApp {
                     ui.label("Note (facultatif)");
                     ui.add(
                         egui::TextEdit::multiline(&mut draft.note)
+                            .margin(widgets::FIELD)
                             .hint_text("État, niveau de lecture, thème…")
                             .desired_rows(2)
                             .desired_width(width),

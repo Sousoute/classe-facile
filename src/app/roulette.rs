@@ -66,9 +66,10 @@ impl ClasseFacileApp {
             ui,
             "Roulette des élèves",
             &format!(
-                "{} · {} élève(s) en jeu sur {}",
+                "{} · {} élève{} en jeu sur {}",
                 class.name,
                 ids.len(),
+                if ids.len() > 1 { "s" } else { "" },
                 class.students.len()
             ),
         );
@@ -351,6 +352,7 @@ impl ClasseFacileApp {
                 changed |= ui
                     .add(
                         egui::TextEdit::singleline(&mut self.data.welcome_text)
+                            .margin(widgets::FIELD)
                             .hint_text("Bienvenue, Madame Dupont")
                             .desired_width(260.0),
                     )

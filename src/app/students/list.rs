@@ -83,63 +83,41 @@ impl ClasseFacileApp {
             return;
         }
         let dark = ui.visuals().dark_mode;
-        egui::ScrollArea::vertical().show(ui, |ui| {
-            Self::card(ui, |ui| {
-                ui.set_width(ui.available_width());
-                for (i, student) in students.iter().enumerate() {
-                    if i > 0 {
-                        let y = ui.cursor().top();
-                        let x = ui.max_rect().x_range();
-                        ui.painter()
-                            .hline(x, y, Stroke::new(1.0, theme::border(dark)));
-                    }
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| self.student_row(ui, student, order));
-                    ui.add_space(6.0);
-                }
-            });
-        });
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for student in &students {
+            let (area, _) =
+                ui.allocate_exact_size(Vec2::new(ui.available_width(), 60.0), egui::Sense::hover());
+            ui.painter().hline(
+                area.x_range(),
+                area.top() + 0.5,
+                Stroke::new(1.0, theme::border(dark)),
+            );
+            let mut row = ui.new_child(
+                egui::UiBuilder::new()
+                    .id_salt(student.id)
+                    .max_rect(area)
+                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            );
+            self.student_row(&mut row, student, order);
+        }
     }
 
     fn student_row(&mut self, ui: &mut egui::Ui, student: &Student, order: StudentOrder) {
-        let dark = ui.visuals().dark_mode;
         self.show_photo(ui, student.photo.as_deref(), 40.0);
         ui.add_space(6.0);
-        // Place gardée à droite pour les boutons (Modifier, menu, LSU).
-        let buttons = 150.0 + if student.lsu.is_empty() { 0.0 } else { 60.0 } + 130.0;
-        let text_width = (ui.available_width() - buttons).max(120.0);
-        ui.vertical(|ui| {
-            ui.set_max_width(text_width);
-            ui.label(
-                RichText::new(student.display_name(order))
-                    .size(14.5)
-                    .family(theme::bold())
-                    .color(theme::text(dark)),
-            );
-            if let Some(line) = student.comment.lines().find(|l| !l.trim().is_empty()) {
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(line.trim())
-                            .size(12.5)
-                            .color(theme::muted(dark)),
-                    )
-                    .truncate(),
-                )
-                .on_hover_text(&student.comment);
-            }
-        });
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.menu_button("···", |ui| {
+            ui.spacing_mut().item_spacing.x = 16.0;
+            let more = widgets::icon_button(ui, Icon::More, "Autres actions");
+            widgets::menu(&more, 200.0, |ui| {
                 if ui
                     .button("Supprimer la fiche…")
                     .on_hover_text("Supprimer l’élève, ses notes et sa place")
                     .clicked()
                 {
                     self.students.delete_pending = Some(student.id);
-                    ui.close();
                 }
             });
-            if ui.button("Modifier").clicked() {
+            if widgets::text_action(ui, "Modifier", 14.0).clicked() {
                 self.students.form = Some(StudentForm {
                     editing: Some(student.id),
                     draft: StudentDraft::of(student),
@@ -158,6 +136,7 @@ impl ClasseFacileApp {
                     crate::desktop::open_with_system(&file.path);
                 }
             }
+            name_and_comment(ui, student, order);
         });
     }
 
@@ -205,28 +184,14 @@ impl ClasseFacileApp {
             self.students.delete_pending = None;
             return;
         };
-        let (mut cancel, mut confirm) = (false, false);
-        egui::Window::new("Confirmer la suppression")
-            .collapsible(false)
-            .resizable(false)
-            .show(ui.ctx(), |ui| {
-                ui.label(format!(
-                    "Cette action supprimera la fiche de {name}, ses notes et sa place. Continuer ?"
-                ));
-                ui.horizontal(|ui| {
-                    cancel = ui.button("Annuler").clicked();
-                    confirm = ui
-                        .add(
-                            egui::Button::new("Supprimer définitivement")
-                                .fill(Color32::from_rgb(190, 67, 67)),
-                        )
-                        .clicked();
-                });
-            });
-        if cancel {
+        let text = "Sa fiche, ses notes et sa place seront supprimées. \
+                    Ctrl+Z permet de revenir en arrière.";
+        let title = format!("Supprimer {name} ?");
+        let answer = widgets::confirm(ui.ctx(), &title, text, "Supprimer");
+        if answer == Some(false) {
             self.students.delete_pending = None;
         }
-        if confirm {
+        if answer == Some(true) {
             self.students.delete_pending = None;
             self.push_undo_snapshot();
             if let Some(c) = self.current_mut()
@@ -245,5 +210,38 @@ impl ClasseFacileApp {
             save(&self.data);
             self.toast("Fiche élève supprimée, notes conservées pour les autres élèves.");
         }
+    }
+}
+
+/// Le nom, et sous lui la première ligne de l'observation, centrés dans la
+/// place que laissent les boutons.
+fn name_and_comment(ui: &mut egui::Ui, student: &Student, order: StudentOrder) {
+    let dark = ui.visuals().dark_mode;
+    let width = ui.available_width();
+    let line = |text: String, font: FontId, ink: Color32| {
+        let mut job = egui::text::LayoutJob::simple_singleline(text, font, ink);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+        ui.painter().layout_job(job)
+    };
+    let name = line(
+        student.display_name(order),
+        theme::bold_font(15.0),
+        theme::text(dark),
+    );
+    let comment = student
+        .comment
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .map(|l| line(l.to_owned(), FontId::proportional(13.0), theme::muted(dark)));
+    let (area, response) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
+    let under = comment.as_ref().map_or(0.0, |c| c.size().y + 2.0);
+    let top = area.center().y - (name.size().y + under) / 2.0;
+    let below = Pos2::new(area.left(), top + name.size().y + 2.0);
+    ui.painter()
+        .galley(Pos2::new(area.left(), top), name, theme::text(dark));
+    if let Some(comment) = comment {
+        ui.painter().galley(below, comment, theme::muted(dark));
+        response.on_hover_text(&student.comment);
     }
 }

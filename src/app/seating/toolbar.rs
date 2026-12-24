@@ -96,6 +96,7 @@ impl ClasseFacileApp {
             ui.horizontal(|ui| {
                 let field = ui.add(
                     egui::TextEdit::singleline(name)
+                        .margin(widgets::FIELD)
                         .background_color(theme::track(dark))
                         .desired_width(170.0)
                         .hint_text("Ex. Plan d’octobre"),
@@ -129,6 +130,7 @@ impl ClasseFacileApp {
         ui.label(RichText::new("Nouveau plan").family(theme::bold()));
         ui.add(
             egui::TextEdit::singleline(&mut self.seating.new_plan_name)
+                .margin(widgets::FIELD)
                 .background_color(theme::track(dark))
                 .hint_text("Nom du nouveau plan")
                 .desired_width(240.0),

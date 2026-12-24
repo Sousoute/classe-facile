@@ -1,6 +1,6 @@
 //! Jetons visuels partagés et style egui de l'application.
 //!
-//! Une règle par décision : fond neutre, cartes blanches cernées d'un filet,
+//! Une règle par décision : fond blanc, filets fins plutôt que des aplats,
 //! trois sortes de boutons (principal plein, secondaire blanc cerné, discret
 //! en texte), une couleur d'accent au choix qui ne sert qu'à l'action
 //! principale et à la sélection, quatre tailles de texte.
@@ -16,14 +16,15 @@ pub const GREEN: Color32 = Color32::from_rgb(36, 138, 61);
 pub const AMBER: Color32 = Color32::from_rgb(150, 92, 0);
 pub const AMBER_WASH: Color32 = Color32::from_rgb(255, 243, 220);
 
-const LIGHT_CANVAS: Color32 = Color32::from_rgb(246, 246, 243);
-const LIGHT_SIDEBAR: Color32 = Color32::from_rgb(239, 239, 235);
-const LIGHT_SECONDARY: Color32 = Color32::from_rgb(91, 98, 107);
-const LIGHT_SEPARATOR: Color32 = Color32::from_rgb(227, 227, 222);
-const LIGHT_FILL: Color32 = Color32::from_rgb(236, 236, 232);
+/// Bouton qui supprime pour de bon.
+pub const DANGER: Color32 = Color32::from_rgb(190, 67, 67);
+
+const LIGHT_CANVAS: Color32 = Color32::WHITE;
+const LIGHT_SECONDARY: Color32 = Color32::from_rgb(98, 100, 106);
+const LIGHT_SEPARATOR: Color32 = Color32::from_rgb(228, 229, 232);
+const LIGHT_FILL: Color32 = Color32::from_rgb(239, 240, 242);
 
 const DARK_CANVAS: Color32 = Color32::from_rgb(22, 22, 24);
-const DARK_SIDEBAR: Color32 = Color32::from_rgb(32, 32, 35);
 const DARK_CARD: Color32 = Color32::from_rgb(38, 38, 41);
 const DARK_ELEVATED: Color32 = Color32::from_rgb(48, 48, 52);
 const DARK_SEPARATOR: Color32 = Color32::from_rgb(62, 62, 66);
@@ -198,19 +199,30 @@ pub fn accent_text(dark: bool) -> Color32 {
     }
 }
 
-pub fn sidebar_fill(dark: bool) -> Color32 {
-    if dark { DARK_SIDEBAR } else { LIGHT_SIDEBAR }
-}
-
-pub fn nav_text(dark: bool) -> Color32 {
-    text(dark)
-}
-
+/// Fond d'une ligne ou d'une case survolée.
 pub fn hover_fill(dark: bool) -> Color32 {
     if dark {
         Color32::from_rgb(50, 50, 54)
     } else {
-        Color32::from_rgb(228, 228, 223)
+        Color32::from_rgb(230, 231, 234)
+    }
+}
+
+/// Pastille posée sur une piste grise : l'option ou la page choisie.
+pub fn pill(dark: bool) -> Color32 {
+    if dark {
+        Color32::from_rgb(92, 92, 98)
+    } else {
+        Color32::WHITE
+    }
+}
+
+pub fn pill_shadow() -> Shadow {
+    Shadow {
+        offset: [0, 1],
+        blur: 3,
+        spread: 0,
+        color: Color32::from_black_alpha(34),
     }
 }
 
@@ -220,7 +232,7 @@ pub fn control_stroke(dark: bool) -> Color32 {
     if dark {
         Color32::from_rgb(78, 78, 84)
     } else {
-        Color32::from_rgb(214, 214, 208)
+        Color32::from_rgb(211, 213, 217)
     }
 }
 
@@ -336,17 +348,17 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     let button_hover = if dark {
         Color32::from_rgb(58, 58, 63)
     } else {
-        Color32::from_rgb(243, 243, 240)
+        Color32::from_rgb(246, 246, 248)
     };
     let hovered = if dark {
         Color32::from_rgb(70, 70, 75)
     } else {
-        Color32::from_rgb(226, 226, 221)
+        Color32::from_rgb(228, 229, 232)
     };
     let pressed = if dark {
         Color32::from_rgb(84, 84, 90)
     } else {
-        Color32::from_rgb(232, 232, 227)
+        Color32::from_rgb(233, 234, 237)
     };
     let edge = Stroke::new(1.0, control_stroke(dark));
     visuals.widgets.inactive.bg_fill = neutral;
@@ -401,6 +413,9 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
     style.spacing.scroll = egui::style::ScrollStyle::floating();
     style.spacing.scroll.floating_width = 6.0;
     style.spacing.scroll.bar_width = 8.0;
+    // Une barre de défilement grise, pas noire.
+    style.spacing.scroll.active_handle_opacity = 0.25;
+    style.spacing.scroll.interact_handle_opacity = 0.45;
     style.animation_time = motion(0.18);
     style
         .text_styles

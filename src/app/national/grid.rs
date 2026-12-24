@@ -11,6 +11,7 @@ impl ClasseFacileApp {
         dark: bool,
     ) {
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(card_title("Élève par élève", dark));
             ui.label(
                 RichText::new(

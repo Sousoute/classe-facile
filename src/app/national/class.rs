@@ -14,6 +14,7 @@ impl ClasseFacileApp {
         let evaluated = evals.len();
         let mut clicked = None;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(card_title(
                 format!("La classe en {}", subject.label().to_lowercase()),
                 dark,
@@ -149,6 +150,7 @@ impl ClasseFacileApp {
             .collect();
         let mut close = false;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(
                     RichText::new(format!(

@@ -46,9 +46,12 @@ impl ClasseFacileApp {
             Some(Request::Remove(period)) => self.remove_bulletin(student_id, &period),
             None => {}
         }
-        if self.meeting.draft.is_some() {
+        if let Some(draft) = &self.meeting.draft {
+            // Un historique de frappe par bulletin : Ctrl+Z ne ramène pas le
+            // texte d'un autre élève.
+            let id = ("bulletin", student_id, draft.period.clone());
             ui.add_space(12.0);
-            self.bulletin_editor(ui);
+            ui.push_id(id, |ui| self.bulletin_editor(ui));
         }
     }
 

@@ -19,6 +19,7 @@ impl ClasseFacileApp {
         let mut close = false;
         let mut submit = false;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new(format!("Bulletin du {}", draft.period))
                     .size(16.0)
@@ -58,14 +59,21 @@ impl ClasseFacileApp {
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
-                    ui.add_sized([name_w, 24.0], egui::TextEdit::singleline(&mut row.name));
                     ui.add_sized(
-                        [66.0, 24.0],
-                        egui::TextEdit::singleline(&mut row.student).hint_text("—"),
+                        [name_w, 31.0],
+                        egui::TextEdit::singleline(&mut row.name).margin(widgets::FIELD),
                     );
                     ui.add_sized(
-                        [66.0, 24.0],
-                        egui::TextEdit::singleline(&mut row.class).hint_text("—"),
+                        [66.0, 31.0],
+                        egui::TextEdit::singleline(&mut row.student)
+                            .margin(widgets::FIELD)
+                            .hint_text("—"),
+                    );
+                    ui.add_sized(
+                        [66.0, 31.0],
+                        egui::TextEdit::singleline(&mut row.class)
+                            .margin(widgets::FIELD)
+                            .hint_text("—"),
                     );
                     if ui
                         .small_button("×")
@@ -77,9 +85,10 @@ impl ClasseFacileApp {
                 });
                 ui.add(
                     egui::TextEdit::multiline(&mut row.comment)
+                        .margin(widgets::FIELD)
                         .hint_text("Appréciation du professeur")
                         .desired_rows(1)
-                        .desired_width(full),
+                        .desired_width(full - 20.0),
                 );
             }
             ui.add_space(6.0);
@@ -87,12 +96,16 @@ impl ClasseFacileApp {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 header(ui, "Moyenne générale", name_w);
                 ui.add_sized(
-                    [66.0, 24.0],
-                    egui::TextEdit::singleline(&mut draft.general).hint_text("—"),
+                    [66.0, 31.0],
+                    egui::TextEdit::singleline(&mut draft.general)
+                        .margin(widgets::FIELD)
+                        .hint_text("—"),
                 );
                 ui.add_sized(
-                    [66.0, 24.0],
-                    egui::TextEdit::singleline(&mut draft.class_general).hint_text("—"),
+                    [66.0, 31.0],
+                    egui::TextEdit::singleline(&mut draft.class_general)
+                        .margin(widgets::FIELD)
+                        .hint_text("—"),
                 );
             });
             if let Some(i) = remove {
@@ -106,24 +119,27 @@ impl ClasseFacileApp {
             let width = ui.available_width().min(520.0);
             ui.add(
                 egui::TextEdit::multiline(&mut draft.summary)
+                    .margin(widgets::FIELD)
                     .hint_text("Appréciation globale du conseil de classe")
                     .desired_rows(3)
-                    .desired_width(width),
+                    .desired_width(width - 20.0),
             );
             egui::Grid::new("bulletin_synthesis")
                 .spacing([8.0, 4.0])
                 .show(ui, |ui| {
                     ui.label("Mention");
                     ui.add_sized(
-                        [width - 90.0, 24.0],
+                        [width - 90.0, 31.0],
                         egui::TextEdit::singleline(&mut draft.mention)
+                            .margin(widgets::FIELD)
                             .hint_text("Compliments, Encouragements…"),
                     );
                     ui.end_row();
                     ui.label("Assiduité");
                     ui.add_sized(
-                        [width - 90.0, 24.0],
+                        [width - 90.0, 31.0],
                         egui::TextEdit::singleline(&mut draft.attendance)
+                            .margin(widgets::FIELD)
                             .hint_text("Absences, retards"),
                     );
                     ui.end_row();

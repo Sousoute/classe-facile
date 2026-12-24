@@ -113,7 +113,7 @@ impl ClasseFacileApp {
                 let chip = egui::Button::new(RichText::new(label).size(13.0).color(if selected {
                     theme::card_fill(dark)
                 } else {
-                    theme::nav_text(dark)
+                    theme::text(dark)
                 }))
                 .fill(if selected {
                     theme::text(dark)

@@ -153,6 +153,7 @@ impl ClasseFacileApp {
         }
         if with == 0 {
             Self::card(ui, |ui| {
+                ui.set_width(ui.available_width());
                 ui.label(card_title("Aucun résultat pour l’instant.", dark).size(16.0));
                 ui.label(
                     RichText::new(
