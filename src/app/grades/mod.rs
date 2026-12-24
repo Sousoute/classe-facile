@@ -209,7 +209,10 @@ impl ClasseFacileApp {
                     .color(theme::muted(ui.visuals().dark_mode)),
             );
         } else if self.gradebook_compact {
-            self.edit_grade_card(ui, &view, &mut requests);
+            // Un historique de frappe par évaluation : Ctrl+Z n'y ramène pas
+            // les notes d'une autre.
+            let edited = self.grades.edit.as_ref().map(|form| form.index);
+            ui.push_id(edited, |ui| self.edit_grade_card(ui, &view, &mut requests));
             self.grade_cards(ui, &view, &mut requests);
         } else {
             let sheet = self.gradebook_sheet(ui);

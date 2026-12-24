@@ -19,6 +19,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Le menu de gauche disparaît au profit d'une seule barre en haut : la classe à gauche, les pages au centre (Classe, En classe, Suivi), les réglages et les boutons de la fenêtre à droite. « Annuler » et « Rétablir » sont dans le menu de la classe. Fond blanc, filets fins au lieu des cadres.
 - « Aujourd'hui » : la date en grand, une phrase qui dit ce qui attend, et une ligne par chose à faire, cliquable en entier. « Compléter » ouvre directement la première case vide de l'évaluation. Une évaluation datée d'un jour à venir ne réclame plus de notes.
 - Carnet : il s'ouvre sur le trimestre en cours ; l'en-tête et la moyenne de la classe restent visibles en descendant ; les notes en couleur deviennent une option du menu « ··· », où passent aussi la vue par évaluation, les grilles et l'export CSV.
+- Vue par évaluation : les élèves se rangent en colonnes, à la lecture comme à la saisie.
 - Appréciations : elles s'enregistrent au fil de la frappe, sans bouton.
 - Minuteur : l'anneau et les chiffres occupent la page, les réglages s'effacent pendant le décompte. Avant le départ, « −1 min » et « +1 min » changent la durée. « Projeter » garde l'anneau seul en plein écran.
 - Première ouverture : la page de bienvenue demande juste le nom de la première classe.

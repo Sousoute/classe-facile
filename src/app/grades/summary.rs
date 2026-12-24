@@ -351,8 +351,12 @@ fn grade_card(ui: &mut egui::Ui, column: &Column, view: &View, req: &mut Request
                 .filter(|c| !matches!(c.as_str(), "" | "ABS" | "DISP"))
                 .count();
             ui.label(
-                RichText::new(format!("{graded} notés sur {}", view.students.len()))
-                    .color(theme::muted(dark)),
+                RichText::new(format!(
+                    "{graded} noté{} sur {}",
+                    if graded > 1 { "s" } else { "" },
+                    view.students.len()
+                ))
+                .color(theme::muted(dark)),
             );
         });
     });
@@ -360,43 +364,62 @@ fn grade_card(ui: &mut egui::Ui, column: &Column, view: &View, req: &mut Request
     marks_in_columns(ui, column, view);
 }
 
-/// Les élèves et leur note, en autant de colonnes que la place en permet.
-fn marks_in_columns(ui: &mut egui::Ui, column: &Column, view: &View) {
-    const LINE: f32 = 28.0;
+/// Place de chaque élève quand la classe se range en autant de colonnes que la
+/// largeur en permet, une ligne de hauteur `line` par élève.
+pub(super) fn in_columns(
+    ui: &mut egui::Ui,
+    count: usize,
+    line: f32,
+) -> impl Fn(usize) -> egui::Rect + use<> {
     const GAP: f32 = 40.0;
-    let dark = ui.visuals().dark_mode;
     let width = ui.available_width();
     let columns = ((width + GAP) / (220.0 + GAP)).floor().max(1.0) as usize;
-    let lines = view.students.len().div_ceil(columns);
+    let lines = count.div_ceil(columns).max(1);
     let each = (width + GAP) / columns as f32 - GAP;
     let (area, _) =
-        ui.allocate_exact_size(Vec2::new(width, LINE * lines as f32), egui::Sense::hover());
-    let painter = ui.painter();
-    for (k, (student, cell)) in view.students.iter().zip(&column.cells).enumerate() {
+        ui.allocate_exact_size(Vec2::new(width, line * lines as f32), egui::Sense::hover());
+    move |k| {
         let left = area.left() + (k / lines) as f32 * (each + GAP);
-        let y = area.top() + ((k % lines) as f32 + 0.5) * LINE;
-        let mut name = egui::text::LayoutJob::simple_singleline(
-            student.name.clone(),
-            FontId::proportional(14.0),
-            theme::text(dark),
-        );
-        name.wrap = egui::text::TextWrapping::truncate_at_width(each - 50.0);
-        let name = painter.layout_job(name);
-        let at = Pos2::new(left, y - name.size().y / 2.0);
-        painter.galley(at, name, theme::text(dark));
-        let (shown, ink) = match cell.as_str() {
-            "" => ("–", theme::muted(dark)),
-            "ABS" => ("abs.", theme::muted(dark)),
-            "DISP" => ("disp.", theme::muted(dark)),
-            "NR" => ("NR", theme::urgent(dark)),
-            score => (score, theme::text(dark)),
-        };
-        painter.text(
-            Pos2::new(left + each, y),
-            egui::Align2::RIGHT_CENTER,
-            shown,
-            theme::bold_font(14.0),
-            ink,
-        );
+        let top = area.top() + (k % lines) as f32 * line;
+        egui::Rect::from_min_size(Pos2::new(left, top), Vec2::new(each, line))
+    }
+}
+
+/// Nom d'un élève au milieu de sa ligne, coupé avant les `end` derniers points.
+pub(super) fn pupil_name(ui: &egui::Ui, name: &str, line: egui::Rect, end: f32) {
+    let ink = theme::text(ui.visuals().dark_mode);
+    let font = FontId::proportional(14.0);
+    let mut job = egui::text::LayoutJob::simple_singleline(name.to_owned(), font, ink);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(line.width() - end);
+    let name = ui.painter().layout_job(job);
+    let at = Pos2::new(line.left(), line.center().y - name.size().y / 2.0);
+    ui.painter().galley(at, name, ink);
+}
+
+/// Note d'un élève, au bout de sa ligne.
+pub(super) fn pupil_mark(ui: &egui::Ui, mark: &str, line: egui::Rect) {
+    let dark = ui.visuals().dark_mode;
+    let (shown, ink) = match mark {
+        "" => ("–", theme::muted(dark)),
+        "ABS" => ("abs.", theme::muted(dark)),
+        "DISP" => ("disp.", theme::muted(dark)),
+        "NR" => ("NR", theme::urgent(dark)),
+        score => (score, theme::text(dark)),
+    };
+    ui.painter().text(
+        line.right_center(),
+        egui::Align2::RIGHT_CENTER,
+        shown,
+        theme::bold_font(14.0),
+        ink,
+    );
+}
+
+/// Les élèves et leur note.
+fn marks_in_columns(ui: &mut egui::Ui, column: &Column, view: &View) {
+    let place = in_columns(ui, view.students.len(), 28.0);
+    for (k, (student, cell)) in view.students.iter().zip(&column.cells).enumerate() {
+        pupil_name(ui, &student.name, place(k), 50.0);
+        pupil_mark(ui, cell, place(k));
     }
 }

@@ -54,8 +54,8 @@ impl ClasseFacileApp {
             ui.add_space(6.0);
             ui.horizontal_wrapped(|ui| {
                 for (label, text, width) in [
-                    ("Nom", &mut form.header.title, 180.0),
-                    ("Date", &mut form.header.date, 90.0),
+                    ("Nom", &mut form.header.title, 164.0),
+                    ("Date", &mut form.header.date, 106.0),
                     ("Sur", &mut form.header.max, 50.0),
                     ("Coefficient", &mut form.header.coefficient, 50.0),
                 ] {
@@ -75,31 +75,8 @@ impl ClasseFacileApp {
                 );
             });
             if !view.students.is_empty() {
-                ui.add_space(6.0);
-                egui::Grid::new("edit_grade_compact_scores")
-                    .striped(true)
-                    .show(ui, |ui| {
-                        for student in &view.students {
-                            ui.label(&student.name);
-                            let text = form.scores.entry(student.id).or_default();
-                            if column.rubric {
-                                // Notes calculées par la grille : affichées seulement.
-                                ui.label(if text.is_empty() {
-                                    "–"
-                                } else {
-                                    text.as_str()
-                                });
-                            } else {
-                                ui.add(
-                                    egui::TextEdit::singleline(text)
-                                        .margin(widgets::FIELD)
-                                        .desired_width(80.0)
-                                        .hint_text("–"),
-                                );
-                            }
-                            ui.end_row();
-                        }
-                    });
+                ui.add_space(10.0);
+                edit_scores(ui, &mut form.scores, view, column.rubric);
             }
             ui.add_space(8.0);
             if !form.error.is_empty() {
@@ -176,5 +153,31 @@ impl ClasseFacileApp {
         }
         save(&self.data);
         Ok(())
+    }
+}
+
+/// Une case par élève, aux mêmes places que dans la carte de l'évaluation. Les
+/// notes calculées par une grille sont affichées seulement.
+fn edit_scores(ui: &mut egui::Ui, scores: &mut HashMap<u64, String>, view: &View, rubric: bool) {
+    const FIELD: f32 = 76.0;
+    let place = summary::in_columns(ui, view.students.len(), 37.0);
+    // Les cases se posent à part : elles ne déplacent pas la suite de la carte.
+    let mut cells = ui.new_child(egui::UiBuilder::new().id_salt("edit_scores"));
+    for (k, student) in view.students.iter().enumerate() {
+        let line = place(k);
+        summary::pupil_name(&cells, &student.name, line, FIELD + 12.0);
+        let text = scores.entry(student.id).or_default();
+        if rubric {
+            summary::pupil_mark(&cells, text, line);
+            continue;
+        }
+        let field = line
+            .with_min_x(line.right() - FIELD)
+            .shrink2(Vec2::new(0.0, 3.0));
+        let edit = egui::TextEdit::singleline(text)
+            .margin(widgets::FIELD)
+            .horizontal_align(egui::Align::RIGHT)
+            .hint_text("–");
+        cells.put(field, edit);
     }
 }
