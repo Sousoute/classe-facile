@@ -18,6 +18,7 @@ impl ClasseFacileApp {
             if ui
                 .add(
                     egui::TextEdit::singleline(&mut goal_name)
+                        .margin(widgets::FIELD)
                         .font(theme::bold_font(18.0))
                         .desired_width(f32::INFINITY),
                 )
@@ -201,6 +202,7 @@ impl ClasseFacileApp {
         });
         ui.add_space(14.0);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.spacing_mut().interact_size.y = 0.0;
             ui.label(card_title("Historique du coffre", dark));
             ui.add_space(6.0);

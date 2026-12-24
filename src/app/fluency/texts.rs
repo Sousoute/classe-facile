@@ -46,10 +46,10 @@ impl ClasseFacileApp {
                             .size(12.0)
                             .color(theme::muted(dark)),
                     );
-                    if ui.small_button("Modifier").clicked() {
+                    if Self::quiet_button(ui, "Modifier") {
                         edit = Some(*id);
                     }
-                    if ui.small_button("Supprimer").clicked() {
+                    if Self::quiet_button(ui, "Supprimer…") {
                         remove = Some(*id);
                     }
                 });
@@ -158,6 +158,7 @@ impl ClasseFacileApp {
         let dark = ui.visuals().dark_mode;
         let (mut submit, mut close) = (false, false);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new(if editor.id.is_some() {
                     "Modifier le texte"
@@ -173,6 +174,7 @@ impl ClasseFacileApp {
                 ui.label("Titre");
                 ui.add(
                     egui::TextEdit::singleline(&mut editor.title)
+                        .margin(widgets::FIELD)
                         .hint_text("Ex. Le phare de l'île aux Mouettes")
                         .desired_width(360.0),
                 );
@@ -180,6 +182,7 @@ impl ClasseFacileApp {
             ui.add_space(6.0);
             ui.add(
                 egui::TextEdit::multiline(&mut editor.text)
+                    .margin(widgets::FIELD)
                     .hint_text("Collez ou tapez le texte. Une ligne vide sépare deux paragraphes.")
                     .desired_rows(10)
                     .desired_width(f32::INFINITY),

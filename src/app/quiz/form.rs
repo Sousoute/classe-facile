@@ -87,6 +87,7 @@ impl ClasseFacileApp {
         };
         let mut action = None;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             let dark = ui.visuals().dark_mode;
             ui.label(
                 RichText::new("Créer un QCM")
@@ -98,6 +99,7 @@ impl ClasseFacileApp {
             ui.label("Titre du questionnaire");
             ui.add(
                 egui::TextEdit::singleline(&mut form.title)
+                    .margin(widgets::FIELD)
                     .hint_text("Ex. Révision sur les fractions"),
             );
             ui.horizontal(|ui| {
@@ -108,11 +110,19 @@ impl ClasseFacileApp {
                 );
                 toggle(ui, &mut form.shuffle_answers, "Mélanger les réponses");
                 ui.label("Temps total (min)");
-                ui.add(egui::TextEdit::singleline(&mut form.timer).desired_width(48.0))
-                    .on_hover_text("0 = sans limite");
+                ui.add(
+                    egui::TextEdit::singleline(&mut form.timer)
+                        .margin(widgets::FIELD)
+                        .desired_width(48.0),
+                )
+                .on_hover_text("0 = sans limite");
                 ui.label("Par question (s)");
-                ui.add(egui::TextEdit::singleline(&mut form.question_timer).desired_width(48.0))
-                    .on_hover_text("0 = sans limite");
+                ui.add(
+                    egui::TextEdit::singleline(&mut form.question_timer)
+                        .margin(widgets::FIELD)
+                        .desired_width(48.0),
+                )
+                .on_hover_text("0 = sans limite");
             });
             ui.add_space(12.0);
             ui.horizontal(|ui| {
@@ -126,6 +136,7 @@ impl ClasseFacileApp {
             ui.label("Question");
             ui.add(
                 egui::TextEdit::multiline(&mut form.prompt)
+                    .margin(widgets::FIELD)
                     .hint_text("Écrivez votre question ici…")
                     .desired_rows(2),
             );
@@ -135,6 +146,7 @@ impl ClasseFacileApp {
                     ui.label(format!("Réponse {}", i + 1));
                     ui.add(
                         egui::TextEdit::singleline(&mut form.choices[i])
+                            .margin(widgets::FIELD)
                             .hint_text("Proposition de réponse"),
                     );
                 });

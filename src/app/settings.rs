@@ -39,10 +39,11 @@ impl ClasseFacileApp {
             .collapsible(false)
             .resizable(false)
             .default_width(520.0)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            // Centrée sous la barre du haut, sans la recouvrir.
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, navbar::HEIGHT / 2.0])
             .show(ctx, |ui| {
                 ui.set_width(520.0);
-                let max_height = ctx.content_rect().height() - 160.0;
+                let max_height = ctx.content_rect().height() - navbar::HEIGHT - 130.0;
                 egui::ScrollArea::vertical()
                     .max_height(max_height)
                     .min_scrolled_height(max_height.min(560.0))
@@ -115,6 +116,7 @@ impl ClasseFacileApp {
                 if ui
                     .add(
                         egui::TextEdit::singleline(&mut self.data.school_name)
+                            .margin(widgets::FIELD)
                             .hint_text("Collège des Tilleuls")
                             .desired_width(260.0),
                     )

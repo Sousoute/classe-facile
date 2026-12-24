@@ -60,7 +60,7 @@ pub(crate) fn weighted_average_20(
             _ => (sum, total),
         },
     );
-    (total > 0.0).then(|| sum / total)
+    (total > 0.0).then_some(sum / total)
 }
 
 #[cfg(test)]

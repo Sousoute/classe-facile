@@ -8,6 +8,7 @@ impl ClasseFacileApp {
         self.bank_music_card(ui, dark);
         ui.add_space(14.0);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(card_title("Motifs", dark));
             ui.label(
                 RichText::new("Un motif nomme un comportement observable. Montant positif : gain ; négatif : retrait.")
@@ -22,7 +23,10 @@ impl ClasseFacileApp {
                     for (i, m) in bank.motives.iter().enumerate() {
                         let mut label = m.label.clone();
                         if ui
-                            .add_sized([280.0, 30.0], egui::TextEdit::singleline(&mut label))
+                            .add_sized(
+                                [280.0, 30.0],
+                                egui::TextEdit::singleline(&mut label).margin(widgets::FIELD),
+                            )
                             .changed()
                         {
                             edit = Some(typed(("motive-label", i), move |b: &mut Bank| {
@@ -59,6 +63,7 @@ impl ClasseFacileApp {
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.bank_ui.new_motive)
+                        .margin(widgets::FIELD)
                         .hint_text("Nouveau motif (ex. : Prise de parole)")
                         .desired_width(280.0),
                 );
@@ -88,6 +93,7 @@ impl ClasseFacileApp {
         });
         ui.add_space(14.0);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             let mut withdrawals = bank.withdrawals;
             if ui
                 .checkbox(
@@ -106,6 +112,7 @@ impl ClasseFacileApp {
         });
         ui.add_space(14.0);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(card_title("Remise à zéro", dark));
             ui.label(
                 RichText::new("Vide les porte-monnaie, le coffre et l’historique de cette classe. Les motifs et le magasin sont gardés ; « Annuler » permet de revenir en arrière.")
@@ -151,6 +158,7 @@ impl ClasseFacileApp {
 
     pub(super) fn bank_music_card(&mut self, ui: &mut egui::Ui, dark: bool) {
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(card_title("Musique de la banque", dark));
             ui.label(
                 RichText::new(

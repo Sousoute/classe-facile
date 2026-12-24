@@ -14,6 +14,7 @@ use std::{
 
 mod backups_ui;
 mod bank;
+mod classes;
 mod diagnostic;
 mod fluency;
 mod gradebook;
@@ -23,6 +24,7 @@ mod layout;
 mod library;
 mod meeting;
 mod national;
+mod navbar;
 mod portal_ui;
 mod pronote_ui;
 mod quiz;
@@ -97,6 +99,7 @@ pub(crate) struct ClasseFacileApp {
     students: students::Students,
     quiz_session_code: String,
     page: Page,
+    nav: navbar::Nav,
     /// Page affichée et début de son apparition (fondu).
     shown_page: Page,
     page_since: std::time::Instant,
@@ -117,13 +120,7 @@ pub(crate) struct ClasseFacileApp {
     pronote_grade: Option<usize>,
     pronote_on_20: bool,
     gradebook_compact: bool,
-    new_class_name: String,
-    class_icon: String,
-    new_class_dialog: bool,
-    class_manager_open: bool,
-    class_edit_index: Option<usize>,
-    class_edit_name: String,
-    class_delete_pending: Option<String>,
+    classes: classes::Classes,
     qr_texture: Option<egui::TextureHandle>,
     seating: seating::Seating,
     /// Écran Bibliothèque : onglet, recherche, fiche ouverte, prêt en cours…
@@ -184,6 +181,7 @@ impl Default for ClasseFacileApp {
             students: students::Students::default(),
             quiz_session_code: String::new(),
             page: Page::Accueil,
+            nav: Default::default(),
             shown_page: Page::Accueil,
             page_since: std::time::Instant::now(),
             grades: Default::default(),
@@ -202,13 +200,7 @@ impl Default for ClasseFacileApp {
             pronote_grade: None,
             pronote_on_20: false,
             gradebook_compact: false,
-            new_class_name: String::new(),
-            class_icon: "📘".into(),
-            new_class_dialog: false,
-            class_manager_open: false,
-            class_edit_index: None,
-            class_edit_name: String::new(),
-            class_delete_pending: None,
+            classes: Default::default(),
             qr_texture: None,
             seating: Default::default(),
             shelf: Default::default(),
@@ -246,6 +238,7 @@ impl Default for ClasseFacileApp {
         };
         // Le thème choisi est gardé d'une séance à l'autre.
         app.dark_theme = app.data.dark_theme;
+        app.selected_period = gradebook::opening_period(app.current(), &crate::library::today());
         theme::set_accent(app.data.accent);
         theme::set_reduce_motion(app.data.reduce_motion);
         if app.data.portal_enabled {
@@ -385,6 +378,7 @@ impl ClasseFacileApp {
     /// brouillons qui désignent une évaluation ou un élève par leur rang dans
     /// l'ancienne classe sont abandonnés.
     pub(crate) fn class_changed(&mut self) {
+        self.classes.forget_class();
         self.grades.forget_class();
         self.fluency.forget_class();
         self.diagnostic.forget_class();
@@ -406,13 +400,8 @@ impl ClasseFacileApp {
         {
             self.rubric_editor = None;
         }
-        // Un onglet propre à l'ancienne classe laisserait un tableau vide.
-        let tab_exists = self
-            .current()
-            .is_some_and(|c| c.periods.contains(&self.selected_period));
-        if !tab_exists {
-            self.selected_period = gradebook::ALL_TABS.into();
-        }
+        // Une période propre à l'ancienne classe laisserait un tableau vide.
+        self.selected_period = gradebook::opening_period(self.current(), &crate::library::today());
     }
     pub(crate) fn push_undo_snapshot(&mut self) {
         self.undo_stack.push(self.data.clone());
@@ -433,6 +422,8 @@ impl ClasseFacileApp {
             if !same_class {
                 self.class_changed();
             }
+            self.sheet.close_card();
+            self.grades.reload();
             save(&self.data);
             self.toast("Modification annulée.");
         }
@@ -449,6 +440,8 @@ impl ClasseFacileApp {
             if !same_class {
                 self.class_changed();
             }
+            self.sheet.close_card();
+            self.grades.reload();
             save(&self.data);
             self.toast("Modification rétablie.");
         }
@@ -613,16 +606,11 @@ impl ClasseFacileApp {
         self.notice = Some(message.into());
         self.notice_at = std::time::Instant::now();
     }
+    /// Titre d'une page, et une phrase qui dit à quoi elle sert.
     pub(crate) fn heading(ui: &mut egui::Ui, title: &str, sub: &str) {
         let dark = ui.visuals().dark_mode;
-        ui.label(
-            RichText::new(title)
-                .size(26.0)
-                .family(theme::bold())
-                .color(theme::text(dark)),
-        );
-        ui.add_space(2.0);
-        ui.label(RichText::new(sub).size(14.0).color(theme::muted(dark)));
+        ui.label(widgets::title_job(title, 36.0, theme::text(dark)));
+        ui.label(RichText::new(sub).size(15.0).color(theme::muted(dark)));
     }
     /// Carte blanche cernée d'un filet, à peine en relief.
     pub(crate) fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
@@ -640,9 +628,18 @@ impl ClasseFacileApp {
     pub(crate) fn accent_button(ui: &mut egui::Ui, text: &str) -> bool {
         widgets::filled_button(ui, text, None, 34.0).clicked()
     }
-    pub(crate) fn primary(ui: &mut egui::Ui, text: &str) -> bool {
-        let width = ui.available_width().min(260.0);
-        widgets::filled_button(ui, text, Some(width), 40.0).clicked()
+    /// Bouton discret : texte d'accent, sans fond ni filet.
+    pub(crate) fn quiet_button(ui: &mut egui::Ui, text: &str) -> bool {
+        let dark = ui.visuals().dark_mode;
+        ui.add(
+            egui::Button::new(
+                RichText::new(text)
+                    .family(theme::bold())
+                    .color(theme::accent_text(dark)),
+            )
+            .frame(false),
+        )
+        .clicked()
     }
     pub(crate) fn photo_bytes(&mut self, path: &str) -> Option<Vec<u8>> {
         if self.textures.iter().any(|(p, _)| p == path) {

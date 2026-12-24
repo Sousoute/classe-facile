@@ -1,9 +1,9 @@
-//! Onglets du carnet : un par période, plus « Tout » ; créer, renommer,
-//! supprimer un onglet.
+//! Période affichée par le carnet : un grand titre qui ouvre la liste des
+//! périodes ; en créer, en renommer, en supprimer une.
 
 use super::*;
 
-/// Où placer le curseur quand le champ du nom d'onglet le reprend.
+/// Où placer le curseur quand le champ du nom de période le reprend.
 #[derive(Clone, Copy)]
 pub(super) enum TabFocus {
     /// Champ qui s'ouvre : l'ancien nom est sélectionné, on tape le nouveau.
@@ -12,88 +12,116 @@ pub(super) enum TabFocus {
     End,
 }
 
-/// Demande faite depuis un onglet (menu du clic droit).
-enum TabAction {
-    Rename(String),
-    Remove(String),
+/// Nom d'une période, tel qu'il s'affiche.
+fn shown(period: &str) -> &str {
+    if period == ALL_TABS {
+        "Toute l’année"
+    } else {
+        period
+    }
 }
 
 impl ClasseFacileApp {
-    /// Onglets du carnet : un par période, plus « Tout ».
-    pub(crate) fn gradebook_tabs(&mut self, ui: &mut egui::Ui) {
-        let Some((periods, counts)) = self.current().map(|c| {
-            let counts = c
-                .periods
-                .iter()
-                .map(|p| c.grades.iter().filter(|g| &g.period == p).count())
-                .collect::<Vec<_>>();
-            (c.periods.clone(), counts)
+    /// Titre du carnet : la période, et le menu pour en changer.
+    pub(crate) fn period_title(&mut self, ui: &mut egui::Ui) {
+        let dark = ui.visuals().dark_mode;
+        let Some(periods) = self.current().map(|c| {
+            let count = |p: &str| {
+                c.grades
+                    .iter()
+                    .filter(|g| p == ALL_TABS || g.period == p)
+                    .count()
+            };
+            std::iter::once(ALL_TABS)
+                .chain(c.periods.iter().map(String::as_str))
+                .map(|p| (p.to_owned(), count(p)))
+                .collect::<Vec<_>>()
         }) else {
             return;
         };
-        let mut action = None;
-        widgets::tab_row(ui, |ui| {
-            self.all_tab_button(ui);
-            for (i, period) in periods.iter().enumerate() {
-                action = self.tab_button(ui, period, counts[i]).or(action.take());
-            }
-            if widgets::tab_item(ui, "+", false)
-                .on_hover_text("Nouvel onglet (Grammaire T1, Fluence, Écriture…)")
-                .clicked()
-            {
-                self.sheet.tab_draft = Some((None, String::new()));
-                self.sheet.tab_focus = Some(TabFocus::SelectAll);
-            }
+        let current = self.selected_period.clone();
+        let galley = {
+            let mut job = widgets::title_job(shown(&current), 36.0, theme::text(dark));
+            job.wrap = egui::text::TextWrapping::truncate_at_width(ui.available_width() - 330.0);
+            ui.painter().layout_job(job)
+        };
+        let size = Vec2::new(galley.size().x + 40.0, galley.size().y.max(48.0));
+        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+        response.widget_info(|| {
+            egui::WidgetInfo::labeled(
+                egui::WidgetType::Button,
+                true,
+                format!("Période : {}", shown(&current)),
+            )
         });
-        ui.add_space(4.0);
-        match action {
-            Some(TabAction::Rename(old)) => {
-                self.sheet.tab_draft = Some((Some(old.clone()), old));
-                self.sheet.tab_focus = Some(TabFocus::SelectAll);
-            }
-            Some(TabAction::Remove(name)) => self.remove_tab(&name),
-            None => {}
+        let end = rect.left() + galley.size().x;
+        ui.painter().galley(
+            Pos2::new(rect.left(), rect.center().y - galley.size().y / 2.0),
+            galley,
+            theme::text(dark),
+        );
+        let center = Pos2::new(end + 22.0, rect.center().y + 2.0);
+        if response.hovered() {
+            ui.painter()
+                .circle_filled(center, 16.0, theme::control_fill(dark));
         }
-        self.tab_editor(ui, &periods);
-    }
+        icons::paint(
+            ui.painter(),
+            egui::Rect::from_center_size(center, Vec2::splat(22.0)),
+            Icon::ChevronDown,
+            theme::text(dark),
+        );
 
-    fn all_tab_button(&mut self, ui: &mut egui::Ui) {
-        let all = self.selected_period == ALL_TABS;
-        if widgets::tab_item(ui, "Tout", all)
-            .on_hover_text("Toutes les évaluations de l'année")
-            .clicked()
-        {
-            self.selected_period = ALL_TABS.into();
-        }
-    }
-
-    /// Onglet d'une période ; clic droit pour le renommer ou le supprimer.
-    fn tab_button(&mut self, ui: &mut egui::Ui, period: &str, count: usize) -> Option<TabAction> {
-        let selected = self.selected_period == period;
-        let response = widgets::tab_item(ui, period, selected).on_hover_text(format!(
-            "{count} évaluation{} — clic droit pour renommer",
-            if count > 1 { "s" } else { "" }
-        ));
-        if response.clicked() {
-            self.selected_period = period.to_owned();
-            self.grades.tab_chosen(period);
-        }
-        let mut action = None;
-        response.context_menu(|ui| {
-            if ui.button("Renommer l'onglet").clicked() {
-                action = Some(TabAction::Rename(period.to_owned()));
-                ui.close();
+        let (mut choose, mut draft, mut remove) = (None, None, false);
+        widgets::menu(&response, 240.0, |ui| {
+            for (period, count) in &periods {
+                let row = egui::Button::selectable(*period == current, shown(period))
+                    .shortcut_text(match count {
+                        0 => String::new(),
+                        n => n.to_string(),
+                    });
+                if ui.add(row).clicked() {
+                    choose = Some(period.clone());
+                }
             }
+            ui.separator();
             if ui
-                .add_enabled(count == 0, egui::Button::new("Supprimer l'onglet"))
-                .on_disabled_hover_text("Seul un onglet sans évaluation peut être supprimé.")
+                .button("Nouvelle période…")
+                .on_hover_text("Par exemple : Grammaire T1, Fluence, Écriture")
                 .clicked()
             {
-                action = Some(TabAction::Remove(period.to_owned()));
-                ui.close();
+                draft = Some((None, String::new()));
+            }
+            if current != ALL_TABS {
+                if ui.button("Renommer…").clicked() {
+                    draft = Some((Some(current.clone()), current.clone()));
+                }
+                let empty = periods
+                    .iter()
+                    .any(|(p, count)| *p == current && *count == 0);
+                remove = ui
+                    .add_enabled(empty, egui::Button::new("Supprimer"))
+                    .on_disabled_hover_text(
+                        "Seule une période sans évaluation peut être supprimée.",
+                    )
+                    .clicked();
             }
         });
-        action
+        if let Some(period) = choose {
+            if period != ALL_TABS {
+                self.grades.period_chosen(&period);
+            }
+            self.sheet.edit = None;
+            self.selected_period = period;
+        }
+        if draft.is_some() {
+            self.sheet.tab_draft = draft;
+            self.sheet.tab_focus = Some(TabFocus::SelectAll);
+        }
+        if remove {
+            self.remove_tab(&current);
+        }
     }
 
     fn remove_tab(&mut self, name: &str) {
@@ -107,11 +135,15 @@ impl ClasseFacileApp {
         save(&self.data);
     }
 
-    /// Champ « Nom de l'onglet » (création) ou « Nouveau nom » (renommage).
+    /// Champ « Nom de la période » (création) ou « Nouveau nom » (renommage).
     /// Le champ prend le curseur dès qu'il s'ouvre (en renommage, l'ancien nom
     /// est sélectionné : on tape directement le nouveau) ; Échap annule.
-    fn tab_editor(&mut self, ui: &mut egui::Ui, periods: &[String]) {
+    pub(crate) fn period_editor(&mut self, ui: &mut egui::Ui) {
         let focus = std::mem::take(&mut self.sheet.tab_focus);
+        let periods = self
+            .current()
+            .map(|c| c.periods.clone())
+            .unwrap_or_default();
         let Some((old, text)) = &mut self.sheet.tab_draft else {
             return;
         };
@@ -121,9 +153,10 @@ impl ClasseFacileApp {
             ui.label(if old.is_some() {
                 "Nouveau nom"
             } else {
-                "Nom de l'onglet"
+                "Nom de la période"
             });
             let mut output = egui::TextEdit::singleline(text)
+                .margin(widgets::FIELD)
                 .hint_text("Ex. Grammaire T1")
                 .desired_width(200.0)
                 .show(ui);
@@ -131,18 +164,10 @@ impl ClasseFacileApp {
             if let Some(focus) = focus {
                 response.request_focus();
                 let len = text.chars().count();
-                let start = match focus {
-                    TabFocus::SelectAll => 0,
-                    TabFocus::End => len,
-                };
-                output
-                    .state
-                    .cursor
-                    .set_char_range(Some(egui::text::CCursorRange::two(
-                        egui::text::CCursor::new(start),
-                        egui::text::CCursor::new(len),
-                    )));
-                output.state.store(ui.ctx(), response.id);
+                match focus {
+                    TabFocus::SelectAll => widgets::select_all(ui.ctx(), &mut output, len),
+                    TabFocus::End => widgets::select(ui.ctx(), &mut output, len, len),
+                }
             }
             let left = response.lost_focus();
             submit = left && ui.input(|i| i.key_pressed(egui::Key::Enter));
@@ -154,7 +179,7 @@ impl ClasseFacileApp {
         if submit {
             let taken = periods.contains(&name) && old.as_deref() != Some(name.as_str());
             if name.is_empty() || taken {
-                self.toast("Choisissez un nom d'onglet qui n'existe pas déjà.");
+                self.toast("Choisissez un nom de période qui n’existe pas déjà.");
                 self.sheet.tab_focus = Some(TabFocus::End);
             } else {
                 self.save_tab(old.as_deref(), &name);
@@ -166,7 +191,7 @@ impl ClasseFacileApp {
         }
     }
 
-    /// Crée l'onglet (`old` vide) ou le renomme, évaluations comprises.
+    /// Crée la période (`old` vide) ou la renomme, évaluations comprises.
     fn save_tab(&mut self, old: Option<&str>, name: &str) {
         self.push_undo_snapshot();
         if let Some(class) = self.current_mut() {

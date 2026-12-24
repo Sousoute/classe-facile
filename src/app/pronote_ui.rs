@@ -32,7 +32,7 @@ impl ClasseFacileApp {
             .collapsible(false)
             .resizable(false)
             .default_width(460.0)
-            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, navbar::HEIGHT / 2.0])
             .show(ctx, |ui| {
                 let dark = ui.visuals().dark_mode;
                 ui.set_width(460.0);
@@ -96,7 +96,7 @@ impl ClasseFacileApp {
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         egui::ScrollArea::vertical()
-                            .max_height((ctx.content_rect().height() - 440.0).max(140.0))
+                            .max_height((ctx.content_rect().height() - 510.0).max(120.0))
                             .show(ui, |ui| {
                                 egui::Grid::new("pronote_preview")
                                     .num_columns(3)

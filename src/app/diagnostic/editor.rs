@@ -123,6 +123,7 @@ fn multiline(ui: &mut egui::Ui, text: &mut String, rows: usize, enabled: bool) {
     ui.add_enabled(
         enabled,
         egui::TextEdit::multiline(text)
+            .margin(widgets::FIELD)
             .desired_rows(rows)
             .desired_width(f32::INFINITY),
     );
@@ -222,7 +223,11 @@ impl ClasseFacileApp {
                 "Titre",
                 "Pour vous repérer ; l'élève voit le nom de l'épreuve.",
             );
-            ui.add(egui::TextEdit::singleline(&mut draft.title).desired_width(f32::INFINITY));
+            ui.add(
+                egui::TextEdit::singleline(&mut draft.title)
+                    .margin(widgets::FIELD)
+                    .desired_width(f32::INFINITY),
+            );
             field_title(ui, "Consigne", "Affichée à l'élève avant de commencer.");
             multiline(ui, &mut draft.instructions, 3, true);
         });
@@ -284,11 +289,13 @@ impl ClasseFacileApp {
                         ui.horizontal(|ui| {
                             ui.add(
                                 egui::TextEdit::singleline(&mut criterion.name)
+                                    .margin(widgets::FIELD)
                                     .desired_width(220.0),
                             );
                             ui.add(
                                 egui::TextEdit::singleline(&mut criterion.detail)
-                                    .desired_width((ui.available_width() - 40.0).max(120.0)),
+                                    .margin(widgets::FIELD)
+                                    .desired_width((ui.available_width() - 60.0).max(120.0)),
                             );
                             if !locked
                                 && ui
@@ -449,7 +456,8 @@ impl ClasseFacileApp {
                     );
                     ui.add(
                         egui::TextEdit::singleline(&mut item.prompt)
-                            .desired_width((ui.available_width() - 40.0).max(200.0)),
+                            .margin(widgets::FIELD)
+                            .desired_width((ui.available_width() - 60.0).max(200.0)),
                     );
                     if !locked
                         && ui
@@ -466,7 +474,11 @@ impl ClasseFacileApp {
                     ui.horizontal(|ui| {
                         ui.add_space(22.0);
                         ui.radio_value(&mut item.correct, c, "");
-                        ui.add(egui::TextEdit::singleline(choice).desired_width(420.0));
+                        ui.add(
+                            egui::TextEdit::singleline(choice)
+                                .margin(widgets::FIELD)
+                                .desired_width(420.0),
+                        );
                         if !locked
                             && choices > 2
                             && ui
@@ -601,7 +613,8 @@ impl ClasseFacileApp {
                     );
                     let response = ui.add(
                         egui::TextEdit::singleline(&mut segment.text)
-                            .desired_width((ui.available_width() - 40.0).max(200.0)),
+                            .margin(widgets::FIELD)
+                            .desired_width((ui.available_width() - 60.0).max(200.0)),
                     );
                     if response.changed() {
                         let len = diagnostic::words(&segment.text).len();

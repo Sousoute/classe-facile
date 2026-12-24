@@ -11,6 +11,7 @@ impl ClasseFacileApp {
         let mut close = false;
         let mut submit = false;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new(match editor.target {
                     RubricTarget::New => "Nouvelle grille",
@@ -36,6 +37,7 @@ impl ClasseFacileApp {
                 ui.label("Nom");
                 ui.add(
                     egui::TextEdit::singleline(&mut editor.draft.name)
+                        .margin(widgets::FIELD)
                         .hint_text("Ex. Récitation")
                         .desired_width(280.0),
                 );
@@ -52,7 +54,11 @@ impl ClasseFacileApp {
                         ui.allocate_exact_size(Vec2::splat(18.0), egui::Sense::hover());
                     ui.painter()
                         .rect_filled(swatch, 4.0, level_color(i, level_count));
-                    ui.add(egui::TextEdit::singleline(&mut level.label).desired_width(200.0));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut level.label)
+                            .margin(widgets::FIELD)
+                            .desired_width(200.0),
+                    );
                     let mut percent = (level.value * 100.0).round();
                     ui.add(
                         egui::DragValue::new(&mut percent)
@@ -103,7 +109,7 @@ impl ClasseFacileApp {
             let mut remove_criterion = None;
             let mut move_up = None;
             let descriptor_width =
-                ((ui.available_width() - 20.0) / level_labels.len().max(1) as f32 - 10.0)
+                ((ui.available_width() - 20.0) / level_labels.len().max(1) as f32 - 22.0)
                     .max(120.0);
             for (r, criterion) in draft.criteria.iter_mut().enumerate() {
                 egui::Frame::new()
@@ -114,6 +120,7 @@ impl ClasseFacileApp {
                         ui.horizontal(|ui| {
                             ui.add(
                                 egui::TextEdit::singleline(&mut criterion.name)
+                                    .margin(widgets::FIELD)
                                     .hint_text("Nom du critère")
                                     .desired_width(240.0),
                             );
@@ -156,6 +163,7 @@ impl ClasseFacileApp {
                             for (i, descriptor) in criterion.descriptors.iter_mut().enumerate() {
                                 ui.add(
                                     egui::TextEdit::multiline(descriptor)
+                                        .margin(widgets::FIELD)
                                         .hint_text(&level_labels[i])
                                         .desired_rows(2)
                                         .desired_width(descriptor_width),

@@ -103,7 +103,7 @@ fn sync_portal_scores(class: &mut Classroom, quiz_index: usize, period: &str, id
             continue;
         }
         let score =
-            (attempt.total > 0).then(|| attempt.score as f32 * grade.max / attempt.total as f32);
+            (attempt.total > 0).then_some(attempt.score as f32 * grade.max / attempt.total as f32);
         grade.marks.remove(&attempt.student_id);
         grade.scores_by_student_id.insert(attempt.student_id, score);
     }

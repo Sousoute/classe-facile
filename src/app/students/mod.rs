@@ -134,13 +134,19 @@ impl ClasseFacileApp {
         Self::heading(
             ui,
             "Mes élèves",
-            &format!("{count} élève(s) • {class_name}"),
+            &format!(
+                "{class_name} · {count} élève{}",
+                if count > 1 { "s" } else { "" }
+            ),
         );
         ui.add_space(18.0);
         self.students_toolbar(ui);
         ui.add_space(12.0);
-        if self.students.form.is_some() {
-            self.student_form(ui);
+        if let Some(form) = &self.students.form {
+            // Un historique de frappe par fiche : Ctrl+Z ne ramène pas le nom
+            // d'un autre élève.
+            let id = ("student_form", form.editing);
+            ui.push_id(id, |ui| self.student_form(ui));
             ui.add_space(12.0);
         }
         self.student_list(ui);

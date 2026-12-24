@@ -66,7 +66,8 @@ impl ClasseFacileApp {
                     self.bank_ui.selection.clear();
                 }
                 ui.add_enabled_ui(n > 0, |ui| {
-                    ui.menu_button(format!("Gain pour {n} élève(s)…"), |ui| {
+                    let s = if n > 1 { "s" } else { "" };
+                    ui.menu_button(format!("Gain pour {n} élève{s}…"), |ui| {
                         if let Some(m) = motive_menu(ui, bank, true) {
                             action = Some(Action::Apply(self.bank_ui.selection.clone(), m));
                         }

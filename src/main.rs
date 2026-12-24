@@ -9,6 +9,7 @@ mod app;
 mod bank;
 mod bulletin;
 mod cards_pdf;
+mod dates;
 mod desktop;
 mod diagnostic;
 mod export;

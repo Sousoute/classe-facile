@@ -133,7 +133,7 @@ impl Benchmark {
         match self {
             Self::Reached => format!("Objectif de fin de 6e atteint ({END_OF_SIXTH} mots/min)."),
             Self::OnTrack => format!(
-                "Au niveau de fin de CM2 ({END_OF_CM2} mots/min) ; objectif de fin de 6e : {END_OF_SIXTH}."
+                "Au niveau de fin de CM2 ({END_OF_CM2} mots/min)\u{a0}; objectif de fin de 6e\u{a0}: {END_OF_SIXTH}."
             ),
             Self::BelowEntry => format!(
                 "Sous le repère de fin de CM2 ({END_OF_CM2} mots/min) : le déchiffrage n'est pas \

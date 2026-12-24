@@ -1,33 +1,177 @@
 //! Règles du carnet de notes, sans interface : vérifier une saisie
-//! d'évaluation, appliquer des notes, calculer les statistiques d'un onglet,
-//! enregistrer une appréciation.
+//! d'évaluation, appliquer des notes, détailler une moyenne, calculer les
+//! statistiques d'un onglet, enregistrer une appréciation.
 
-use crate::model::{Appreciation, CellValue, Classroom, Grade, parse_cell};
-use crate::stats::{parse_decimal, sample_stats};
+use crate::dates::{self, Day};
+use crate::model::{Appreciation, CellValue, Classroom, Grade, format_score, parse_cell};
+use crate::stats::{parse_decimal, sample_stats, weighted_average_20};
 
-/// En-tête d'une évaluation tel qu'il est saisi dans un formulaire.
-pub(crate) struct Header<'a> {
-    pub(crate) title: &'a str,
-    pub(crate) max: &'a str,
-    pub(crate) coefficient: &'a str,
+/// La fiche d'une évaluation, telle qu'elle est tapée.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(crate) struct Form {
+    pub(crate) title: String,
+    pub(crate) date: String,
+    pub(crate) coefficient: String,
+    pub(crate) max: String,
+    pub(crate) period: String,
 }
 
-#[derive(Debug, PartialEq)]
-pub(crate) struct ValidHeader {
+/// Champ d'une fiche.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub(crate) enum Field {
+    Title,
+    Date,
+    Coefficient,
+    Max,
+    Period,
+}
+
+impl Field {
+    const ALL: [Self; 5] = [
+        Self::Title,
+        Self::Date,
+        Self::Coefficient,
+        Self::Max,
+        Self::Period,
+    ];
+}
+
+impl Form {
+    pub(crate) fn of(grade: &Grade) -> Self {
+        Self {
+            title: grade.title.clone(),
+            date: grade.date.clone(),
+            coefficient: format_score(grade.coefficient),
+            max: format_score(grade.max),
+            period: grade.period.clone(),
+        }
+    }
+
+    /// Reporte un champ dans l'évaluation. `Err` : la saisie n'est pas
+    /// valable, l'évaluation garde sa valeur ; le message dit quoi corriger.
+    pub(crate) fn apply(&self, field: Field, grade: &mut Grade, today: Day) -> Result<(), String> {
+        match field {
+            Field::Title => {
+                let title = self.title.trim();
+                if title.is_empty() {
+                    return Err("Donnez un nom à l’évaluation.".into());
+                }
+                grade.title = title.to_owned();
+            }
+            Field::Date => {
+                grade.date = match self.date.trim() {
+                    "" => String::new(),
+                    text => dates::read(text, today).map(dates::write).ok_or(
+                        "Date non reconnue : tapez par exemple 5/1, ou choisissez un jour.",
+                    )?,
+                };
+            }
+            Field::Coefficient => {
+                grade.coefficient = parse_decimal(&self.coefficient)
+                    .filter(|c| *c > 0.0)
+                    .ok_or("Le coefficient est un nombre plus grand que 0 : 0,5, 1, 2…")?;
+            }
+            Field::Max => {
+                let max = parse_decimal(&self.max)
+                    .filter(|m| *m > 0.0)
+                    .ok_or("La note maximale est un nombre plus grand que 0 : 10, 20…")?;
+                // Une grille recalcule ses notes ; les autres doivent tenir.
+                let best = grade.scores_by_student_id.values().flatten();
+                let best = best.copied().fold(0.0, f32::max);
+                if grade.rubric.is_none() && best > max {
+                    return Err(format!(
+                        "Un élève a déjà {} : la note maximale ne peut pas être plus basse.",
+                        format_score(best)
+                    ));
+                }
+                grade.max = max;
+                grade.refresh_rubric_scores();
+            }
+            Field::Period => grade.period = self.period.clone(),
+        }
+        Ok(())
+    }
+
+    /// Reporte toute la fiche ; au premier champ refusé, s'arrête et le dit.
+    pub(crate) fn apply_all(&self, grade: &mut Grade, today: Day) -> Result<(), String> {
+        Field::ALL
+            .iter()
+            .try_for_each(|field| self.apply(*field, grade, today))
+    }
+
+    /// Nouvelle évaluation d'après la fiche, sans note.
+    pub(crate) fn create(&self, today: Day) -> Result<Grade, String> {
+        let mut grade = Grade::default();
+        self.apply_all(&mut grade, today)?;
+        Ok(grade)
+    }
+}
+
+/// Une évaluation dans le détail d'une moyenne.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Share {
     pub(crate) title: String,
-    pub(crate) max: f32,
+    /// « 6,5/10 », « 14 », « ABS » : ce qui est écrit dans la case.
+    pub(crate) written: String,
+    /// La note ramenée sur 20 ; `None` si elle ne compte pas.
+    pub(crate) on_20: Option<f32>,
     pub(crate) coefficient: f32,
 }
 
-/// Titre non vide, barème et coefficient strictement positifs.
-pub(crate) fn check_header(header: &Header) -> Option<ValidHeader> {
-    let title = header.title.trim().to_owned();
-    let max = parse_decimal(header.max).filter(|m| *m > 0.0)?;
-    let coefficient = parse_decimal(header.coefficient).filter(|c| *c > 0.0)?;
-    (!title.is_empty()).then_some(ValidHeader {
-        title,
-        max,
-        coefficient,
+/// Le calcul d'une moyenne, montré à l'enseignant.
+#[derive(Clone, PartialEq, Debug)]
+pub(crate) struct Breakdown {
+    pub(crate) shares: Vec<Share>,
+    /// Somme des notes sur 20, chacune multipliée par son coefficient.
+    pub(crate) sum: f32,
+    /// Somme des coefficients qui comptent.
+    pub(crate) coefficients: f32,
+    pub(crate) average: f32,
+}
+
+/// Détail de la moyenne d'un élève dans ces évaluations ; les cases vides n'y
+/// figurent pas. `None` s'il n'a aucune note.
+pub(crate) fn breakdown<'a>(
+    grades: impl IntoIterator<Item = &'a Grade>,
+    student: u64,
+) -> Option<Breakdown> {
+    let mut shares = Vec::new();
+    let mut entries = Vec::new();
+    for grade in grades {
+        let (score, mark) = (grade.score_for(student), grade.mark_for(student));
+        if score.is_none() && mark.is_none() {
+            continue;
+        }
+        entries.push((score, grade.max, grade.coefficient));
+        let counts = grade.max > 0.0 && grade.coefficient > 0.0;
+        shares.push(Share {
+            title: grade.title.clone(),
+            written: match (mark, score) {
+                (Some(mark), _) => mark.label().to_owned(),
+                (None, Some(score)) if grade.max != 20.0 => {
+                    format!("{}/{}", format_score(score), format_score(grade.max))
+                }
+                (None, score) => format_score(score.unwrap_or_default()),
+            },
+            on_20: score
+                .filter(|_| counts)
+                .map(|score| score / grade.max * 20.0),
+            coefficient: grade.coefficient,
+        });
+    }
+    let average = weighted_average_20(entries)?;
+    let counted = || {
+        shares
+            .iter()
+            .filter_map(|s| Some((s.on_20?, s.coefficient)))
+    };
+    Some(Breakdown {
+        sum: counted()
+            .map(|(score, coefficient)| score * coefficient)
+            .sum(),
+        coefficients: counted().map(|(_, coefficient)| coefficient).sum(),
+        average,
+        shares,
     })
 }
 
@@ -203,37 +347,13 @@ pub(crate) fn mean(values: impl IntoIterator<Item = f32>) -> Option<f32> {
     let (sum, count) = values
         .into_iter()
         .fold((0.0, 0usize), |(s, c), v| (s + v, c + 1));
-    (count > 0).then(|| sum / count as f32)
+    (count > 0).then_some(sum / count as f32)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::model::Mark;
-
-    fn header<'a>(title: &'a str, max: &'a str, coefficient: &'a str) -> Header<'a> {
-        Header {
-            title,
-            max,
-            coefficient,
-        }
-    }
-
-    #[test]
-    fn en_tete_valide_ou_refuse() {
-        assert_eq!(
-            check_header(&header(" Dictée ", "10", "0,5")),
-            Some(ValidHeader {
-                title: "Dictée".into(),
-                max: 10.0,
-                coefficient: 0.5
-            })
-        );
-        assert_eq!(check_header(&header("", "20", "1")), None);
-        assert_eq!(check_header(&header("Dictée", "0", "1")), None);
-        assert_eq!(check_header(&header("Dictée", "20", "-1")), None);
-        assert_eq!(check_header(&header("Dictée", "vingt", "1")), None);
-    }
 
     #[test]
     fn cases_lues_avec_mentions_et_erreur_par_eleve() {
@@ -296,6 +416,127 @@ mod tests {
         assert_eq!((s.min, s.max), (0.0, 20.0));
         assert_eq!(s.bins, [1, 0, 1, 0, 1]);
         assert_eq!(summary([&on_20], &[2]), None);
+    }
+
+    fn day(text: &str) -> Day {
+        dates::read(text, 0).unwrap()
+    }
+
+    fn dictation() -> Grade {
+        Grade {
+            title: "Dictée".into(),
+            max: 20.0,
+            coefficient: 1.0,
+            period: "Trimestre 1".into(),
+            scores_by_student_id: [(1, Some(14.0)), (2, Some(8.0))].into(),
+            ..Grade::default()
+        }
+    }
+
+    #[test]
+    fn fiche_appliquee_champ_par_champ() {
+        let today = day("24/12/2026");
+        let mut grade = dictation();
+        let mut form = Form::of(&grade);
+        assert_eq!((form.coefficient.as_str(), form.max.as_str()), ("1", "20"));
+
+        form.date = "5/1".into();
+        form.coefficient = "1,5".into();
+        assert_eq!(form.apply(Field::Date, &mut grade, today), Ok(()));
+        assert_eq!(form.apply(Field::Coefficient, &mut grade, today), Ok(()));
+        assert_eq!(
+            (grade.date.as_str(), grade.coefficient),
+            ("05/01/2027", 1.5)
+        );
+
+        // Refusé : l'évaluation garde ses valeurs.
+        for (coefficient, date, max, title) in [("0", "bientôt", "10", " "), ("x", "32/1", "0", "")]
+        {
+            form = Form {
+                title: title.into(),
+                date: date.into(),
+                coefficient: coefficient.into(),
+                max: max.into(),
+                period: "Trimestre 1".into(),
+            };
+            for field in [Field::Title, Field::Date, Field::Coefficient, Field::Max] {
+                assert!(form.apply(field, &mut grade, today).is_err(), "{field:?}");
+            }
+        }
+        assert_eq!(grade.title, "Dictée");
+        assert_eq!(
+            (grade.date.as_str(), grade.coefficient, grade.max),
+            ("05/01/2027", 1.5, 20.0)
+        );
+
+        // La date s'efface ; le barème baisse jusqu'à la meilleure note.
+        form.date = "  ".into();
+        form.max = "14".into();
+        assert_eq!(form.apply(Field::Date, &mut grade, today), Ok(()));
+        assert_eq!(form.apply(Field::Max, &mut grade, today), Ok(()));
+        assert_eq!((grade.date.as_str(), grade.max), ("", 14.0));
+    }
+
+    #[test]
+    fn evaluation_creee_depuis_la_fiche() {
+        let today = day("24/12/2026");
+        let mut form = Form {
+            title: " Écriture ".into(),
+            date: "24/12".into(),
+            coefficient: "3".into(),
+            max: "20".into(),
+            period: "Trimestre 2".into(),
+        };
+        let grade = form.create(today).unwrap();
+        assert_eq!(grade.title, "Écriture");
+        assert_eq!(grade.date, "24/12/2026");
+        assert_eq!((grade.coefficient, grade.max), (3.0, 20.0));
+        assert_eq!(grade.period, "Trimestre 2");
+        assert!(grade.scores_by_student_id.is_empty());
+        form.title.clear();
+        assert!(form.create(today).is_err());
+    }
+
+    #[test]
+    fn le_coefficient_compte_dans_la_moyenne() {
+        let mut writing = dictation();
+        writing.title = "Écriture".into();
+        writing.coefficient = 3.0;
+        writing.scores_by_student_id = [(1, Some(10.0))].into();
+        let mut grammar = dictation();
+        grammar.max = 10.0;
+        grammar.scores_by_student_id = [(1, Some(6.0))].into();
+        let mut absent = dictation();
+        absent.set_cell(1, CellValue::Mark(Mark::Abs));
+        let mut late = dictation();
+        late.set_cell(2, CellValue::Mark(Mark::Nr));
+        let grades = [dictation(), grammar, writing, absent, late];
+
+        // 14 × 1 + 12 × 1 (6 sur 10) + 10 × 3, divisé par 5 : l'absence ne
+        // compte pas.
+        let first = breakdown(&grades[..4], 1).unwrap();
+        assert_eq!((first.sum, first.coefficients), (56.0, 5.0));
+        assert!((first.average - 11.2).abs() < 1e-4);
+        assert_eq!(first.shares.len(), 4);
+        assert_eq!(first.shares[1].written, "6/10");
+        assert_eq!(first.shares[1].on_20, Some(12.0));
+        assert_eq!(
+            (first.shares[3].written.as_str(), first.shares[3].on_20),
+            ("ABS", None)
+        );
+
+        // Non rendu : compte 0. Les cases vides n'apparaissent pas.
+        let second = breakdown(&grades, 2).unwrap();
+        assert_eq!((second.sum, second.coefficients), (16.0, 3.0));
+        assert_eq!(second.shares.last().unwrap().written, "NR");
+        assert_eq!(second.shares.last().unwrap().on_20, Some(0.0));
+        assert_eq!(second.shares.len(), 3);
+
+        // Le même élève, coefficient ramené à 1 : la moyenne change.
+        let mut lighter = grades[..4].to_vec();
+        lighter[2].coefficient = 1.0;
+        assert_eq!(breakdown(&lighter, 1).unwrap().average, 12.0);
+        assert_eq!(breakdown(&grades, 99), None);
     }
 
     #[test]

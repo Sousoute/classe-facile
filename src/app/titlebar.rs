@@ -1,13 +1,12 @@
-//! Barre de titre de la fenêtre sous Linux : réduire, agrandir et fermer à
-//! la manière de Windows. Sous Wayland, GNOME ne dessine pas la barre des
-//! applications comme la nôtre ; la nôtre est la même partout. Sans les
-//! décorations du système, déplacer et redimensionner nous reviennent aussi.
-//! Le Mac garde ses propres boutons.
+//! La fenêtre sous Linux : réduire, agrandir et fermer à la manière de
+//! Windows, au bout de la barre du haut (`navbar`). Sous Wayland, GNOME ne
+//! dessine pas la barre des applications comme la nôtre ; la nôtre est la même
+//! partout. Sans les décorations du système, déplacer et redimensionner nous
+//! reviennent aussi. Le Mac garde ses propres boutons.
 use super::*;
 use egui::viewport::ResizeDirection;
 use egui::{CursorIcon, ViewportCommand};
 
-const HEIGHT: f32 = 32.0;
 const BUTTON: f32 = 46.0;
 /// Largeur du bord de la fenêtre qui sert à la redimensionner.
 const EDGE: f32 = 5.0;
@@ -32,90 +31,110 @@ impl Control {
     }
 }
 
-/// Barre de titre, puis bords de la fenêtre. Rien en plein écran.
-pub(super) fn show(root_ui: &mut egui::Ui) {
-    let ctx = root_ui.ctx().clone();
-    let (maximized, fullscreen, focused) = ctx.input(|i| {
-        let v = i.viewport();
-        (
-            v.maximized.unwrap_or(false),
-            v.fullscreen.unwrap_or(false),
-            v.focused.unwrap_or(true),
-        )
-    });
-    if fullscreen {
-        return;
+/// La fenêtre telle que le système la décrit.
+struct Window {
+    rect: egui::Rect,
+    maximized: bool,
+    fullscreen: bool,
+    focused: bool,
+}
+
+impl Window {
+    fn read(ctx: &egui::Context) -> Self {
+        ctx.input(|i| {
+            let v = i.viewport();
+            Self {
+                rect: i.content_rect(),
+                maximized: v.maximized.unwrap_or(false),
+                fullscreen: v.fullscreen.unwrap_or(false),
+                focused: v.focused.unwrap_or(true),
+            }
+        })
     }
-    let dark = root_ui.visuals().dark_mode;
-    let window = ctx.content_rect();
-    let buttons = egui::Rect::from_min_max(
-        Pos2::new(window.right() - 3.0 * BUTTON, window.top()),
-        Pos2::new(window.right(), window.top() + HEIGHT),
+
+    fn buttons(&self) -> egui::Rect {
+        egui::Rect::from_min_max(
+            Pos2::new(self.rect.right() - 3.0 * BUTTON, self.rect.top()),
+            Pos2::new(self.rect.right(), self.rect.top() + navbar::HEIGHT),
+        )
+    }
+
+    /// Bord sous le pointeur : il l'emporte sur la barre, mais jamais sur les
+    /// trois boutons.
+    fn edge(&self, ctx: &egui::Context) -> Option<ResizeDirection> {
+        ctx.pointer_latest_pos()
+            .filter(|p| !self.maximized && !self.fullscreen && !self.buttons().contains(*p))
+            .and_then(|p| resize_direction(self.rect, p))
+    }
+}
+
+/// Les trois boutons au bout de `bar`, dont le reste déplace la fenêtre. À
+/// appeler avant de poser autre chose sur la barre. Rend la largeur prise :
+/// rien en plein écran.
+pub(super) fn controls(ui: &egui::Ui, bar: egui::Rect) -> f32 {
+    let ctx = ui.ctx().clone();
+    let window = Window::read(&ctx);
+    if window.fullscreen {
+        return 0.0;
+    }
+    let buttons = window.buttons();
+    let handle = ui.interact(
+        bar.with_max_x(buttons.left()),
+        ui.id().with("move"),
+        egui::Sense::click_and_drag(),
     );
-    // Le bord l'emporte sur la barre, mais jamais sur les trois boutons.
-    let edge = ctx
-        .pointer_latest_pos()
-        .filter(|p| !maximized && !buttons.contains(*p))
-        .and_then(|p| resize_direction(window, p));
+    if window.edge(&ctx).is_none() {
+        if handle.double_clicked() {
+            ctx.send_viewport_cmd(ViewportCommand::Maximized(!window.maximized));
+        } else if handle.drag_started_by(egui::PointerButton::Primary) {
+            ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+        }
+    }
+    let middle = if window.maximized {
+        Control::Restore
+    } else {
+        Control::Maximize
+    };
+    for (k, control) in [Control::Minimize, middle, Control::Close]
+        .into_iter()
+        .enumerate()
+    {
+        let rect = egui::Rect::from_min_size(
+            buttons.min + Vec2::new(k as f32 * BUTTON, 0.0),
+            Vec2::new(BUTTON, buttons.height()),
+        );
+        if control_button(ui, rect, k, control, window.focused) {
+            ctx.send_viewport_cmd(match control {
+                Control::Minimize => ViewportCommand::Minimized(true),
+                Control::Maximize => ViewportCommand::Maximized(true),
+                Control::Restore => ViewportCommand::Maximized(false),
+                Control::Close => ViewportCommand::Close,
+            });
+        }
+    }
+    buttons.width()
+}
 
-    egui::Panel::top("window_title_bar")
-        .exact_size(HEIGHT)
-        .resizable(false)
-        .show_separator_line(false)
-        .frame(egui::Frame::new().fill(theme::sidebar_fill(dark)))
-        .show(root_ui, |ui| {
-            let bar = egui::Rect::from_min_max(
-                window.min,
-                Pos2::new(buttons.left(), window.top() + HEIGHT),
-            );
-            let handle = ui.interact(bar, ui.id().with("move"), egui::Sense::click_and_drag());
-            if edge.is_none() {
-                if handle.double_clicked() {
-                    ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
-                } else if handle.drag_started_by(egui::PointerButton::Primary) {
-                    ctx.send_viewport_cmd(ViewportCommand::StartDrag);
-                }
-            }
-            let middle = if maximized {
-                Control::Restore
-            } else {
-                Control::Maximize
-            };
-            for (k, control) in [Control::Minimize, middle, Control::Close]
-                .into_iter()
-                .enumerate()
-            {
-                let rect = egui::Rect::from_min_size(
-                    buttons.min + Vec2::new(k as f32 * BUTTON, 0.0),
-                    Vec2::new(BUTTON, HEIGHT),
-                );
-                if control_button(ui, rect, k, control, focused) {
-                    ctx.send_viewport_cmd(match control {
-                        Control::Minimize => ViewportCommand::Minimized(true),
-                        Control::Maximize => ViewportCommand::Maximized(true),
-                        Control::Restore => ViewportCommand::Maximized(false),
-                        Control::Close => ViewportCommand::Close,
-                    });
-                }
-            }
-        });
-
-    if let Some(direction) = edge {
+/// Bords de la fenêtre : la redimensionner, et un filet qui la détache de ce
+/// qui est derrière. Rien si elle occupe tout l'écran.
+pub(super) fn edges(root_ui: &egui::Ui) {
+    let ctx = root_ui.ctx();
+    let window = Window::read(ctx);
+    if let Some(direction) = window.edge(ctx) {
         ctx.set_cursor_icon(resize_cursor(direction));
         if ctx.input(|i| i.pointer.primary_pressed()) {
             ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
         }
     }
-    if !maximized {
-        // Sans décorations, un filet détache la fenêtre de ce qui est derrière.
+    if !window.maximized && !window.fullscreen {
         ctx.layer_painter(egui::LayerId::new(
             egui::Order::Foreground,
             egui::Id::new("window_border"),
         ))
         .rect_stroke(
-            window,
+            window.rect,
             CornerRadius::ZERO,
-            Stroke::new(1.0, theme::control_stroke(dark)),
+            Stroke::new(1.0, theme::control_stroke(root_ui.visuals().dark_mode)),
             egui::StrokeKind::Inside,
         );
     }
@@ -124,7 +143,7 @@ pub(super) fn show(root_ui: &mut egui::Ui) {
 /// Bouton plat, sur toute la hauteur de la barre ; rouge au survol pour
 /// fermer, gris pour les autres.
 fn control_button(
-    ui: &mut egui::Ui,
+    ui: &egui::Ui,
     rect: egui::Rect,
     k: usize,
     control: Control,
@@ -136,7 +155,7 @@ fn control_button(
         .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, control.label()));
     let pressed = response.is_pointer_button_down_on();
     let hovered = response.hovered();
-    let base = theme::sidebar_fill(dark);
+    let base = theme::canvas(dark);
     let fill = match (control, hovered) {
         (_, false) => base,
         (Control::Close, true) if pressed => theme::mix(CLOSE, base, 0.2),

@@ -10,6 +10,7 @@ impl ClasseFacileApp {
         let mut duplicate = None;
         let mut remove = None;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new("Grilles d'évaluation")
                     .size(17.0)
@@ -47,13 +48,13 @@ impl ClasseFacileApp {
                         .size(12.0)
                         .color(theme::muted(dark)),
                     );
-                    if ui.small_button("Modifier").clicked() {
+                    if Self::quiet_button(ui, "Modifier") {
                         edit = Some(index);
                     }
-                    if ui.small_button("Dupliquer").clicked() {
+                    if Self::quiet_button(ui, "Dupliquer") {
                         duplicate = Some(index);
                     }
-                    if ui.small_button("Supprimer").clicked() {
+                    if Self::quiet_button(ui, "Supprimer…") {
                         remove = Some(index);
                     }
                 });

@@ -334,7 +334,7 @@ fn mp4_seconds(b: &[u8]) -> Option<f32> {
     } else {
         (u32be(b, at + 12)?, u64::from(u32be(b, at + 16)?))
     };
-    (timescale > 0).then(|| duration as f32 / timescale as f32)
+    (timescale > 0).then_some(duration as f32 / timescale as f32)
 }
 
 fn mp3_seconds(b: &[u8]) -> Option<f32> {
@@ -400,7 +400,7 @@ fn ogg_seconds(b: &[u8]) -> Option<f32> {
         from = at + 4;
     }
     let granule = i64::from_le_bytes(b.get(last? + 6..last? + 14)?.try_into().ok()?);
-    (rate > 0.0 && granule > 0).then(|| (granule as f32 - pre_skip) / rate)
+    (rate > 0.0 && granule > 0).then_some((granule as f32 - pre_skip) / rate)
 }
 
 /// Lit un fichier son pour que l'enseignant vérifie son enregistrement.

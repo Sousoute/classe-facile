@@ -14,6 +14,7 @@ impl ClasseFacileApp {
         let mut action = None;
         let mut edit: Option<Edit> = None;
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(card_title("Magasin des récompenses", dark));
             ui.label(
                 RichText::new("Les noms et les prix se modifient directement. « Acheter » ne propose que les élèves qui ont assez.")
@@ -27,7 +28,10 @@ impl ClasseFacileApp {
                 .show(ui, |ui| {
                     for (i, reward) in bank.rewards.iter().enumerate() {
                         let mut name = reward.name.clone();
-                        let r = ui.add_sized([300.0, 30.0], egui::TextEdit::singleline(&mut name));
+                        let r = ui.add_sized(
+                            [300.0, 30.0],
+                            egui::TextEdit::singleline(&mut name).margin(widgets::FIELD),
+                        );
                         if r.changed() {
                             edit = Some(typed(("reward-name", i), move |b: &mut Bank| {
                                 b.rewards[i].name = name
@@ -96,6 +100,7 @@ impl ClasseFacileApp {
         });
         ui.add_space(14.0);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.spacing_mut().interact_size.y = 0.0;
             ui.label(card_title("Derniers achats", dark));
             ui.add_space(6.0);

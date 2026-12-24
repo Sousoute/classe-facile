@@ -10,6 +10,7 @@ impl ClasseFacileApp {
         let dark = ui.visuals().dark_mode;
         let (mut submit, mut close) = (false, false);
         Self::card(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.label(
                 RichText::new(if form.editing.is_some() {
                     "Modifier la fiche élève"
@@ -87,13 +88,13 @@ impl ClasseFacileApp {
             ui.label("Prénom");
             ui.add_sized(
                 [ui.available_width(), 38.0],
-                egui::TextEdit::singleline(&mut draft.first).hint_text("Saisir le prénom"),
+                egui::TextEdit::singleline(&mut draft.first).margin(widgets::FIELD).vertical_align(egui::Align::Center).hint_text("Saisir le prénom"),
             );
             ui.add_space(8.0);
             ui.label("Nom");
             ui.add_sized(
                 [ui.available_width(), 38.0],
-                egui::TextEdit::singleline(&mut draft.last)
+                egui::TextEdit::singleline(&mut draft.last).margin(widgets::FIELD).vertical_align(egui::Align::Center)
                     .hint_text("Saisir le nom de famille"),
             );
             ui.add_space(8.0);
@@ -102,7 +103,7 @@ impl ClasseFacileApp {
                 let listen = 96.0;
                 ui.add_sized(
                     [ui.available_width() - listen - 8.0, 38.0],
-                    egui::TextEdit::singleline(&mut draft.spoken)
+                    egui::TextEdit::singleline(&mut draft.spoken).margin(widgets::FIELD).vertical_align(egui::Align::Center)
                         .hint_text("Écrire le prénom comme il se dit, ex. « Soukaïna »"),
                 );
                 let text = voice::spoken_name(&draft.first, &draft.spoken);

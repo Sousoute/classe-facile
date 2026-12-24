@@ -210,8 +210,8 @@ impl ClasseFacileApp {
                 egui::TextEdit::singleline(&mut self.shelf.search)
                     .hint_text("Rechercher un livre, un élève…")
                     .vertical_align(egui::Align::Center)
-                    .margin(egui::Margin::symmetric(10, 4))
-                    .desired_width(220.0),
+                    .margin(widgets::FIELD)
+                    .desired_width(250.0),
             );
             if Self::accent_button(ui, "+ Ajouter un livre") {
                 // Ajouté depuis le filtre « 6C » : déjà étiqueté 6C.
