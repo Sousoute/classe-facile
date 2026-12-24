@@ -7,6 +7,31 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.35.0] - 2026-12-24
+
+### Ajouté
+
+- Carnet de notes : la date de chaque évaluation s'affiche dans l'en-tête de sa colonne, au-dessus de son coefficient. Un clic sur l'en-tête ouvre une fiche à côté de la colonne : nom, date (tapée ou choisie dans un calendrier), coefficient (0,5 à 4 d'un clic, ou une valeur libre), barème, période. La colonne « Moyenne » se recalcule à mesure ; dessous, le total des coefficients.
+- Le survol d'une moyenne montre son calcul, note par note.
+
+### Modifié
+
+- Le menu de gauche disparaît au profit d'une seule barre en haut : la classe à gauche, les pages au centre (Classe, En classe, Suivi), les réglages et les boutons de la fenêtre à droite. « Annuler » et « Rétablir » sont dans le menu de la classe. Fond blanc, filets fins au lieu des cadres.
+- « Aujourd'hui » : la date en grand, une phrase qui dit ce qui attend, et une ligne par chose à faire, cliquable en entier. « Compléter » ouvre directement la première case vide de l'évaluation. Une évaluation datée d'un jour à venir ne réclame plus de notes.
+- Carnet : il s'ouvre sur le trimestre en cours ; l'en-tête et la moyenne de la classe restent visibles en descendant ; les notes en couleur deviennent une option du menu « ··· », où passent aussi la vue par évaluation, les grilles et l'export CSV.
+- Appréciations : elles s'enregistrent au fil de la frappe, sans bouton.
+- Minuteur : l'anneau et les chiffres occupent la page, les réglages s'effacent pendant le décompte. Avant le départ, « −1 min » et « +1 min » changent la durée. « Projeter » garde l'anneau seul en plein écran.
+- Première ouverture : la page de bienvenue demande juste le nom de la première classe.
+- Suppression d'une évaluation, d'un élève ou d'une classe : la même demande de confirmation, qui dit ce qui sera perdu.
+- Champs de saisie plus hauts, cartes d'une même page de même largeur.
+
+### Corrigé
+
+- Carnet : après une note et Entrée, Ctrl+Z pouvait mettre l'ancienne note de l'élève dans la case du suivant. Il annule maintenant la note, et rien d'autre.
+- Fermer la fenêtre pendant une saisie ne perd plus ce qui vient d'être tapé.
+- Dans un texte en cours d'écriture, Ctrl+Z défait la frappe et non la dernière action faite ailleurs. Ctrl+Maj+Z rétablit, comme Ctrl+Y.
+- Supprimer une classe alors que deux portent le même nom retire bien celle qu'on a choisie.
+
 ## [1.34.1] - 2026-12-23
 
 ### Corrigé
@@ -683,6 +708,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.35.0]: https://github.com/Sousoute/classe-facile/compare/v1.34.1...v1.35.0
 [1.34.1]: https://github.com/Sousoute/classe-facile/compare/v1.34.0...v1.34.1
 [1.34.0]: https://github.com/Sousoute/classe-facile/compare/v1.33.0...v1.34.0
 [1.33.0]: https://github.com/Sousoute/classe-facile/compare/v1.32.0...v1.33.0
