@@ -25,6 +25,7 @@ mod library;
 mod meeting;
 mod national;
 mod navbar;
+mod podium;
 mod portal_ui;
 mod pronote_ui;
 mod quiz;
@@ -87,6 +88,7 @@ pub(crate) enum Page {
     Fluence,
     Diagnostic,
     Reunion,
+    Podium,
 }
 pub(crate) struct ClasseFacileApp {
     data: Data,
@@ -128,6 +130,7 @@ pub(crate) struct ClasseFacileApp {
     /// Écran Banque : onglet, sélection, élève ouvert…
     bank_ui: bank::BankUi,
     meeting: meeting::Meeting,
+    podium: podium::PodiumUi,
     /// Musique de l'onglet Banque.
     music: crate::music::Music,
     /// Minuteur de séance (continue de tourner sur les autres pages).
@@ -206,6 +209,7 @@ impl Default for ClasseFacileApp {
             shelf: Default::default(),
             bank_ui: Default::default(),
             meeting: Default::default(),
+            podium: Default::default(),
             music: Default::default(),
             timer: Default::default(),
             rubric_eval: None,

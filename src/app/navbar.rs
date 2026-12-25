@@ -48,6 +48,7 @@ const GROUPS: [(&str, &[Entry]); 3] = [
             entry(Page::Fluence, "Fluence", "Fluence"),
             entry(Page::Diagnostic, "Diagnostic 6e", "Diagnostic"),
             entry(Page::Reunion, "Réunion parents", "Réunion"),
+            entry(Page::Podium, "Podium", "Podium"),
         ],
     ),
 ];
@@ -559,7 +560,7 @@ mod tests {
         assert_eq!(unique.len(), pages.len());
         assert_eq!(
             pages.len(),
-            Page::Reunion as usize + 1,
+            Page::Podium as usize + 1,
             "aucune page oubliée"
         );
         assert_eq!(group_of(Page::Minuteur), 1);

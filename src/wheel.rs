@@ -51,7 +51,12 @@ fn polar(center: Pos2, radius: f32, theta: f32) -> Pos2 {
 }
 
 /// Disque texturé : la photo est recadrée au carré central puis découpée en rond.
-fn round_photo(painter: &egui::Painter, center: Pos2, radius: f32, texture: &egui::TextureHandle) {
+pub(crate) fn round_photo(
+    painter: &egui::Painter,
+    center: Pos2,
+    radius: f32,
+    texture: &egui::TextureHandle,
+) {
     let [w, h] = texture.size();
     let (w, h) = (w.max(1) as f32, h.max(1) as f32);
     let (half_u, half_v) = if w > h {
@@ -65,7 +70,7 @@ fn round_photo(painter: &egui::Painter, center: Pos2, radius: f32, texture: &egu
         uv: Pos2::new(0.5, 0.5),
         color: Color32::WHITE,
     });
-    let steps = 40;
+    let steps = 72;
     for step in 0..=steps {
         let theta = TAU * step as f32 / steps as f32;
         mesh.vertices.push(egui::epaint::Vertex {

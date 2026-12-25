@@ -1,4 +1,4 @@
-//! Musique d'ambiance jouée en boucle (onglet Banque).
+//! Musique jouée en boucle (onglet Banque, podium) et sons brefs.
 //!
 //! La sortie son n'est ouverte qu'au premier morceau joué : sans musique
 //! choisie, l'application ne touche jamais à la carte son.
@@ -16,7 +16,12 @@ pub(crate) struct Music {
     playing: Option<PathBuf>,
     /// Morceau qui n'a pas pu être lu : on ne réessaie pas à chaque image.
     failed: Option<PathBuf>,
+    /// Son bref (roulement du podium), qu'on peut couper.
+    effect: Option<Sink>,
 }
+
+/// Nom sous lequel la marche du podium est « en cours ».
+const MARCH: &str = "podium://marche";
 
 impl Music {
     /// Joue `path` en boucle ; ne fait rien s'il est déjà en cours.
@@ -44,7 +49,8 @@ impl Music {
         }
     }
 
-    fn start(&mut self, path: &Path, volume: f32) -> Result<(), String> {
+    /// Une piste neuve ; ouvre la sortie son au premier appel.
+    fn new_sink(&mut self) -> Result<Sink, String> {
         if self.stream.is_none() {
             let mut stream = OutputStreamBuilder::open_default_stream()
                 .map_err(|_| "aucune sortie son n’est disponible".to_owned())?;
@@ -52,12 +58,42 @@ impl Music {
             self.stream = Some(stream);
         }
         let stream = self.stream.as_ref().ok_or("sortie son indisponible")?;
-        let source = open_looped(path)?;
-        let sink = Sink::connect_new(stream.mixer());
+        Ok(Sink::connect_new(stream.mixer()))
+    }
+
+    fn start(&mut self, path: &Path, volume: f32) -> Result<(), String> {
+        let sink = self.new_sink()?;
         sink.set_volume(volume);
-        sink.append(source);
+        if path == Path::new(MARCH) {
+            let samples = crate::fanfare::ready_march().ok_or("musique pas encore prête")?;
+            sink.append(samples_source(samples).repeat_infinite());
+        } else {
+            sink.append(open_looped(path)?);
+        }
         self.sink = Some(sink);
         Ok(())
+    }
+
+    /// La marche du podium, en boucle, dès qu'elle est calculée.
+    pub(crate) fn play_march(&mut self, volume: f32) -> Option<String> {
+        crate::fanfare::ready_march()?;
+        self.play_loop(Path::new(MARCH), volume)
+    }
+
+    /// Un son bref par-dessus le reste ; il remplace le précédent.
+    pub(crate) fn play_effect(&mut self, samples: &[f32], volume: f32) {
+        self.stop_effect();
+        if let Ok(sink) = self.new_sink() {
+            sink.set_volume(volume);
+            sink.append(samples_source(samples));
+            self.effect = Some(sink);
+        }
+    }
+
+    pub(crate) fn stop_effect(&mut self) {
+        if let Some(sink) = self.effect.take() {
+            sink.stop();
+        }
     }
 
     pub(crate) fn stop(&mut self) {
@@ -69,17 +105,9 @@ impl Music {
 
     /// Petit carillon de fin (trois notes douces), joué par-dessus le reste.
     pub(crate) fn chime(&mut self) {
-        if self.stream.is_none() {
-            let Ok(mut stream) = OutputStreamBuilder::open_default_stream() else {
-                return;
-            };
-            stream.log_on_drop(false);
-            self.stream = Some(stream);
-        }
-        let Some(stream) = &self.stream else {
+        let Ok(sink) = self.new_sink() else {
             return;
         };
-        let sink = Sink::connect_new(stream.mixer());
         for (freq, ms) in [(784.0, 260), (988.0, 260), (1319.0, 700)] {
             let note = SineWave::new(freq)
                 .take_duration(Duration::from_millis(ms))
@@ -94,6 +122,10 @@ impl Music {
     pub(crate) fn reset_failure(&mut self) {
         self.failed = None;
     }
+}
+
+fn samples_source(samples: &[f32]) -> rodio::buffer::SamplesBuffer {
+    rodio::buffer::SamplesBuffer::new(1, crate::fanfare::RATE, samples.to_vec())
 }
 
 /// Ouvre le morceau pour une lecture sans fin.

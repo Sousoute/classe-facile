@@ -13,6 +13,7 @@ mod dates;
 mod desktop;
 mod diagnostic;
 mod export;
+mod fanfare;
 mod fluency;
 mod grading;
 mod icons;
@@ -23,6 +24,7 @@ mod model;
 mod music;
 mod national;
 mod plan;
+mod podium;
 mod portal;
 mod profile;
 mod pronote;
@@ -42,10 +44,74 @@ pub(crate) use model::*;
 
 use eframe::egui;
 
+/// Petite fenêtre qui annonce la mise à jour faite pendant que l'ancienne
+/// version est encore ouverte.
+fn updated_window() -> eframe::Result<()> {
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([460.0, 190.0])
+        .with_resizable(false)
+        .with_title("Classe Facile est à jour")
+        .with_app_id(desktop::APP_ID);
+    if let Some(icon) = desktop::window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
+    let options = eframe::NativeOptions {
+        viewport,
+        centered: true,
+        ..Default::default()
+    };
+    let mut ready = false;
+    eframe::run_ui_native("Classe Facile est à jour", options, move |ui, _| {
+        if !ready {
+            // Les polices servent dès l'image suivante.
+            theme::install_fonts(ui.ctx());
+            ready = true;
+            ui.ctx().request_repaint();
+            return;
+        }
+        theme::apply(ui.ctx(), false);
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::canvas(false))
+                    .inner_margin(24.0),
+            )
+            .show(ui, |ui| {
+                let title = concat!("Version ", env!("CARGO_PKG_VERSION"), " installée");
+                ui.label(
+                    egui::RichText::new(title)
+                        .font(theme::bold_font(20.0))
+                        .color(theme::text(false)),
+                );
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(
+                        "L’ancienne version est encore ouverte. Fermez sa fenêtre, puis \
+                         rouvrez Classe Facile depuis votre raccourci habituel.",
+                    )
+                    .size(15.0)
+                    .color(theme::muted(false)),
+                );
+                ui.add_space(12.0);
+                if ui.button("J’ai compris").clicked() {
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            });
+    })
+}
+
 fn main() -> eframe::Result<()> {
     let _instance_lock = match storage::acquire_instance_lock() {
         Ok(Some(lock)) => lock,
-        Ok(None) => return Ok(()),
+        Ok(None) => {
+            // Une fenêtre est déjà ouverte : la nouvelle version s'installe
+            // quand même, et dit comment passer à elle.
+            return if desktop::integrate() {
+                updated_window()
+            } else {
+                Ok(())
+            };
+        }
         Err(error) => {
             eprintln!("Impossible de vérifier si Classe Facile est déjà ouvert : {error}");
             return Ok(());

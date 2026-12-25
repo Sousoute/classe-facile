@@ -73,6 +73,9 @@ pub(crate) struct Data {
     pub(crate) bank_music_on: bool,
     #[serde(default = "default_music_volume")]
     pub(crate) bank_music_volume: f32,
+    /// Podium : musique et affichage des moyennes.
+    #[serde(default)]
+    pub(crate) podium: crate::podium::Settings,
     /// Dernière durée choisie pour le minuteur, en secondes.
     #[serde(default = "default_timer_seconds")]
     pub(crate) timer_seconds: u32,
@@ -164,6 +167,9 @@ pub(crate) struct Student {
     /// Prénom tel qu'il doit être prononcé par la voix (vide : le prénom écrit).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) spoken: String,
+    /// Pas de photo de cet élève sur le podium projeté ou affiché.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) podium_no_photo: bool,
     /// Commentaire libre de l'enseignant (jamais montré aux élèves).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) comment: String,
@@ -317,6 +323,7 @@ impl Default for Data {
             bank_music: None,
             bank_music_on: true,
             bank_music_volume: default_music_volume(),
+            podium: Default::default(),
             timer_seconds: default_timer_seconds(),
             timer_sound: true,
             backup_folder: None,

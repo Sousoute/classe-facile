@@ -53,6 +53,7 @@ Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs 
 - Icônes personnalisables pour distinguer les classes
 - Carnet : export CSV, statistiques (moyenne, médiane, écart-type, min/max, histogramme), seuils d’accessibilité, périodes trimestrielles et appréciations par élève
 - Rallye lecture : portail QCM permanent pour toutes les classes, codes élèves personnels, notes envoyées automatiquement au carnet
+- Podium de la classe : les trois meilleures moyennes d'un trimestre, dévoilées en plein écran (photos, musique, feux d'artifice) et exportées en affiche A3 (PDF)
 - QCM : multi-réponses, mélange des questions/réponses, minuteur, statistiques par question, import/export JSON et QR code de session
 - Plan de classe : dimensions configurables, plusieurs plans enregistrables
 - Paramètres : annuler/rétablir, thème sombre, effacement RGPD par élève et chiffrement optionnel Argon2id/XChaCha20-Poly1305 par mot de passe

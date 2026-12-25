@@ -274,7 +274,7 @@ fn slot_origin(slot: usize, mirrored: bool) -> (f32, f32) {
 }
 
 /// Photo carrée (recadrée au centre) en JPEG, prête à intégrer.
-fn photo_jpeg(path: &str) -> Option<(Vec<u8>, u32)> {
+pub(crate) fn photo_jpeg(path: &str, largest: u32) -> Option<(Vec<u8>, u32)> {
     let image = image::open(path).ok()?;
     let side = image.width().min(image.height());
     let square = image.crop_imm(
@@ -284,8 +284,8 @@ fn photo_jpeg(path: &str) -> Option<(Vec<u8>, u32)> {
         side,
     );
     let small = square.resize_exact(
-        360.min(side),
-        360.min(side),
+        largest.min(side),
+        largest.min(side),
         image::imageops::FilterType::Lanczos3,
     );
     let rgb = small.to_rgb8();
@@ -336,7 +336,7 @@ pub(crate) fn access_cards_pdf(class_name: &str, cards: &[Card]) -> Vec<u8> {
         .iter()
         .enumerate()
         .map(|(i, card)| {
-            let (jpeg, side) = photo_jpeg(card.photo.as_deref()?)?;
+            let (jpeg, side) = photo_jpeg(card.photo.as_deref()?, 360)?;
             let mut body = format!(
                 "<< /Type /XObject /Subtype /Image /Width {side} /Height {side} \
                  /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",

@@ -295,6 +295,7 @@ impl ClasseFacileApp {
     fn grades_menu(&mut self, button: &egui::Response) {
         let mut colors = self.data.sheet_colors;
         let mut export = false;
+        let mut podium = false;
         widgets::menu(button, 240.0, |ui| {
             let other = if self.gradebook_compact {
                 "Voir le tableau"
@@ -333,6 +334,7 @@ impl ClasseFacileApp {
                 }
             }
             export = ui.button("Exporter en CSV…").clicked();
+            podium = ui.button("Podium de la période…").clicked();
             ui.separator();
             ui.menu_button("Raccourcis de saisie", |ui| {
                 ui.set_min_width(300.0);
@@ -363,6 +365,9 @@ impl ClasseFacileApp {
         }
         if export {
             self.export_grades_csv();
+        }
+        if podium {
+            self.open_podium();
         }
     }
 

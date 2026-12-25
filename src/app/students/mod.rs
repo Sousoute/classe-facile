@@ -104,6 +104,7 @@ fn save_student(
                 last,
                 photo: draft.photo.clone(),
                 access_code: generate_access_code(),
+                podium_no_photo: false,
                 spoken,
                 comment,
                 lsu: draft.lsu.clone(),

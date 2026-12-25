@@ -59,6 +59,7 @@ impl ClasseFacileApp {
             Page::Fluence => self.fluency_page(ui),
             Page::Diagnostic => self.diagnostic_page(ui),
             Page::Reunion => self.meeting_page(ui),
+            Page::Podium => self.podium_page(ui),
         }
     }
 
@@ -111,6 +112,11 @@ impl ClasseFacileApp {
             CornerRadius::ZERO,
             theme::canvas(self.dark_theme),
         );
+        if self.podium.on_stage() {
+            self.update_music();
+            self.ceremony(root_ui);
+            return;
+        }
         self.top_bar(root_ui);
         if self.settings_open {
             self.settings_window(&ctx);
@@ -195,9 +201,12 @@ impl ClasseFacileApp {
             Page::Notes => self.grades_width(),
             Page::Banque | Page::Qcm | Page::Fluence | Page::Diagnostic => 1180.0,
             Page::Bibliotheque => 1400.0,
-            Page::Plan | Page::Roulette | Page::Minuteur | Page::Evaluations | Page::Reunion => {
-                f32::INFINITY
-            }
+            Page::Plan
+            | Page::Roulette
+            | Page::Minuteur
+            | Page::Evaluations
+            | Page::Reunion
+            | Page::Podium => f32::INFINITY,
         }
     }
 }

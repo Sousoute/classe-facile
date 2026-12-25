@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.36.0" date="2026-12-25">
+      <description><p>Podium de la classe : les trois meilleures moyennes du trimestre, dévoilées en plein écran avec les photos, une fanfare et des feux d'artifice, puis une affiche A3 à imprimer. Correction : une nouvelle version ouverte pendant que l'ancienne tourne encore s'installe et le dit.</p></description>
+    </release>
     <release version="1.35.0" date="2026-12-24">
       <description><p>Carnet de notes : la date et le coefficient de chaque évaluation se lisent dans l'en-tête de sa colonne et se modifient d'un clic ; la moyenne se recalcule aussitôt. Le menu de gauche laisse la place à une seule barre en haut ; « Aujourd'hui » et le minuteur sont redessinés, sur fond blanc. Corrections : Ctrl+Z ne met plus la note d'un élève dans la case du suivant, et fermer la fenêtre pendant une saisie ne la perd plus.</p></description>
     </release>

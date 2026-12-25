@@ -7,6 +7,19 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.36.0] - 2026-12-25
+
+### Ajouté
+
+- Podium (menu Suivi, ou menu « ··· » du carnet) : les trois meilleures moyennes de la classe, pour un trimestre ou pour l'année, coefficients compris. Les ex æquo partagent la même marche. Les noms restent cachés à l'ouverture, au cas où l'écran serait déjà projeté.
+- « Lancer la cérémonie » : en plein écran, la troisième place, la deuxième puis la première se dévoilent d'un clic ou d'un appui sur la barre d'espace, chacune après un roulement de tambour. La fanfare et les feux d'artifice accompagnent le premier. On peut choisir sa propre musique, régler le volume ou couper le son. Avec « Réduire les animations », pas de feux d'artifice.
+- « Affiche A3 » : le podium en PDF, avec les photos, à imprimer au format A3.
+- Les moyennes ne s'écrivent sur le podium que si on le demande. Un clic sur un élève permet de choisir sa photo, ou de ne pas la montrer : ses initiales la remplacent.
+
+### Corrigé
+
+- Ouvrir une nouvelle version pendant que l'ancienne est encore ouverte ne faisait rien, sans le dire. La nouvelle s'installe maintenant et demande de fermer puis de rouvrir l'application.
+
 ## [1.35.0] - 2026-12-24
 
 ### Ajouté
@@ -709,6 +722,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.36.0]: https://github.com/Sousoute/classe-facile/compare/v1.35.0...v1.36.0
 [1.35.0]: https://github.com/Sousoute/classe-facile/compare/v1.34.1...v1.35.0
 [1.34.1]: https://github.com/Sousoute/classe-facile/compare/v1.34.0...v1.34.1
 [1.34.0]: https://github.com/Sousoute/classe-facile/compare/v1.33.0...v1.34.0
