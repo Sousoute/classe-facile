@@ -121,8 +121,10 @@ fn parse_version(text: &str) -> Vec<u32> {
 }
 
 /// Copie l'AppImage lancée dans `folder` si elle est plus récente que celle qui s'y
-/// trouve, et rend le chemin de la copie, que le lanceur doit viser.
-fn install_into(folder: &Path, source: &Path, version: &str) -> std::io::Result<PathBuf> {
+/// trouve. Rend le chemin de la copie, que le lanceur doit viser, et vrai si une
+/// version plus récente vient d'y être mise.
+fn install_into(folder: &Path, source: &Path, version: &str) -> std::io::Result<(PathBuf, bool)> {
+    let mut newer = false;
     let installed = folder.join("Classe-Facile.AppImage");
     let version_file = folder.join("version.txt");
     let started_from_copy = match (source.canonicalize(), installed.canonicalize()) {
@@ -137,8 +139,9 @@ fn install_into(folder: &Path, source: &Path, version: &str) -> std::io::Result<
             let known = fs::read_to_string(&version_file).unwrap_or_default();
             let (known, new) = (parse_version(&known), parse_version(version));
             if known > new || (known == new && same_size) {
-                return Ok(installed);
+                return Ok((installed, false));
             }
+            newer = new > known;
         }
         fs::create_dir_all(folder)?;
         // Copie à côté puis renommage : jamais d'application à moitié écrite, et une
@@ -154,7 +157,7 @@ fn install_into(folder: &Path, source: &Path, version: &str) -> std::io::Result<
         }
     }
     write_if_changed(&version_file, version.as_bytes())?;
-    Ok(installed)
+    Ok((installed, newer))
 }
 
 #[cfg(unix)]
@@ -169,16 +172,18 @@ fn make_executable(_path: &Path) -> std::io::Result<()> {
 }
 
 /// À appeler au démarrage. Ne fait rien hors AppImage (`cargo run`, paquet installé).
-pub(crate) fn integrate() {
+/// Vrai si une version plus récente que la précédente vient d'être installée.
+pub(crate) fn integrate() -> bool {
     let Some(appimage) = std::env::var_os("APPIMAGE").map(PathBuf::from) else {
-        return;
+        return false;
     };
     let Some(dirs) = directories::BaseDirs::new() else {
-        return;
+        return false;
     };
     let folder = dirs.data_dir().join(APP_ID).join("app");
     // Copie impossible (disque plein…) : le lanceur vise le fichier ouvert, comme avant.
-    let target = install_into(&folder, &appimage, env!("CARGO_PKG_VERSION")).unwrap_or(appimage);
+    let (target, newer) =
+        install_into(&folder, &appimage, env!("CARGO_PKG_VERSION")).unwrap_or((appimage, false));
     if let Ok(true) = integrate_into(dirs.data_dir(), &target) {
         // Facultatif : accélère la prise en compte par certains bureaux.
         let _ = std::process::Command::new("update-desktop-database")
@@ -187,6 +192,7 @@ pub(crate) fn integrate() {
             .stderr(std::process::Stdio::null())
             .spawn();
     }
+    newer
 }
 
 #[cfg(test)]
@@ -237,17 +243,26 @@ mod tests {
         };
         let v9 = file("neuf.AppImage", "neuf");
         let v10 = file("dix(1).AppImage", "dix !");
-        let copy = install_into(&folder, &v9, "1.9.0").unwrap();
+        let copy = install_into(&folder, &v9, "1.9.0").unwrap().0;
         assert_eq!(fs::read_to_string(&copy).unwrap(), "neuf");
-        assert_eq!(install_into(&folder, &v10, "1.10.0").unwrap(), copy);
+        assert_eq!(
+            install_into(&folder, &v10, "1.10.0").unwrap(),
+            (copy.clone(), true)
+        );
         assert_eq!(fs::read_to_string(&copy).unwrap(), "dix !");
         // Une version plus ancienne ne remplace pas la copie.
-        assert_eq!(install_into(&folder, &v9, "1.9.0").unwrap(), copy);
+        assert_eq!(
+            install_into(&folder, &v9, "1.9.0").unwrap(),
+            (copy.clone(), false)
+        );
         assert_eq!(fs::read_to_string(&copy).unwrap(), "dix !");
         // Fichiers téléchargés supprimés : la copie se lance seule et reste en place.
         fs::remove_file(&v9).unwrap();
         fs::remove_file(&v10).unwrap();
-        assert_eq!(install_into(&folder, &copy, "1.10.0").unwrap(), copy);
+        assert_eq!(
+            install_into(&folder, &copy, "1.10.0").unwrap(),
+            (copy.clone(), false)
+        );
         assert_eq!(fs::read_to_string(&copy).unwrap(), "dix !");
         #[cfg(unix)]
         {

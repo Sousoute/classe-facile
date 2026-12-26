@@ -130,6 +130,11 @@ impl Fonts {
 #[derive(Default)]
 pub(super) struct Page {
     ops: String,
+    /// Largeur de la page ; un A4 en hauteur par défaut. Un A3 en largeur a
+    /// la même hauteur que lui : seule la largeur change.
+    width: Option<f32>,
+    /// Photos carrées, en JPEG, avec leur côté en pixels.
+    images: Vec<(Vec<u8>, u32)>,
 }
 
 fn y(top: f32) -> f32 {
@@ -137,6 +142,14 @@ fn y(top: f32) -> f32 {
 }
 
 impl Page {
+    /// Page de cette largeur, haute comme un A4.
+    pub(super) fn wide(width: f32) -> Self {
+        Self {
+            width: Some(width),
+            ..Default::default()
+        }
+    }
+
     fn fill_color(&mut self, (r, g, b): Rgb) {
         let _ = writeln!(self.ops, "{r:.3} {g:.3} {b:.3} rg");
     }
@@ -304,6 +317,22 @@ impl Page {
         self.stroke_color(color, width, None);
         self.circle_path(cx, cy, r);
         let _ = writeln!(self.ops, "S");
+    }
+
+    /// Photo carrée découpée en rond.
+    pub(super) fn round_photo(&mut self, cx: f32, cy: f32, r: f32, jpeg: Vec<u8>, side: u32) {
+        let _ = writeln!(self.ops, "q");
+        self.circle_path(cx, cy, r);
+        let _ = writeln!(
+            self.ops,
+            "W n {:.2} 0 0 {:.2} {:.2} {:.2} cm /I{} Do Q",
+            2.0 * r,
+            2.0 * r,
+            cx - r,
+            y(cy + r),
+            self.images.len()
+        );
+        self.images.push((jpeg, side));
     }
 
     /// Texte posé sur sa ligne de base (`baseline` depuis le haut).
@@ -494,12 +523,26 @@ pub(super) fn assemble(pages: Vec<Page>, fonts: &Fonts, title: &str) -> Vec<u8> 
 
     let mut kids = Vec::new();
     for page in pages {
+        let mut photos = String::new();
+        for (i, (jpeg, side)) in page.images.iter().enumerate() {
+            let mut body = format!(
+                "<< /Type /XObject /Subtype /Image /Width {side} /Height {side} \
+                 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
+                jpeg.len()
+            )
+            .into_bytes();
+            body.extend_from_slice(jpeg);
+            body.extend_from_slice(b"\nendstream");
+            let id = add(&mut objects, body);
+            let _ = write!(photos, " /I{i} {id} 0 R");
+        }
+        let width = page.width.unwrap_or(PAGE_W);
         let content = add(&mut objects, stream("", &deflate(page.ops.as_bytes())));
         let id = add(
             &mut objects,
             format!(
-                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {PAGE_W} {PAGE_H}] \
-                 /Resources << /Font <<{font_refs} >> /ExtGState << /GA << /ca 0.22 >> >> >> \
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {PAGE_H}] \
+                 /Resources << /Font <<{font_refs} >> /XObject <<{photos} >> /ExtGState << /GA << /ca 0.22 >> >> >> \
                  /Contents {content} 0 R >>"
             )
             .into_bytes(),

@@ -6,7 +6,10 @@
 //! appréciations font passer la suite sur une deuxième, sans jamais couper
 //! une matière ni un bloc.
 
+mod podium;
 mod writer;
+
+pub(crate) use podium::{Poster, poster_pdf};
 
 use crate::bulletin::Bulletin;
 use crate::fluency::{END_OF_CM2, END_OF_SIXTH};

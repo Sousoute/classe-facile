@@ -142,6 +142,9 @@ impl ClasseFacileApp {
 
     /// Lance la musique en entrant dans l'onglet Banque, l'arrête en sortant.
     pub(crate) fn update_music(&mut self) {
+        if self.podium_music() {
+            return;
+        }
         let wanted = (self.page == Page::Banque && self.data.bank_music_on)
             .then(|| self.data.bank_music.clone())
             .flatten();
