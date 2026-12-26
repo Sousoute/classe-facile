@@ -9,10 +9,10 @@ use eframe::egui::{
 };
 use std::f32::consts::TAU;
 
-const NIGHT: Color32 = Color32::from_rgb(12, 18, 52);
-const DUSK: Color32 = Color32::from_rgb(62, 36, 98);
-const FLOOR: Color32 = Color32::from_rgb(30, 20, 58);
-const SOFT: Color32 = Color32::from_rgb(203, 198, 230);
+const NIGHT: Color32 = color(podium::NIGHT);
+const DUSK: Color32 = color(podium::DUSK);
+const FLOOR: Color32 = color(podium::FLOOR);
+const SOFT: Color32 = color(podium::SOFT);
 
 /// Ce qu'on voit d'une marche.
 #[derive(Clone, Copy, PartialEq)]
@@ -34,7 +34,7 @@ pub(super) struct Scene<'a> {
     pub(super) averages: bool,
 }
 
-fn color((r, g, b): (u8, u8, u8)) -> Color32 {
+const fn color((r, g, b): (u8, u8, u8)) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
@@ -85,12 +85,9 @@ pub(super) fn backdrop(painter: &Painter, rect: Rect, radius: f32) {
         }
     }
     painter.add(Shape::mesh(mesh));
-    for i in 0..90u32 {
-        let at = Pos2::new(
-            rect.left() + rect.width() * podium::chance(i * 3 + 1000),
-            rect.top() + rect.height() * 0.72 * podium::chance(i * 3 + 1001),
-        );
-        let size = rect.height() * (0.0007 + 0.0012 * podium::chance(i * 3 + 1002));
+    for (x, y, size) in podium::stars() {
+        let at = rect.min + Vec2::new(rect.width() * x, rect.height() * y);
+        let size = rect.height() * size;
         painter.circle_filled(at, size.max(0.5), SOFT.gamma_multiply(0.55));
     }
 }

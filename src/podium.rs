@@ -38,6 +38,37 @@ pub(crate) const METALS: [[(u8, u8, u8); 3]; 3] = [
     [(190, 199, 212), (223, 229, 238), (92, 104, 124)],
     [(212, 146, 98), (235, 184, 146), (122, 62, 24)],
 ];
+/// Le décor, à l'écran comme sur l'affiche : haut et bas du ciel, sol, texte
+/// secondaire.
+pub(crate) const NIGHT: (u8, u8, u8) = (12, 18, 52);
+pub(crate) const DUSK: (u8, u8, u8) = (62, 36, 98);
+pub(crate) const FLOOR: (u8, u8, u8) = (30, 20, 58);
+pub(crate) const SOFT: (u8, u8, u8) = (203, 198, 230);
+
+/// Les étoiles : place dans le ciel et taille, en parts de la largeur et de
+/// la hauteur. Aucune près du titre, où elle passerait pour un accent.
+pub(crate) fn stars() -> impl Iterator<Item = (f32, f32, f32)> {
+    (0..90u32)
+        .map(|i| {
+            (
+                chance(i * 3 + 1000),
+                0.72 * chance(i * 3 + 1001),
+                0.0007 + 0.0012 * chance(i * 3 + 1002),
+            )
+        })
+        .filter(|(x, y, _)| *y > 0.19 || (x - 0.5).abs() > 0.25)
+}
+
+/// Couleurs des feux d'artifice.
+pub(crate) const SPARKS: [(u8, u8, u8); 6] = [
+    (255, 205, 92),
+    (255, 122, 104),
+    (120, 214, 255),
+    (186, 146, 255),
+    (134, 240, 172),
+    (255, 160, 216),
+];
+
 /// Encre posée sur les marches.
 pub(crate) const STEP_INK: (u8, u8, u8) = (38, 28, 20);
 

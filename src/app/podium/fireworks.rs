@@ -3,18 +3,9 @@
 //! additives) ; jamais d'éclair plein écran, gênant pour un élève
 //! photosensible.
 
-use crate::podium::chance;
+use crate::podium::{SPARKS as COLORS, chance};
 use eframe::egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Stroke, Vec2};
 use std::f32::consts::TAU;
-
-const COLORS: [(u8, u8, u8); 6] = [
-    (255, 205, 92),
-    (255, 122, 104),
-    (120, 214, 255),
-    (186, 146, 255),
-    (134, 240, 172),
-    (255, 160, 216),
-];
 
 /// Montée de la fusée, puis vie des étincelles.
 const RISE: f32 = 0.85;

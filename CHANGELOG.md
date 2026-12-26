@@ -13,7 +13,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 - Podium (menu Suivi, ou menu « ··· » du carnet) : les trois meilleures moyennes de la classe, pour un trimestre ou pour l'année, coefficients compris. Les ex æquo partagent la même marche. Les noms restent cachés à l'ouverture, au cas où l'écran serait déjà projeté.
 - « Lancer la cérémonie » : en plein écran, la troisième place, la deuxième puis la première se dévoilent d'un clic ou d'un appui sur la barre d'espace, chacune après un roulement de tambour. La fanfare et les feux d'artifice accompagnent le premier. On peut choisir sa propre musique, régler le volume ou couper le son. Avec « Réduire les animations », pas de feux d'artifice.
-- « Affiche A3 » : le podium en PDF, avec les photos, à imprimer au format A3.
+- « Affiche A3 » : le podium en PDF, avec les photos, dans le même décor de nuit que la cérémonie, à imprimer au format A3.
 - Les moyennes ne s'écrivent sur le podium que si on le demande. Un clic sur un élève permet de choisir sa photo, ou de ne pas la montrer : ses initiales la remplacent.
 
 ### Corrigé

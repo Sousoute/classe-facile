@@ -1,5 +1,5 @@
-//! L'affiche du podium : une page A3 en largeur, à imprimer. Fond blanc :
-//! l'encre va aux marches et aux photos.
+//! L'affiche du podium : une page A3 en largeur, à imprimer, dans le décor
+//! de la cérémonie : la nuit, les étoiles, les feux d'artifice.
 
 use super::writer::{self, Font, Fonts, PAGE_H, Page, Rgb};
 use crate::podium::{self, METALS, STEP_INK, STEP_W, Winner};
@@ -10,8 +10,7 @@ const WIDTH: f32 = 1190.55;
 /// Aucune imprimante ne va jusqu'au bord.
 const MARGIN: f32 = 42.0;
 
-const TITLE: Rgb = (24.0 / 255.0, 26.0 / 255.0, 58.0 / 255.0);
-const SOFT: Rgb = (92.0 / 255.0, 92.0 / 255.0, 120.0 / 255.0);
+const WHITE: Rgb = (1.0, 1.0, 1.0);
 
 pub(crate) struct Poster<'a> {
     /// « Podium de français ».
@@ -26,6 +25,23 @@ pub(crate) struct Poster<'a> {
 
 fn rgb((r, g, b): (u8, u8, u8)) -> Rgb {
     (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0)
+}
+
+/// Le ciel de l'écran, jusqu'au bord de la feuille.
+fn sky(page: &mut Page) {
+    const BANDS: usize = 160;
+    let (night, dusk) = (rgb(podium::NIGHT), rgb(podium::DUSK));
+    for i in 0..BANDS {
+        // Chaque bande descend jusqu'en bas, sous les suivantes : aucun filet
+        // blanc entre deux.
+        let top = PAGE_H * i as f32 / BANDS as f32;
+        let t = (i as f32 / (BANDS - 1) as f32).powi(2);
+        page.rect(0.0, top, WIDTH, PAGE_H - top, super::mix(night, dusk, t));
+    }
+    let star = super::mix(night, rgb(podium::SOFT), 0.6);
+    for (x, y, size) in podium::stars() {
+        page.disc(WIDTH * x, PAGE_H * y, PAGE_H * size, star);
+    }
 }
 
 /// Un feu d'artifice au trait : des rayons, une étincelle au bout de chacun.
@@ -47,13 +63,15 @@ pub(crate) fn poster_pdf(poster: &Poster) -> Vec<u8> {
     let center = WIDTH / 2.0;
     let ink = rgb(STEP_INK);
 
-    for (x, y, r, metal, seed) in [
+    let soft = rgb(podium::SOFT);
+    sky(&mut page);
+    for (x, y, r, spark, seed) in [
         (128.0, 150.0, 92.0, 0, 3),
-        (278.0, 190.0, 46.0, 2, 11),
-        (WIDTH - 128.0, 158.0, 92.0, 0, 5),
-        (WIDTH - 278.0, 214.0, 46.0, 1, 17),
+        (278.0, 190.0, 46.0, 1, 11),
+        (WIDTH - 128.0, 158.0, 92.0, 2, 5),
+        (WIDTH - 278.0, 214.0, 46.0, 5, 17),
     ] {
-        firework(&mut page, x, y, r, rgb(METALS[metal][0]), seed);
+        firework(&mut page, x, y, r, rgb(podium::SPARKS[spark]), seed);
     }
 
     let room = WIDTH - 2.0 * 250.0;
@@ -65,11 +83,11 @@ pub(crate) fn poster_pdf(poster: &Poster) -> Vec<u8> {
         poster.title,
         Font::Display,
         size,
-        TITLE,
+        WHITE,
     );
     let line = format!("{}, {}", poster.class_name.trim(), poster.period);
     let size = fonts.fit(&line, Font::Regular, 26.0, room, 12.0);
-    page.text_center(&fonts, center, 124.0, &line, Font::Regular, size, SOFT);
+    page.text_center(&fonts, center, 124.0, &line, Font::Regular, size, soft);
 
     let floor = PAGE_H - MARGIN - 34.0;
     let unit = ((floor - 146.0) / podium::HEIGHT).min((WIDTH - 2.0 * MARGIN) / (3.0 * STEP_W));
@@ -168,17 +186,19 @@ pub(crate) fn poster_pdf(poster: &Poster) -> Vec<u8> {
             }
         }
     }
-    page.rect(MARGIN, floor, WIDTH - 2.0 * MARGIN, 3.0, TITLE);
+    // Le sol, un peu plus large que les marches.
+    let half = (1.5 * STEP_W + 0.3) * unit;
+    page.rect(center - half, floor, 2.0 * half, 11.0, rgb(podium::FLOOR));
     if !poster.school.trim().is_empty() {
         let school = poster.school.trim();
         page.text_center(
             &fonts,
             center,
-            floor + 26.0,
+            floor + 32.0,
             school,
             Font::Regular,
             14.0,
-            SOFT,
+            soft,
         );
     }
     let title = format!("{} — {line}", poster.title);
