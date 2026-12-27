@@ -20,7 +20,8 @@ pub(crate) struct Poster<'a> {
     pub(crate) period: &'a str,
     pub(crate) school: &'a str,
     pub(crate) winners: &'a [Winner],
-    pub(crate) averages: bool,
+    /// Moyennes ou points gagnés écrits sur les marches.
+    pub(crate) figures: bool,
 }
 
 fn rgb((r, g, b): (u8, u8, u8)) -> Rgb {
@@ -171,8 +172,8 @@ pub(crate) fn poster_pdf(poster: &Poster) -> Vec<u8> {
                 last_size,
                 ink,
             );
-            if poster.averages {
-                let text = podium::average_text(winner.average);
+            if poster.figures {
+                let text = winner.figure();
                 let size = fonts.fit(&text, Font::Regular, 0.28 * unit, width, 6.0);
                 page.text_center(
                     &fonts,
@@ -218,6 +219,7 @@ mod tests {
             photo,
             photo_hidden: false,
             average: 18.25 - rank as f32,
+            before: None,
             marks: 4,
             of: 4,
         }
@@ -230,7 +232,7 @@ mod tests {
             period: "Trimestre 1, 2026-2027",
             school: "Collège Jean-Moulin",
             winners,
-            averages: true,
+            figures: true,
         })
     }
 
@@ -283,6 +285,19 @@ mod tests {
             winner(3, "Jade", "Durand", photo(3)),
             winner(3, "Sacha", "Blanc", None),
         ];
+        let gains = three.clone().map(|w| Winner {
+            before: Some(w.average - 4.0 + w.rank as f32),
+            ..w
+        });
+        let progress = poster_pdf(&Poster {
+            title: "Podium des progrès",
+            class_name: "6e A",
+            period: "de Trimestre 1 à Trimestre 2, 2026-2027",
+            school: "Collège Jean-Moulin",
+            winners: &gains,
+            figures: true,
+        });
+        std::fs::write(folder.join("progres.pdf"), progress).unwrap();
         std::fs::write(folder.join("exaequo.pdf"), poster(&ties)).unwrap();
     }
 }

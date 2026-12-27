@@ -1,4 +1,5 @@
-//! Podium d'une période : les trois meilleures moyennes de la classe, et la
+//! Podium d'une période : les trois meilleures moyennes de la classe, ou les
+//! trois plus grands progrès depuis la période précédente, et la
 //! place de chacun sur les marches. Le dessin est partagé par l'écran
 //! (`app::podium`) et l'affiche à imprimer (`report_pdf::podium`).
 
@@ -14,6 +15,9 @@ pub(crate) struct Settings {
     /// projette devant la classe et l'affiche reste au mur.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) averages: bool,
+    /// Points gagnés écrits sur les marches du podium des progrès. Oui par
+    /// défaut : ils ne disent rien du niveau de l'élève.
+    pub(crate) gains: bool,
     pub(crate) music_on: bool,
     /// Morceau de l'enseignant ; `None` : la marche de l'application.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -25,10 +29,18 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             averages: false,
+            gains: true,
             music_on: true,
             music: None,
             volume: 0.7,
         }
+    }
+}
+
+impl Settings {
+    /// Le chiffre de chaque élève s'écrit-il sur sa marche ?
+    pub(crate) fn figures(&self, progress: bool) -> bool {
+        if progress { self.gains } else { self.averages }
     }
 }
 
@@ -84,7 +96,10 @@ pub(crate) struct Winner {
     /// L'enseignant a choisi de ne pas montrer sa photo.
     pub(crate) photo_hidden: bool,
     pub(crate) average: f32,
-    /// Évaluations où l'élève a une note, et évaluations notées en tout.
+    /// Podium des progrès : sa moyenne à la période précédente.
+    pub(crate) before: Option<f32>,
+    /// Évaluations où l'élève a une note, et évaluations notées en tout. Pour
+    /// un progrès, celles de la période où il en a le moins.
     pub(crate) marks: usize,
     pub(crate) of: usize,
 }
@@ -99,8 +114,20 @@ impl Winner {
     }
 
     /// Moins de la moitié des évaluations : la moyenne ne dit pas grand-chose.
+    /// Un progrès mesuré sur une seule note non plus.
     pub(crate) fn few_marks(&self) -> bool {
-        self.marks * 2 < self.of
+        self.marks * 2 < self.of || (self.before.is_some() && self.marks < 2)
+    }
+
+    /// Ce qui s'écrit sur la marche : « 16,67 », ou « +2,50 pts ».
+    pub(crate) fn figure(&self) -> String {
+        match self.before {
+            Some(before) => {
+                let gain = hundredths(self.average) - hundredths(before);
+                format!("+{} pts", average_text(gain as f32 / 100.0))
+            }
+            None => average_text(self.average),
+        }
     }
 }
 
@@ -109,9 +136,72 @@ pub(crate) fn average_text(average: f32) -> String {
     format!("{average:.2}").replace('.', ",")
 }
 
+/// Au centième, comme à l'affichage.
+fn hundredths(average: f32) -> i32 {
+    (average * 100.0).round() as i32
+}
+
 /// Les élèves des trois premières places, du premier au dernier. `period` à
 /// `None` : toute l'année. Deux moyennes qui s'affichent pareil sont ex æquo.
 pub(crate) fn ranking(class: &Classroom, period: Option<&str>) -> Vec<Winner> {
+    let list = averages(class, period);
+    place(
+        list.into_iter()
+            .map(|w| (hundredths(w.average), w))
+            .collect(),
+    )
+}
+
+/// Les élèves notés aux deux périodes, avec leurs deux moyennes.
+fn compared(class: &Classroom, from: &str, to: &str) -> Vec<Winner> {
+    let before = averages(class, Some(from));
+    averages(class, Some(to))
+        .into_iter()
+        .filter_map(|now| {
+            let old = before.iter().find(|w| w.id == now.id)?;
+            let fewest = if (old.few_marks(), now.marks) > (now.few_marks(), old.marks) {
+                old
+            } else {
+                &now
+            };
+            Some(Winner {
+                before: Some(old.average),
+                marks: fewest.marks,
+                of: fewest.of,
+                ..now
+            })
+        })
+        .collect()
+}
+
+/// Les trois plus grands progrès de `from` à `to`, en points de moyenne. Seuls
+/// ceux dont la moyenne a monté : le podium peut rester incomplet.
+pub(crate) fn progress(class: &Classroom, from: &str, to: &str) -> Vec<Winner> {
+    let list = compared(class, from, to);
+    place(
+        list.into_iter()
+            .map(|w| {
+                let before = w.before.unwrap_or(w.average);
+                (hundredths(w.average) - hundredths(before), w)
+            })
+            .filter(|(gain, _)| *gain > 0)
+            .collect(),
+    )
+}
+
+/// Au moins un élève a une moyenne aux deux périodes.
+pub(crate) fn comparable(class: &Classroom, from: &str, to: &str) -> bool {
+    !compared(class, from, to).is_empty()
+}
+
+/// La période d'avant ; aucune pour la première.
+pub(crate) fn previous<'a>(class: &'a Classroom, period: &str) -> Option<&'a str> {
+    let i = class.periods.iter().position(|p| p == period)?;
+    Some(class.periods.get(i.checked_sub(1)?)?.as_str())
+}
+
+/// Tous les élèves qui ont une moyenne, sans place encore.
+fn averages(class: &Classroom, period: Option<&str>) -> Vec<Winner> {
     let grades: Vec<&Grade> = class
         .grades
         .iter()
@@ -119,12 +209,12 @@ pub(crate) fn ranking(class: &Classroom, period: Option<&str>) -> Vec<Winner> {
         .filter(|g| g.max > 0.0 && g.coefficient > 0.0)
         .filter(|g| class.students.iter().any(|s| g.score_for(s.id).is_some()))
         .collect();
-    let mut list: Vec<(i32, Winner)> = class
+    class
         .students
         .iter()
         .filter_map(|s| {
             let average = grading::breakdown(grades.iter().copied(), s.id)?.average;
-            let winner = Winner {
+            Some(Winner {
                 id: s.id,
                 rank: 0,
                 first: s.first.trim().to_owned(),
@@ -132,23 +222,27 @@ pub(crate) fn ranking(class: &Classroom, period: Option<&str>) -> Vec<Winner> {
                 photo: s.photo.clone().filter(|_| !s.podium_no_photo),
                 photo_hidden: s.podium_no_photo,
                 average,
+                before: None,
                 marks: grades
                     .iter()
                     .filter(|g| g.score_for(s.id).is_some())
                     .count(),
                 of: grades.len(),
-            };
-            Some(((average * 100.0).round() as i32, winner))
+            })
         })
-        .collect();
+        .collect()
+}
+
+/// Range par valeur et garde les trois premières places, ex æquo compris.
+fn place(mut list: Vec<(i32, Winner)>) -> Vec<Winner> {
     list.sort_by(|(a, x), (b, y)| {
         b.cmp(a)
             .then_with(|| x.last.cmp(&y.last))
             .then_with(|| x.first.cmp(&y.first))
     });
-    let averages: Vec<i32> = list.iter().map(|(a, _)| *a).collect();
+    let values: Vec<i32> = list.iter().map(|(v, _)| *v).collect();
     list.into_iter()
-        .map(|(average, winner)| (averages.iter().filter(|a| **a > average).count(), winner))
+        .map(|(value, winner)| (values.iter().filter(|v| **v > value).count(), winner))
         .take_while(|(above, _)| *above < 3)
         .map(|(above, winner)| Winner {
             rank: above as u8 + 1,
@@ -231,6 +325,17 @@ pub(crate) fn last_period(class: &Classroom) -> Option<String> {
         .rev()
         .find(|p| !ranking(class, Some(p)).is_empty())
         .cloned()
+}
+
+/// Période proposée pour les progrès : la dernière qui en montre, sinon la
+/// dernière comparable, sinon la deuxième.
+pub(crate) fn last_progress(class: &Classroom) -> Option<String> {
+    let pairs = || class.periods.windows(2).rev();
+    pairs()
+        .find(|p| !progress(class, &p[0], &p[1]).is_empty())
+        .or_else(|| pairs().find(|p| comparable(class, &p[0], &p[1])))
+        .or_else(|| class.periods.windows(2).next())
+        .map(|p| p[1].clone())
 }
 
 /// Nombre pseudo-aléatoire entre 0 et 1, toujours le même pour `seed` : les
@@ -329,6 +434,39 @@ mod tests {
         assert!(!top[1].few_marks());
         assert_eq!(top[0].initials(), "ÉN");
         assert_eq!(average_text(16.666), "16,67");
+    }
+
+    #[test]
+    fn les_progres_d_une_periode_a_l_autre() {
+        let mut c = class(&[
+            &[Some(10.0), Some(10.0), Some(13.0), Some(13.0)],
+            &[Some(18.0), Some(18.0), Some(18.5), Some(18.5)],
+            // Recule : jamais sur le podium.
+            &[Some(15.0), Some(15.0), Some(12.0), Some(12.0)],
+            // Stable, puis absent à la première période.
+            &[Some(14.0), Some(14.0), Some(14.0), Some(14.0)],
+            &[None, None, Some(20.0), Some(20.0)],
+            // Une seule note au départ : à signaler.
+            &[Some(8.0), None, Some(11.0), Some(11.0)],
+        ]);
+        c.periods = (1..=3).map(|n| format!("Trimestre {n}")).collect();
+        for grade in &mut c.grades[2..] {
+            grade.period = "Trimestre 2".into();
+        }
+        let top = progress(&c, "Trimestre 1", "Trimestre 2");
+        assert_eq!(ranks(&top), [(1, 1), (6, 1), (2, 3)]);
+        assert_eq!(top[0].figure(), "+3,00 pts");
+        assert_eq!(top[2].figure(), "+0,50 pts");
+        assert!(!top[0].few_marks() && top[1].few_marks());
+        assert_eq!((top[1].marks, top[1].of), (1, 2));
+
+        assert_eq!(last_progress(&c).as_deref(), Some("Trimestre 2"));
+        assert_eq!(previous(&c, "Trimestre 2"), Some("Trimestre 1"));
+        assert_eq!(previous(&c, "Trimestre 1"), None);
+        assert!(progress(&c, "Trimestre 2", "Trimestre 1").len() == 1);
+        assert!(!comparable(&c, "Trimestre 2", "Trimestre 3"));
+        c.periods.truncate(1);
+        assert_eq!(last_progress(&c), None);
     }
 
     #[test]

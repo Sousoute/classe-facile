@@ -7,6 +7,13 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.37.0] - 2026-12-27
+
+### Ajouté
+
+- Podium des progrès : à côté de « Moyennes », « Progrès » classe les élèves selon les points de moyenne gagnés depuis le trimestre précédent, coefficients compris. Seuls ceux dont la moyenne a monté y figurent. Même cérémonie, même affiche A3 ; les points gagnés s'écrivent sur les marches, sans la moyenne, et peuvent se masquer.
+- Une remarque sous le podium signale un progrès mesuré sur une seule note.
+
 ## [1.36.0] - 2026-12-25
 
 ### Ajouté
@@ -722,6 +729,7 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 - Chiffrement optionnel Argon2id / XChaCha20-Poly1305 par mot de passe
 - AppImage construite automatiquement pour chaque étiquette `v*`
 
+[1.37.0]: https://github.com/Sousoute/classe-facile/compare/v1.36.0...v1.37.0
 [1.36.0]: https://github.com/Sousoute/classe-facile/compare/v1.35.0...v1.36.0
 [1.35.0]: https://github.com/Sousoute/classe-facile/compare/v1.34.1...v1.35.0
 [1.34.1]: https://github.com/Sousoute/classe-facile/compare/v1.34.0...v1.34.1
