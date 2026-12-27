@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.37.0" date="2026-12-27">
+      <description><p>Podium des progrès : les trois élèves dont la moyenne a le plus monté depuis le trimestre précédent, avec la même cérémonie et la même affiche A3.</p></description>
+    </release>
     <release version="1.36.0" date="2026-12-25">
       <description><p>Podium de la classe : les trois meilleures moyennes du trimestre, dévoilées en plein écran avec les photos, une fanfare et des feux d'artifice, puis une affiche A3 à imprimer. Correction : une nouvelle version ouverte pendant que l'ancienne tourne encore s'installe et le dit.</p></description>
     </release>

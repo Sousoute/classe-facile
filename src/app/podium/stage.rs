@@ -31,7 +31,8 @@ pub(super) struct Scene<'a> {
     pub(super) winners: &'a [Winner],
     /// Photo de chacun ; `None` : ses initiales.
     pub(super) faces: &'a [Option<TextureHandle>],
-    pub(super) averages: bool,
+    /// Moyennes ou points gagnés écrits sur les marches.
+    pub(super) figures: bool,
 }
 
 const fn color((r, g, b): (u8, u8, u8)) -> Color32 {
@@ -235,9 +236,10 @@ pub(super) fn paint(
             let y = |down: f32| Pos2::new(at.x, top + down * unit);
             line(&faded, y(1.5), &winner.first, first_size, true, ink);
             line(&faded, y(1.94), &winner.last, last_size, true, ink);
-            if scene.averages {
-                let text = podium::average_text(winner.average);
-                line(&faded, y(2.29), &text, 0.27 * unit, false, ink);
+            if scene.figures {
+                let text = winner.figure();
+                let size = fit(painter, &text, 0.27 * unit, spot.width * unit, false);
+                line(&faded, y(2.29), &text, size, false, ink);
             }
             places.push((
                 spot.winner,

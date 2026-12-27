@@ -95,6 +95,7 @@ impl ClasseFacileApp {
         let rect = ctx.content_rect();
         let click = ui.interact(rect, ui.id().with("scene"), egui::Sense::click());
         let settings = self.data.podium.clone();
+        let figures = settings.figures(self.podium.progress);
         let Some(show) = &mut self.podium.show else {
             return;
         };
@@ -187,7 +188,7 @@ impl ClasseFacileApp {
             subtitle: &show.subtitle,
             winners: &show.winners,
             faces: &show.faces,
-            averages: settings.averages,
+            figures,
         };
         stage::paint(&painter, rect, &scene, |rank| show.seen(rank));
 
