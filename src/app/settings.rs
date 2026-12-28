@@ -109,6 +109,23 @@ impl ClasseFacileApp {
         });
 
         ui.add_space(10.0);
+        Self::settings_section(ui, "Matière");
+        Self::settings_group(ui, |ui| {
+            let mut french = self.data.french;
+            if toggle(ui, &mut french, "Module Français").changed() {
+                self.set_french(french);
+            }
+            ui.label(
+                RichText::new(
+                    "Bibliothèque, rallye lecture, fluence, diagnostic de 6e et évaluations \
+                     nationales. L’éteindre masque ces outils sans rien effacer.",
+                )
+                .size(12.0)
+                .color(theme::muted(dark)),
+            );
+        });
+
+        ui.add_space(10.0);
         Self::settings_section(ui, "Collège");
         Self::settings_group(ui, |ui| {
             ui.horizontal(|ui| {

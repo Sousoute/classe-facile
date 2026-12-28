@@ -44,6 +44,7 @@ Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs 
 
 - Une seule barre, en haut : la classe à gauche, les pages au centre, les réglages à droite ; thème clair ou sombre, couleur d’accent au choix
 - « Aujourd’hui » : ce qui attend avec la classe (livre en retard, évaluation à compléter, élèves à faire lire, bulletins à joindre), chaque ligne ouvrant le bon écran
+- Pour toutes les matières : le module Français (bibliothèque, rallye lecture, fluence, diagnostic de 6e, évaluations nationales) s'allume dans les Paramètres
 - Plusieurs classes
 - Fiches élèves : ajout, modification des noms/photos et suppression avec confirmation des notes et places associées
 - Carnet de notes : élèves en lignes, évaluations en colonnes, saisie au clavier de case en case, tri par nom, par évaluation ou par moyenne, notes en couleur en option

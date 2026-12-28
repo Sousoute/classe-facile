@@ -42,8 +42,9 @@ impl ClasseFacileApp {
         let today = crate::library::today();
         let todos = crate::today::todos(&self.data, class, &today);
         let summary = crate::today::summary(&class.name, todos.len());
-        let fluency = self.fluency_glance(class);
-        let library = self.library_glance(class);
+        let french = self.data.french;
+        let fluency = self.fluency_glance(class).filter(|_| french);
+        let library = self.library_glance(class).filter(|_| french);
 
         let (top, row) = spacing(ui.available_height(), todos.len());
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -59,9 +60,13 @@ impl ClasseFacileApp {
         if todos.is_empty() {
             ui.add_space(6.0);
             ui.label(
-                RichText::new("Notes saisies, copies corrigées, livres rendus : tout est à jour.")
-                    .size(15.0)
-                    .color(theme::muted(dark)),
+                RichText::new(if french {
+                    "Notes saisies, copies corrigées, livres rendus : tout est à jour."
+                } else {
+                    "Notes saisies, bulletins joints : tout est à jour."
+                })
+                .size(15.0)
+                .color(theme::muted(dark)),
             );
         }
         ui.add_space((title + TITLE - ui.cursor().top()).max(0.0));
@@ -239,7 +244,21 @@ impl ClasseFacileApp {
                 self.classes.new_name = name;
             }
         });
-        ui.add_space(56.0);
+        ui.add_space(20.0);
+        let mut french = self.data.french;
+        if toggle(ui, &mut french, "J’enseigne le français").changed() {
+            self.set_french(french);
+        }
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(
+                "Ajoute la bibliothèque, le rallye lecture, la fluence et les évaluations de 6e. \
+                 À changer quand vous voulez dans les Paramètres.",
+            )
+            .size(14.0)
+            .color(theme::muted(dark)),
+        );
+        ui.add_space(40.0);
         let line = ui.max_rect().x_range();
         let y = ui.cursor().top();
         ui.painter()

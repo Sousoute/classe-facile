@@ -54,6 +54,7 @@ impl ClasseFacileApp {
         let runs: Vec<(usize, &crate::fluency::Run)> = PERIODS
             .iter()
             .enumerate()
+            .filter(|_| self.data.french)
             .filter_map(|(i, p)| crate::fluency::find(&student.fluency, p).map(|r| (i, r)))
             .collect();
         if let (Some(&(first_i, first)), Some(&(last_i, last))) = (runs.first(), runs.last()) {
@@ -73,8 +74,12 @@ impl ClasseFacileApp {
             });
         }
         let first_run = student.fluency.first().map(crate::fluency::Run::wcpm);
-        if let Some(profile) =
-            crate::diagnostic::reader_profile(&self.data.diagnostic, &student.diagnostic, first_run)
+        if self.data.french
+            && let Some(profile) = crate::diagnostic::reader_profile(
+                &self.data.diagnostic,
+                &student.diagnostic,
+                first_run,
+            )
         {
             figures.push(Figure {
                 label: "Profil de lecteur".into(),

@@ -70,11 +70,17 @@ pub(crate) fn sync_portal_grade(class: &mut Classroom, quiz_index: usize, period
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    sync_portal_scores(class, quiz_index, period, &ids);
+    sync_portal_scores(class, quiz_index, period, &ids, true);
 }
 /// Recopie seulement la note des élèves `ids` : une tentative qui arrive ne
 /// défait pas une note corrigée à la main pour un autre élève.
-fn sync_portal_scores(class: &mut Classroom, quiz_index: usize, period: &str, ids: &[u64]) {
+fn sync_portal_scores(
+    class: &mut Classroom,
+    quiz_index: usize,
+    period: &str,
+    ids: &[u64],
+    french: bool,
+) {
     let Some(quiz) = class.quizzes.get(quiz_index) else {
         return;
     };
@@ -87,7 +93,7 @@ fn sync_portal_scores(class: &mut Classroom, quiz_index: usize, period: &str, id
         Some(index) => index,
         None => {
             class.grades.push(Grade {
-                title: format!("Rallye — {title}"),
+                title: format!("{} — {title}", if french { "Rallye" } else { "QCM" }),
                 max: questions.max(1) as f32,
                 coefficient: 1.0,
                 period: period.to_owned(),
@@ -115,6 +121,7 @@ pub(crate) fn record_portal_attempt(
     attempt: PortalAttempt,
     period: &str,
 ) -> bool {
+    let french = data.french;
     for class in &mut data.classes {
         let Some(quiz_index) = class.quizzes.iter().position(|q| q.id == quiz_id) else {
             continue;
@@ -128,7 +135,7 @@ pub(crate) fn record_portal_attempt(
         }
         let student_id = attempt.student_id;
         class.quizzes[quiz_index].attempts.push(attempt);
-        sync_portal_scores(class, quiz_index, period, &[student_id]);
+        sync_portal_scores(class, quiz_index, period, &[student_id], french);
         return true;
     }
     false
@@ -147,6 +154,7 @@ pub(crate) fn reset_portal_attempt(class: &mut Classroom, quiz_index: usize, stu
 /// Une réponse d’élève ne doit jamais disparaître du carnet par une annulation.
 /// Pour un même élève, la tentative la plus récente l’emporte.
 pub(crate) fn carry_portal_attempts(from: &Data, to: &mut Data, period: &str) {
+    let french = from.french;
     let received: std::collections::HashMap<u64, &Vec<PortalAttempt>> = from
         .classes
         .iter()
@@ -180,7 +188,7 @@ pub(crate) fn carry_portal_attempts(from: &Data, to: &mut Data, period: &str) {
                 }
             }
             if !changed.is_empty() {
-                sync_portal_scores(class, index, period, &changed);
+                sync_portal_scores(class, index, period, &changed, french);
             }
         }
     }

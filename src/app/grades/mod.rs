@@ -325,7 +325,7 @@ impl ClasseFacileApp {
             };
             if ui
                 .button(rubrics)
-                .on_hover_text("Créer ou modifier les grilles de critères (récitation, oral…)")
+                .on_hover_text("Créer ou modifier les grilles de critères (exposé, oral…)")
                 .clicked()
             {
                 self.show_rubrics = !self.show_rubrics;

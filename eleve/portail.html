@@ -82,9 +82,14 @@ label{display:block;font-weight:600;margin:16px 0 6px}
 <main class="main" id="app"><p class="empty">Chargement…</p></main>
 <div id="sheet"></div>
 <script>
+// Le professeur de français parle de livres, les autres de QCM : le serveur
+// remplace cette ligne selon le module Français.
+const RALLYE=true;
+const W=RALLYE?{brand:'Rallye lecture',item:'livre',all:'Tu as lu tous les livres du rallye. Bravo !',next:'à découvrir',todo:'À lire',done:'Lus',one:'Lu',find:'Chercher un livre',none:'Aucun livre ne correspond.',ok:'Livre validé !',tip:' Pour retenir ce que tu as lu, raconte l’histoire à quelqu’un ce soir en trois phrases.',back:'Retour à mes livres'}
+  :{brand:'QCM',item:'QCM',all:'Tu as répondu à tous les QCM. Bravo !',next:'à faire',todo:'À faire',done:'Faits',one:'Fait',find:'Chercher un QCM',none:'Aucun QCM ne correspond.',ok:'QCM terminé !',tip:'',back:'Retour à mes QCM'};
 const app=document.querySelector('#app'),hd=document.querySelector('#hd'),sheet=document.querySelector('#sheet');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const plural=(n,w)=>`${n} ${w}${n>1?'s':''}`;
+const plural=(n,w)=>`${n} ${w}${n>1&&w!=='QCM'?'s':''}`;
 const BANDS=['#6B4E7C','#3E7C7A','#8C5A3E','#3E6B8C','#5E6E3A','#9A4A5A','#4A5E8C','#7C6A3E'];
 let S={token:sessionStorage.getItem('cf_token')||'',me:null,run:null,timer:null,tab:'todo',filter:''};
 async function api(path,body){
@@ -93,7 +98,7 @@ async function api(path,body){
   if(!r.ok){const e=Error(d.error||'Le portail ne répond pas. Vérifie que tu es sur le réseau du collège.');e.status=r.status;throw e}
   return d}
 function header(inner,link=true){
-  hd.innerHTML=`<div class="bar"><span class="brand">Rallye lecture</span>${link&&S.me?'<a href="#" onclick="logout();return false">Changer d’élève</a>':''}</div>${inner}`}
+  hd.innerHTML=`<div class="bar"><span class="brand">${W.brand}</span>${link&&S.me?'<a href="#" onclick="logout();return false">Changer d’élève</a>':''}</div>${inner}`}
 function logout(){clearInterval(S.timer);sessionStorage.removeItem('cf_token');S={token:'',me:null,run:null,timer:null,tab:'todo',filter:''};login()}
 function firstName(){return (S.me&&S.me.name||'').split(' ')[0]}
 
@@ -129,22 +134,22 @@ function dashboard(){
   const d=S.me,all=d.quizzes,done=all.filter(q=>q.done),todo=all.length-done.length;
   // Classe sans rallye mais avec une évaluation diagnostique ouverte.
   if(!all.length&&d.diagnostic){location.href='/diagnostic';return}
-  header(`<h1>${esc(firstName())}, ${done.length?plural(done.length,'livre')+' lu'+(done.length>1?'s':''):'à toi de jouer'}</h1>
-    ${all.length?`<div class="segs" role="img" aria-label="${done.length} livres lus sur ${all.length}">${all.map((_,i)=>`<span class="${i<done.length?'on':''}"></span>`).join('')}</div>`:''}
-    <p class="sub">${todo?`Encore ${plural(todo,'livre')} à découvrir`:'Tu as lu tous les livres du rallye. Bravo !'} · ${esc(d.class)}</p>`);
+  header(`<h1>${esc(firstName())}, ${done.length?plural(done.length,W.item)+' '+W.one.toLowerCase()+(done.length>1?'s':''):'à toi de jouer'}</h1>
+    ${all.length?`<div class="segs" role="img" aria-label="${plural(done.length,W.item)} sur ${all.length}">${all.map((_,i)=>`<span class="${i<done.length?'on':''}"></span>`).join('')}</div>`:''}
+    <p class="sub">${todo?`Encore ${plural(todo,W.item)} ${W.next}`:all.length?W.all:'Rien à faire pour l’instant'} · ${esc(d.class)}</p>`);
   if(S.tab==='done'&&!done.length)S.tab='todo';if(S.tab==='todo'&&!todo&&done.length)S.tab='done';
   const f=S.filter.trim().toLowerCase();
   const shown=all.filter(q=>(S.tab==='done')===q.done&&(!f||q.title.toLowerCase().includes(f)));
-  app.innerHTML=`${d.diagnostic?`<a class="diag" href="/diagnostic"><strong>Évaluation de début de 6e</strong><span>${plural(d.diagnostic,'épreuve')} à faire</span><b>Commencer →</b></a>`:''}<div class="tools"><button class="tab" aria-pressed="${S.tab==='todo'}" onclick="S.tab='todo';dashboard()">À lire · ${todo}</button>
-    <button class="tab" aria-pressed="${S.tab==='done'}" onclick="S.tab='done';dashboard()">Lus · ${done.length}</button>
-    ${all.length>6?`<input class="search" id="filter" type="search" placeholder="Chercher un livre" aria-label="Chercher un livre" value="${esc(S.filter)}">`:''}</div>
-  <div class="grid">${shown.map(tile).join('')}</div>${shown.length?'':`<p class="empty">${f?'Aucun livre ne correspond.':'Rien ici pour l’instant.'}</p>`}`;
+  app.innerHTML=`${d.diagnostic?`<a class="diag" href="/diagnostic"><strong>Évaluation de début de 6e</strong><span>${plural(d.diagnostic,'épreuve')} à faire</span><b>Commencer →</b></a>`:''}<div class="tools"><button class="tab" aria-pressed="${S.tab==='todo'}" onclick="S.tab='todo';dashboard()">${W.todo} · ${todo}</button>
+    <button class="tab" aria-pressed="${S.tab==='done'}" onclick="S.tab='done';dashboard()">${W.done} · ${done.length}</button>
+    ${all.length>6?`<input class="search" id="filter" type="search" placeholder="${W.find}" aria-label="${W.find}" value="${esc(S.filter)}">`:''}</div>
+  <div class="grid">${shown.map(tile).join('')}</div>${shown.length?'':`<p class="empty">${f?W.none:'Rien ici pour l’instant.'}</p>`}`;
   const input=document.querySelector('#filter');
   if(input){input.oninput=()=>{const pos=input.selectionStart;S.filter=input.value;dashboard();const again=document.querySelector('#filter');again.focus();again.setSelectionRange(pos,pos)}}
 }
 function tile(q){
   const band=q.cover?`<img class="cover" src="/api/cover?quiz=${q.id}" alt="Couverture de ${esc(q.title)}" loading="lazy">`:`<span class="band" style="background:${BANDS[q.id%BANDS.length]}"></span>`,lim=limits(q),meta=plural(q.questions,'question')+(lim?` · ${lim}`:'');
-  if(q.done)return `<div class="tile">${band}<span class="in"><strong>${esc(q.title)}</strong><small>Lu</small><span class="sc">${q.score!=null?`${q.score}/${q.total}`:'Envoyé'}</span></span></div>`;
+  if(q.done)return `<div class="tile">${band}<span class="in"><strong>${esc(q.title)}</strong><small>${W.one}</small><span class="sc">${q.score!=null?`${q.score}/${q.total}`:'Envoyé'}</span></span></div>`;
   return `<button class="tile" onclick="askStart(${q.id})">${band}<span class="in"><strong>${esc(q.title)}</strong><small>${meta}</small><span class="go">Commencer →</span></span></button>`}
 
 const clock=sec=>`${Math.floor(sec/60)}:${String(sec%60).padStart(2,'0')}`;
@@ -225,8 +230,8 @@ async function send(){
 }
 function done(step){
   clearInterval(S.timer);stopAudio();S.run=null;const r=step.result;
-  header(`<div class="result"><p class="sub">${esc(step.title)}</p><div class="big">${r.score}/${r.total}</div><h1>Livre validé !</h1></div>`,false);
-  app.innerHTML=`${step.late?'<div class="alert" style="margin:0 0 14px">Le temps était écoulé : les questions sans réponse comptent faux.</div>':''}<div class="card"><p class="hint" style="margin:0">Ta note a été envoyée à ton professeur. Pour retenir ce que tu as lu, raconte l’histoire à quelqu’un ce soir en trois phrases.</p></div><button class="btn wide" onclick="refresh()">Retour à mes livres</button>`;
+  header(`<div class="result"><p class="sub">${esc(step.title)}</p><div class="big">${r.score}/${r.total}</div><h1>${W.ok}</h1></div>`,false);
+  app.innerHTML=`${step.late?'<div class="alert" style="margin:0 0 14px">Le temps était écoulé : les questions sans réponse comptent faux.</div>':''}<div class="card"><p class="hint" style="margin:0">Ta note a été envoyée à ton professeur.${W.tip}</p></div><button class="btn wide" onclick="refresh()">${W.back}</button>`;
 }
 refresh();
 </script></body></html>

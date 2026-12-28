@@ -30,6 +30,8 @@ const GRACE: Duration = Duration::from_secs(5);
 /// Ce que le portail sait des données, recopié régulièrement depuis l'application.
 #[derive(Default, Clone)]
 pub(crate) struct PortalSnapshot {
+    /// Module Français : la page élève parle de livres et de rallye.
+    pub(crate) french: bool,
     pub(crate) classes: Vec<PortalClass>,
 }
 #[derive(Default, Clone)]
@@ -46,6 +48,7 @@ pub(crate) struct PortalClass {
 impl PortalSnapshot {
     pub(crate) fn from_data(data: &Data) -> Self {
         Self {
+            french: data.french,
             classes: data
                 .classes
                 .iter()
@@ -78,7 +81,9 @@ impl PortalSnapshot {
                         diagnostic: data
                             .diagnostic
                             .iter()
-                            .filter(|t| class.diagnostic_open.contains(&t.kind) && t.ready())
+                            .filter(|t| {
+                                data.french && class.diagnostic_open.contains(&t.kind) && t.ready()
+                            })
                             .cloned()
                             .collect(),
                         diagnostic_done: class
@@ -253,6 +258,22 @@ impl PortalState {
 
     fn is_done(&self, student_id: u64, quiz: &Quiz) -> bool {
         self.pending.contains(&(student_id, quiz.id)) || quiz.attempt_of(student_id).is_some()
+    }
+
+    /// Page d'accueil des élèves, avec les mots du rallye lecture ou ceux,
+    /// neutres, de simples QCM.
+    pub(crate) fn home_page(&self) -> String {
+        let page = include_str!("../../eleve/portail.html");
+        if self.snapshot.french {
+            page.to_owned()
+        } else {
+            page.replace("const RALLYE=true;", "const RALLYE=false;")
+                .replace("Rallye lecture — Classe Facile", "QCM — Classe Facile")
+                .replace(
+                    r#"<span class="brand">Rallye lecture</span></div></div>"#,
+                    r#"<span class="brand">QCM</span></div></div>"#,
+                )
+        }
     }
 
     pub(crate) fn classes(&self) -> Vec<ClassView> {

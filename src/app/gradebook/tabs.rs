@@ -88,7 +88,7 @@ impl ClasseFacileApp {
             ui.separator();
             if ui
                 .button("Nouvelle période…")
-                .on_hover_text("Par exemple : Grammaire T1, Fluence, Écriture")
+                .on_hover_text("Par exemple : Devoirs T1, Oral, Projet")
                 .clicked()
             {
                 draft = Some((None, String::new()));
@@ -157,7 +157,7 @@ impl ClasseFacileApp {
             });
             let mut output = egui::TextEdit::singleline(text)
                 .margin(widgets::FIELD)
-                .hint_text("Ex. Grammaire T1")
+                .hint_text("Ex. Devoirs T1")
                 .desired_width(200.0)
                 .show(ui);
             let response = output.response.clone();

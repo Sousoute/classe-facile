@@ -160,7 +160,7 @@ pub(crate) fn todos(data: &Data, class: &Classroom, today: &str) -> Vec<Todo> {
         .library
         .loans
         .iter()
-        .filter(|l| l.days_late(today) > 0)
+        .filter(|l| data.french && l.days_late(today) > 0)
         .filter_map(|l| {
             let student = class.students.iter().find(|s| s.id == l.student_id)?;
             let book = data
@@ -184,7 +184,7 @@ pub(crate) fn todos(data: &Data, class: &Classroom, today: &str) -> Vec<Todo> {
     }
 
     // Productions d'écrit du diagnostic qui attendent la grille.
-    if class.school_year() == Some(6) {
+    if data.french && class.school_year() == Some(6) {
         let criteria = data
             .diagnostic
             .iter()
@@ -221,7 +221,7 @@ pub(crate) fn todos(data: &Data, class: &Classroom, today: &str) -> Vec<Todo> {
     list.extend(unfinished_grades(class, today));
 
     // Fluence du trimestre en cours, si des textes sont prêts.
-    if !data.fluency_texts.is_empty() {
+    if data.french && !data.fluency_texts.is_empty() {
         let period = crate::fluency::period_of(today);
         let missing: Vec<String> = class
             .students

@@ -139,6 +139,16 @@ pub(crate) fn default_rewards() -> Vec<Reward> {
     ]
 }
 
+/// Les récompenses de départ : la dictée et la lecture n'ont leur place
+/// qu'avec le module Français.
+pub(crate) fn rewards_for(french: bool) -> Vec<Reward> {
+    let mut rewards = default_rewards();
+    if !french {
+        rewards.retain(|r| !r.name.contains("dictée") && !r.name.contains("livre"));
+    }
+    rewards
+}
+
 /// « 23 € » → « 2 billets de 10 € et 3 pièces de 1 € ».
 pub(crate) fn split(amount: u32) -> String {
     let plural = |n: u32, word: &str| format!("{n} {word}{}", if n > 1 { "s" } else { "" });

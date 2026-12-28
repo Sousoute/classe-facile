@@ -427,7 +427,7 @@ impl ClasseFacileApp {
                     year: year.clone(),
                     period: period.to_owned(),
                     bulletin,
-                    fluency,
+                    fluency: self.data.french.then_some(fluency),
                     school_year: class.school_year(),
                 })
             })

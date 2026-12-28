@@ -154,6 +154,23 @@ fn job(label: &str, clock: Option<&str>, font: FontId, ink: Color32, accent: Col
     job
 }
 
+impl Entry {
+    fn label(&self, short: bool, french: bool) -> &'static str {
+        // Sans le module Français, pas de rallye lecture : des QCM.
+        if short || (self.page == Page::Qcm && !french) {
+            self.short
+        } else {
+            self.label
+        }
+    }
+}
+
+/// La page a-t-elle sa place dans la barre ? L'évaluation diagnostique
+/// n'existe que pour les classes de 6e.
+fn visible(page: Page, french: bool, sixth: bool) -> bool {
+    (french || !page.is_french()) && (page != Page::Diagnostic || sixth)
+}
+
 impl ClasseFacileApp {
     /// La barre du haut, puis les bords de la fenêtre. Pendant la projection
     /// du minuteur, tout s'efface.
@@ -222,16 +239,16 @@ impl ClasseFacileApp {
         let dark = ui.visuals().dark_mode;
         let id = ui.id().with("nav");
         let sixth = self.is_sixth_grade();
+        let french = self.data.french;
         let clock = self.timer.is_running().then(|| self.timer.clock());
         let clock = clock.as_deref();
         let steady_clock = clock.map(steady);
         let groups: Vec<(&str, Vec<&Entry>)> = GROUPS
             .iter()
             .map(|(title, entries)| {
-                // L'évaluation diagnostique n'existe que pour les classes de 6e.
                 let shown = entries
                     .iter()
-                    .filter(|e| e.page != Page::Diagnostic || sixth)
+                    .filter(|e| visible(e.page, french, sixth))
                     .collect();
                 (*title, shown)
             })
@@ -259,7 +276,7 @@ impl ClasseFacileApp {
                     entries: entries
                         .iter()
                         .map(|e| {
-                            let label = if density.short { e.short } else { e.label };
+                            let label = e.label(density.short, french);
                             measure(density, label, e.page == Page::Minuteur, density.pad)
                         })
                         .collect(),
@@ -376,21 +393,22 @@ impl ClasseFacileApp {
             }
             for (k, e) in entries.iter().enumerate() {
                 let cell = row(places[k].0, places[k].1);
-                let label = if density.short { e.short } else { e.label };
+                let label = e.label(density.short, french);
                 let on = Some(e.page) == shown;
                 let mut ink = theme::mix(theme::text(dark), theme::muted(dark), 0.3);
                 if g == open {
                     let mut response =
                         ui.interact(cell, id.with(("page", e.page as u8)), egui::Sense::click());
-                    if density.short && e.short != e.label {
-                        response = response.on_hover_text(e.label);
+                    let full = e.label(false, french);
+                    if label != full {
+                        response = response.on_hover_text(full);
                     }
                     response.widget_info(|| {
                         egui::WidgetInfo::selected(
                             egui::WidgetType::SelectableLabel,
                             true,
                             on,
-                            e.label,
+                            full,
                         )
                     });
                     if response.clicked() {
@@ -565,6 +583,35 @@ mod tests {
         );
         assert_eq!(group_of(Page::Minuteur), 1);
         assert_eq!(group_of(Page::Reunion), 2);
+    }
+
+    #[test]
+    fn sans_module_francais_les_autres_outils_restent() {
+        let shown = |french| -> Vec<&str> {
+            GROUPS
+                .iter()
+                .flat_map(|(_, entries)| entries.iter())
+                .filter(|e| visible(e.page, french, true))
+                .map(|e| e.label(false, french))
+                .collect()
+        };
+        assert_eq!(
+            shown(false),
+            [
+                "Aujourd’hui",
+                "Élèves",
+                "Carnet de notes",
+                "Plan de classe",
+                "Roulette",
+                "Minuteur",
+                "Banque",
+                "QCM",
+                "Réunion parents",
+                "Podium"
+            ]
+        );
+        assert_eq!(shown(true).len(), 14);
+        assert!(shown(true).contains(&"QCM & rallye"));
     }
 
     #[test]

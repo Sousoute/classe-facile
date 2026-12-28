@@ -354,6 +354,7 @@ fn attempt(student_id: u64, score: usize, at: u64) -> PortalAttempt {
 #[test]
 fn portal_attempt_creates_one_gradebook_column_per_quiz() {
     let mut data = rally_data();
+    data.set_french(true);
     assert!(record_portal_attempt(
         &mut data,
         7,
@@ -632,4 +633,31 @@ fn le_niveau_de_la_classe_se_lit_dans_son_nom() {
     for name in ["Atelier lecture", "2nde 4", "62", "1ère", ""] {
         assert_eq!(school_year(name), None, "{name}");
     }
+}
+
+#[test]
+fn module_francais_garde_pour_un_ancien_fichier_absent_d_une_installation_neuve() {
+    let fresh = Data::default();
+    assert!(!fresh.french);
+    assert_eq!(fresh.rubrics.len(), 1);
+    // Un fichier écrit avant ce réglage ne perd aucun outil.
+    let mut old = serde_json::to_value(&fresh).unwrap();
+    old.as_object_mut().unwrap().remove("french");
+    assert!(serde_json::from_value::<Data>(old).unwrap().french);
+}
+
+#[test]
+fn allumer_puis_eteindre_le_module_francais_ne_perd_rien() {
+    let mut data = Data::default();
+    data.set_french(true);
+    let names = |d: &Data| d.rubrics.iter().map(|r| r.name.clone()).collect::<Vec<_>>();
+    assert_eq!(
+        names(&data),
+        ["Exposé oral", "Récitation", "Lecture à voix haute"]
+    );
+    data.set_french(false);
+    data.set_french(true);
+    assert_eq!(data.rubrics.len(), 3, "pas de doublon");
+    assert_eq!(crate::bank::rewards_for(true).len(), 4);
+    assert_eq!(crate::bank::rewards_for(false).len(), 2);
 }

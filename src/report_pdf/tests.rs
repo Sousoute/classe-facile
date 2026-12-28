@@ -61,7 +61,7 @@ fn report(long: bool) -> Report {
             attendance: "Aucune absence - Aucun retard".into(),
             ..Bulletin::default()
         },
-        fluency: [Some((104, 96)), Some((118, 98)), None],
+        fluency: Some([Some((104, 96)), Some((118, 98)), None]),
         school_year: Some(6),
     }
 }
@@ -161,4 +161,15 @@ fn phrase_de_fluence_et_annee_scolaire() {
     let s = fluency_sentence(&[None, None, Some((131, 99))], Some(5));
     assert!(s.starts_with("Objectif de fin de 6e atteint"), "{s}");
     assert_eq!(fluency_sentence(&[None, None, None], Some(6)), "");
+}
+
+#[test]
+fn sans_module_francais_le_bulletin_ne_parle_pas_de_fluence() {
+    let mut without = report(false);
+    without.fluency = None;
+    let bytes = reports_pdf(&[without], NAVY);
+    assert_eq!(check_structure(&bytes), 1);
+    if let Ok(path) = std::env::var("CF_PDF") {
+        std::fs::write(path, bytes).unwrap();
+    }
 }

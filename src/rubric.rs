@@ -154,7 +154,53 @@ fn criterion(name: &str, weight: f32, descriptors: [&str; 3]) -> Criterion {
     }
 }
 
-/// Grilles proposées au premier lancement ; modifiables ou supprimables.
+/// Grille proposée au premier lancement, quelle que soit la matière.
+pub(crate) fn universal_rubrics() -> Vec<Rubric> {
+    vec![Rubric {
+        name: "Exposé oral".into(),
+        levels: three_levels(),
+        criteria: vec![
+            criterion(
+                "Contenu",
+                40.0,
+                [
+                    "Sujet maîtrisé, informations exactes",
+                    "Sujet compris, quelques manques ou erreurs",
+                    "Sujet mal compris ou à peine traité",
+                ],
+            ),
+            criterion(
+                "Organisation",
+                20.0,
+                [
+                    "Plan clair, idées bien enchaînées",
+                    "Plan présent, enchaînement parfois confus",
+                    "Pas de plan repérable",
+                ],
+            ),
+            criterion(
+                "Expression orale",
+                25.0,
+                [
+                    "Voix claire, sans lire ses notes",
+                    "Voix audible, notes souvent lues",
+                    "Voix trop faible ou texte entièrement lu",
+                ],
+            ),
+            criterion(
+                "Support et échange",
+                15.0,
+                [
+                    "Support utile, réponses précises aux questions",
+                    "Support présent, réponses incomplètes",
+                    "Support absent ou inadapté, pas de réponse",
+                ],
+            ),
+        ],
+    }]
+}
+
+/// Grilles du module Français ; modifiables ou supprimables.
 pub(crate) fn default_rubrics() -> Vec<Rubric> {
     vec![
         Rubric {

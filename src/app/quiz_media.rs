@@ -75,7 +75,7 @@ impl ClasseFacileApp {
             }
             ui.vertical(|ui| {
                 ui.label(
-                    RichText::new("Couverture du livre")
+                    RichText::new("Couverture")
                         .family(theme::bold())
                         .color(theme::text(dark)),
                 );

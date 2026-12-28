@@ -124,7 +124,9 @@ impl ClasseFacileApp {
                     message: String::new(),
                 });
             }
-            self.borrowed_badge(ui, student.id);
+            if self.data.french {
+                self.borrowed_badge(ui, student.id);
+            }
             if let Some(file) = student.lsu.last() {
                 let exists = Path::new(&file.path).is_file();
                 let button = ui.add_enabled(exists, egui::Button::new("LSU"));
