@@ -124,6 +124,28 @@ impl ClasseFacileApp {
                     message: String::new(),
                 });
             }
+            if self
+                .current()
+                .is_some_and(|c| self.roster.has_left(c, student))
+            {
+                ui.label(
+                    RichText::new(" Plus dans la liste ")
+                        .size(12.0)
+                        .color(theme::warn_text(self.dark_theme))
+                        .background_color(theme::warn_fill(self.dark_theme)),
+                )
+                .on_hover_text(
+                    "La liste du collège ne le place plus dans cette classe. Ses notes \
+                     restent ici tant que vous ne supprimez pas sa fiche.",
+                );
+            }
+            if let Some(code) = self.roster.code(student) {
+                ui.label(
+                    RichText::new(code)
+                        .size(13.0)
+                        .color(theme::muted(self.dark_theme)),
+                );
+            }
             if self.data.french {
                 self.borrowed_badge(ui, student.id);
             }

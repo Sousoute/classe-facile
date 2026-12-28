@@ -4,7 +4,7 @@
 use super::*;
 
 impl ClasseFacileApp {
-    fn settings_section(ui: &mut egui::Ui, title: &str) {
+    pub(super) fn settings_section(ui: &mut egui::Ui, title: &str) {
         let dark = ui.visuals().dark_mode;
         ui.add_space(6.0);
         ui.label(
@@ -17,7 +17,7 @@ impl ClasseFacileApp {
     }
 
     /// Groupe de réglages : un fond légèrement teinté aux coins arrondis.
-    fn settings_group<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    pub(super) fn settings_group<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         let dark = ui.visuals().dark_mode;
         egui::Frame::new()
             .fill(theme::subtle_fill(dark))
@@ -147,6 +147,14 @@ impl ClasseFacileApp {
                     .size(12.0)
                     .color(theme::muted(dark)),
             );
+        });
+
+        ui.add_space(10.0);
+        Self::settings_section(ui, "Liste du collège");
+        Self::settings_group(ui, |ui| {
+            if ui.button("Dossier partagé et mes classes…").clicked() {
+                self.open_roster();
+            }
         });
 
         ui.add_space(10.0);

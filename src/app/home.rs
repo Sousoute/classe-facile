@@ -265,6 +265,7 @@ impl ClasseFacileApp {
             .hline(line, y, Stroke::new(1.0, theme::border(dark)));
         ui.add_space(24.0);
         ui.spacing_mut().item_spacing.y = 6.0;
+        self.welcome_roster(ui);
         self.welcome_import(ui);
     }
 }

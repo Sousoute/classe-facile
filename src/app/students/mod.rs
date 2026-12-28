@@ -100,6 +100,7 @@ fn save_student(
         None => {
             class.students.push(Student {
                 id: new_id,
+                uid: String::new(),
                 first,
                 last,
                 photo: draft.photo.clone(),

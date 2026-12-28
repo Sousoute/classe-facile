@@ -171,6 +171,7 @@ pub(crate) fn unpack(
     crate::model::migrate_data(&mut data);
     // Le dossier de sauvegarde désigne un emplacement de l'ancien ordinateur.
     data.backup_folder = None;
+    data.roster_folder = None;
     Ok((data, written.len()))
 }
 

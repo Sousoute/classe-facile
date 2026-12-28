@@ -67,6 +67,15 @@ Les photos choisies sont copiées dans `~/.local/share/classe-facile/photos` pou
 
 Pronote n'offre pas d'accès direct aux enseignants ; Classe Facile passe donc par le presse-papiers. Dans le carnet de notes, cliquez l'en-tête d'une évaluation puis « Pronote… » : la fenêtre copie la colonne d'une évaluation, une valeur par ligne, dans l'ordre alphabétique de Pronote (nom puis prénom, sans tenir compte des accents). ABS → A, DISP → D, NR → W (non rendu compté 0) ; case vide sans note. Dans Pronote, créez le devoir avec le même barème, cliquez la case du premier élève et collez. Vérifiez que les deux listes comptent les mêmes élèves : un élève de plus ou de moins décale la colonne.
 
+## Liste du collège
+
+Menu de la classe → **Liste du collège…**
+
+1. Le référent choisit le dossier partagé (un dossier Nextcloud synchronisé sur l'ordinateur), puis **Importer des listes Pronote (PDF)…** : le PDF « Liste des élèves par classe », avec la colonne « Né(e) le ». Importez toutes les classes ensemble, pour qu'un élève qui change de classe soit reconnu.
+2. Chaque collègue choisit le même dossier, écrit son nom et coche ses classes.
+
+Le dossier contient `classe-facile-eleves.json` (année, puis pour chaque élève `id`, `nom`, `prenom`, `classe`, `code`) et `professeurs/`, un petit fichier par professeur avec ses classes. Ces fichiers ne sont **pas chiffrés** : toute personne qui a accès au dossier peut les lire. Les notes, commentaires et photos n'y sont jamais écrits. Un seul poste doit importer les listes à la fois. L'effacement d'un élève dans les Paramètres ne touche pas la liste partagée ; un élève absent des listes en disparaît au bout d'un an, lors d'un import.
+
 ## Classement des QCM
 
 Dans **QCM en ligne**, utilisez la liste **Dossier** pour filtrer les questionnaires. Créez des dossiers (par exemple `6e`, `Livre X`, `Chapitre 2`), choisissez le dossier courant avant de créer un QCM ou changez le dossier d’un questionnaire avec sa liste déroulante. Vous pouvez aussi renommer un dossier ; les QCM qui y sont classés suivent le nouveau nom. Les dossiers sont indépendants pour chaque classe. La suppression d’un dossier conserve ses questionnaires, qui passent dans **Sans dossier**.

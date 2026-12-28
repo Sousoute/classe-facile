@@ -322,6 +322,8 @@ impl ClasseFacileApp {
     /// Le dossier de sauvegarde, propre à cet ordinateur, est conservé.
     pub(crate) fn replace_data(&mut self, mut data: Data) {
         data.backup_folder = self.data.backup_folder.take();
+        data.roster_folder = self.data.roster_folder.take();
+        self.roster = Default::default();
         self.data = data;
         self.data.active_class = self
             .data
