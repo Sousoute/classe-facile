@@ -38,7 +38,7 @@ impl ClasseFacileApp {
                 ui.add(
                     egui::TextEdit::singleline(&mut editor.draft.name)
                         .margin(widgets::FIELD)
-                        .hint_text("Ex. Récitation")
+                        .hint_text("Ex. Exposé oral")
                         .desired_width(280.0),
                 );
             });

@@ -90,6 +90,15 @@ pub(crate) enum Page {
     Reunion,
     Podium,
 }
+impl Page {
+    /// Page du module Français : absente quand il est éteint.
+    pub(crate) fn is_french(self) -> bool {
+        matches!(
+            self,
+            Page::Bibliotheque | Page::Evaluations | Page::Fluence | Page::Diagnostic
+        )
+    }
+}
 pub(crate) struct ClasseFacileApp {
     data: Data,
     server: Option<Arc<Mutex<ServerState>>>,
@@ -407,6 +416,12 @@ impl ClasseFacileApp {
         // Une période propre à l'ancienne classe laisserait un tableau vide.
         self.selected_period = gradebook::opening_period(self.current(), &crate::library::today());
     }
+    /// Allume ou éteint le module Français, et le fait savoir au portail.
+    pub(crate) fn set_french(&mut self, on: bool) {
+        self.data.set_french(on);
+        save(&self.data);
+        self.sync_portal(true);
+    }
     pub(crate) fn push_undo_snapshot(&mut self) {
         self.undo_stack.push(self.data.clone());
         if self.undo_stack.len() > 50 {
@@ -417,6 +432,8 @@ impl ClasseFacileApp {
     pub(crate) fn undo(&mut self) {
         if let Some(mut previous) = self.undo_stack.pop() {
             let period = self.portal_period();
+            // Un réglage, pas une action : « Annuler » n'y touche pas.
+            previous.french = self.data.french;
             carry_portal_attempts(&self.data, &mut previous, &period);
             crate::diagnostic::carry_results(&self.data, &mut previous);
             self.redo_stack.push(self.data.clone());
@@ -435,6 +452,7 @@ impl ClasseFacileApp {
     pub(crate) fn redo(&mut self) {
         if let Some(mut next) = self.redo_stack.pop() {
             let period = self.portal_period();
+            next.french = self.data.french;
             carry_portal_attempts(&self.data, &mut next, &period);
             crate::diagnostic::carry_results(&self.data, &mut next);
             self.undo_stack.push(self.data.clone());

@@ -152,9 +152,9 @@ fn respond(mut request: Request, state: &Arc<Mutex<PortalState>>, results: &Send
     let response = match (method, path.as_str()) {
         (Method::Get, "/") | (Method::Get, "/index.html") | (Method::Get, "/diagnostic") => {
             let page = if path == "/diagnostic" {
-                include_str!("../../eleve/diagnostic.html")
+                include_str!("../../eleve/diagnostic.html").to_owned()
             } else {
-                include_str!("../../eleve/portail.html")
+                state.home_page()
             };
             let mut response = Response::from_string(page);
             if let Ok(header) =

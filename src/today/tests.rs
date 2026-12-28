@@ -23,7 +23,9 @@ fn quiet() -> (Data, Classroom) {
         student(2, "Noé", "Petit"),
         student(3, "Inès", "Roux"),
     ];
-    (Data::default(), class)
+    let mut data = Data::default();
+    data.set_french(true);
+    (data, class)
 }
 
 #[test]
@@ -210,4 +212,23 @@ fn longues_listes_de_noms_raccourcies() {
     let list: Vec<String> = ["A", "B", "C", "D", "E"].map(String::from).to_vec();
     assert_eq!(names(&list[..3]), "A, B, C");
     assert_eq!(names(&list), "A, B et 3 autres");
+}
+
+#[test]
+fn sans_module_francais_ni_livre_ni_fluence_ni_diagnostic() {
+    let (mut data, mut class) = quiet();
+    data.library.loans.push(Loan {
+        id: 1,
+        book_id: 7,
+        student_id: 2,
+        due: "2026-11-22".into(),
+        ..Default::default()
+    });
+    class.students[0]
+        .diagnostic
+        .push(TaskResult::new(TaskKind::Writing, 1));
+    data.fluency_texts.push(FluencyText::default());
+    assert_eq!(todos(&data, &class, "2026-12-21").len(), 3);
+    data.set_french(false);
+    assert!(todos(&data, &class, "2026-12-21").is_empty());
 }

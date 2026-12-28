@@ -7,6 +7,14 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.38.0] - 2026-12-28
+
+### Ajouté
+
+- Module Français (Paramètres → Matière) : bibliothèque, rallye lecture, fluence, diagnostic de 6e et évaluations nationales s'allument ou s'éteignent d'un seul interrupteur. Éteint, ces outils disparaissent aussi de « Aujourd'hui », de la réunion parents et du bulletin souvenir ; la page des élèves parle de QCM et non de livres. Rien n'est effacé.
+- Une installation neuve démarre sans ce module, pour convenir à toutes les matières ; la page de bienvenue demande « J'enseigne le français ». Sur un ordinateur déjà utilisé, le module reste allumé : rien ne change.
+- Grille d'évaluation « Exposé oral », proposée à toutes les matières sur une installation neuve.
+
 ## [1.37.0] - 2026-12-27
 
 ### Ajouté

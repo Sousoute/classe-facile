@@ -341,6 +341,7 @@ fn une_reponse_renvoyee_apres_une_coupure_reste_comptee() {
 fn diag_data() -> Data {
     use crate::diagnostic::TaskKind;
     let mut data = data();
+    data.set_french(true);
     data.classes[0].quizzes.clear();
     // L'oral n'est pas enregistré : il ne peut pas être proposé.
     data.classes[0].diagnostic_open = vec![TaskKind::Reading, TaskKind::Oral, TaskKind::Dictation];
@@ -454,4 +455,17 @@ fn la_dictee_tapee_est_recue_segment_par_segment() {
             .diag_audio(&token, TaskKind::Dictation, "support")
             .is_none()
     );
+}
+
+#[test]
+fn page_eleve_neutre_sans_module_francais() {
+    let mut data = data();
+    data.set_french(false);
+    let page = PortalState::new(PortalSnapshot::from_data(&data)).home_page();
+    assert!(page.contains("const RALLYE=false;"));
+    assert!(page.contains("<title>QCM — Classe Facile</title>"));
+    assert!(!page.contains(r#"<span class="brand">Rallye lecture</span>"#));
+    data.set_french(true);
+    let page = PortalState::new(PortalSnapshot::from_data(&data)).home_page();
+    assert!(page.contains("const RALLYE=true;"));
 }

@@ -29,7 +29,8 @@ pub(crate) struct Report {
     pub(crate) period: String,
     pub(crate) bulletin: Bulletin,
     /// Fluence de T1 à T3 : mots correctement lus par minute et précision (%).
-    pub(crate) fluency: [Option<(u32, u32)>; 3],
+    /// `None` : module Français éteint, le bulletin n'en parle pas.
+    pub(crate) fluency: Option<[Option<(u32, u32)>; 3]>,
     /// 6 pour une 6e, 5 pour une 5e…
     pub(crate) school_year: Option<u8>,
 }
@@ -167,12 +168,12 @@ impl<'a> Layout<'a> {
 
         // Chiffres clés, à cheval sur le bandeau.
         let b = &r.bulletin;
-        let latest = r.fluency.iter().rev().flatten().next();
+        let latest = r.fluency.iter().flatten().rev().flatten().next();
         let (absences, lateness) = match b.attendance.split_once(" - ") {
             Some((a, l)) => (a.trim().to_owned(), l.trim().to_owned()),
             None => (b.attendance.trim().to_owned(), String::new()),
         };
-        let tiles = [
+        let mut tiles = vec![
             (
                 "Moyenne générale",
                 score(b.general),
@@ -212,7 +213,11 @@ impl<'a> Layout<'a> {
                 false,
             ),
         ];
-        let tile_w = (CONTENT_W - 3.0 * 9.0) / 4.0;
+        if r.fluency.is_none() {
+            tiles.remove(1);
+        }
+        let n = tiles.len() as f32;
+        let tile_w = (CONTENT_W - (n - 1.0) * 9.0) / n;
         let top = 108.0;
         for (i, (label, value, sub, accented)) in tiles.iter().enumerate() {
             let x = MARGIN + i as f32 * (tile_w + 9.0);
@@ -351,7 +356,12 @@ impl<'a> Layout<'a> {
         self.room(h);
         let (fonts, r, accent) = (self.fonts, self.report, self.accent);
         let top = self.cursor;
-        let left_w = (CONTENT_W - GAP) * 0.54;
+        // Sans fluence, le profil prend toute la largeur.
+        let left_w = if r.fluency.is_some() {
+            (CONTENT_W - GAP) * 0.54
+        } else {
+            CONTENT_W
+        };
         let right_w = CONTENT_W - GAP - left_w;
         let mut page = Page::default();
 
@@ -446,6 +456,11 @@ impl<'a> Layout<'a> {
         }
 
         // Fluence.
+        let Some(runs) = r.fluency else {
+            self.page().append(page);
+            self.cursor = top + h + GAP;
+            return;
+        };
         let x = MARGIN + left_w + GAP;
         page.rounded(x, top, right_w, h, 10.0, CARD);
         page.text(
@@ -457,8 +472,7 @@ impl<'a> Layout<'a> {
             11.0,
             INK,
         );
-        let known: Vec<(usize, u32, u32)> = r
-            .fluency
+        let known: Vec<(usize, u32, u32)> = runs
             .iter()
             .enumerate()
             .filter_map(|(i, f)| f.map(|(w, a)| (i, w, a)))
@@ -550,7 +564,7 @@ impl<'a> Layout<'a> {
                     page.ring(column(i), chart_bottom + 8.0, 3.0, BORDER, 1.2);
                 }
             }
-            let sentence = fluency_sentence(&r.fluency, r.school_year);
+            let sentence = fluency_sentence(&runs, r.school_year);
             for (l, line) in fonts
                 .wrap(&sentence, Font::Regular, 8.2, right_w - 2.0 * PAD)
                 .iter()

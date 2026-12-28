@@ -8,15 +8,17 @@ impl ClasseFacileApp {
     pub(super) fn rallye_header(&mut self, ui: &mut egui::Ui, view: &View) {
         let (class_name, quizzes) = (&view.class_name, &view.quizzes);
         let dark = self.dark_theme;
+        let french = self.data.french;
         let open = quizzes.iter().filter(|q| q.portal).count();
         let total = quizzes.len();
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 Self::heading(
                     ui,
-                    "Rallye lecture",
+                    if french { "Rallye lecture" } else { "QCM" },
                     &format!(
-                        "{class_name} · {total} livre{} · {open} ouvert{} · une tentative par élève",
+                        "{class_name} · {total} {}{} · {open} ouvert{} · une tentative par élève",
+                        if french { "livre" } else { "questionnaire" },
                         if total > 1 { "s" } else { "" },
                         if open > 1 { "s" } else { "" },
                     ),
@@ -80,6 +82,7 @@ impl ClasseFacileApp {
 
     pub(super) fn rallye_kpis(&mut self, ui: &mut egui::Ui, view: &View) {
         let dark = self.dark_theme;
+        let french = self.data.french;
         let (quizzes, students) = (&view.quizzes, &view.students);
         let stats = rallye::class_stats(quizzes, students);
         let (average, idle) = (stats.average, &stats.idle);
@@ -127,7 +130,11 @@ impl ClasseFacileApp {
         ui.columns(4, |cols| {
             kpi(
                 &mut cols[0],
-                "Livres ouverts",
+                if french {
+                    "Livres ouverts"
+                } else {
+                    "QCM ouverts"
+                },
                 open.to_string(),
                 &format!("/ {}", quizzes.len()),
                 false,
@@ -148,7 +155,11 @@ impl ClasseFacileApp {
             );
             let response = kpi(
                 &mut cols[3],
-                "Aucun livre lu",
+                if french {
+                    "Aucun livre lu"
+                } else {
+                    "Aucune réponse"
+                },
                 idle.len().to_string(),
                 if idle.len() > 1 {
                     "élèves"

@@ -12,13 +12,14 @@ impl ClasseFacileApp {
             return;
         };
         let mut tabs = Vec::new();
-        if class.students.iter().any(|s| !s.fluency.is_empty()) {
+        let french = self.data.french;
+        if french && class.students.iter().any(|s| !s.fluency.is_empty()) {
             tabs.push((Tab::Fluency, "Fluence"));
         }
-        if !student.diagnostic.is_empty() {
+        if french && !student.diagnostic.is_empty() {
             tabs.push((Tab::Diagnostic, "Diagnostic 6e"));
         }
-        if !student.national.is_empty() {
+        if french && !student.national.is_empty() {
             tabs.push((Tab::National, "Évaluations nationales"));
         }
         tabs.push((Tab::Mine, "Mon carnet"));

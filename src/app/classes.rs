@@ -59,6 +59,7 @@ impl ClasseFacileApp {
         self.push_undo_snapshot();
         let mut class = Classroom::new(name.trim().to_owned());
         class.icon = icon.to_owned();
+        class.bank.rewards = crate::bank::rewards_for(self.data.french);
         self.data.classes.push(class);
         self.data.active_class = self.data.classes.len() - 1;
         self.class_changed();

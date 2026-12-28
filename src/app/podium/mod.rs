@@ -11,7 +11,8 @@ use super::*;
 use crate::podium::{self, Winner};
 use stage::{Scene, Seen};
 
-const TITLE: &str = "Podium de français";
+const TITLE: &str = "Podium de la classe";
+const FRENCH_TITLE: &str = "Podium de français";
 const PROGRESS: &str = "Podium des progrès";
 const YEAR: &str = "Année";
 
@@ -223,6 +224,8 @@ impl ClasseFacileApp {
     fn podium_title(&self) -> &'static str {
         if self.podium.progress {
             PROGRESS
+        } else if self.data.french {
+            FRENCH_TITLE
         } else {
             TITLE
         }

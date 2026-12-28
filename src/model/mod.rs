@@ -86,6 +86,12 @@ pub(crate) struct Data {
     /// synchronisé). Propre à cet ordinateur : vidé à l'import d'un profil.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) backup_folder: Option<String>,
+    /// Module Français : bibliothèque, rallye lecture, fluence, diagnostic de
+    /// 6e et évaluations nationales. Un fichier d'avant ce réglage le garde
+    /// allumé ; une installation neuve démarre sans. L'éteindre masque ces
+    /// outils sans effacer leurs données.
+    #[serde(default = "default_true")]
+    pub(crate) french: bool,
     /// Version de Classe Facile qui a écrit le fichier (renseignée à
     /// l'enregistrement) : une version plus ancienne refuse de l'écraser.
     #[serde(default)]
@@ -111,6 +117,19 @@ pub(crate) enum StudentOrder {
 }
 
 impl Data {
+    /// Allume ou éteint le module Français. À l'allumage, les grilles de
+    /// récitation et de lecture rejoignent les modèles si elles n'y sont pas.
+    pub(crate) fn set_french(&mut self, on: bool) {
+        self.french = on;
+        if on {
+            for rubric in crate::rubric::default_rubrics() {
+                if !self.rubrics.iter().any(|r| r.name == rubric.name) {
+                    self.rubrics.push(rubric);
+                }
+            }
+        }
+    }
+
     /// Range les élèves de toutes les classes selon `student_order`.
     pub(crate) fn sort_students(&mut self) {
         let order = self.student_order;
@@ -311,7 +330,7 @@ impl Default for Data {
             voice_enabled: true,
             welcome_text: default_welcome(),
             library: Default::default(),
-            rubrics: crate::rubric::default_rubrics(),
+            rubrics: crate::rubric::universal_rubrics(),
             fluency_texts: Vec::new(),
             diagnostic: crate::diagnostic::default_tasks(),
             school_name: String::new(),
@@ -327,6 +346,7 @@ impl Default for Data {
             timer_seconds: default_timer_seconds(),
             timer_sound: true,
             backup_folder: None,
+            french: false,
             version: String::new(),
         }
     }

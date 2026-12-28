@@ -85,7 +85,7 @@ impl ClasseFacileApp {
                         ) {
                             continue;
                         }
-                        (student, "Rallye : réponse reçue".to_owned())
+                        (student, "QCM : réponse reçue".to_owned())
                     }
                     portal::PortalEvent::Diagnostic { student_id, result } => {
                         let kind = result.kind;
@@ -209,7 +209,7 @@ impl ClasseFacileApp {
                         ui.label(
                             RichText::new(
                                 "Ouvrez-le pour que les élèves répondent depuis les PC ou leur téléphone, \
-                                 avec leur code personnel : livres du rallye, épreuves ouvertes.",
+                                 avec leur code personnel : QCM et épreuves ouverts.",
                             )
                             .size(12.0)
                             .color(theme::muted(dark)),

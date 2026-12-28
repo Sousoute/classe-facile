@@ -35,6 +35,7 @@ pub(super) struct FolderEditor {
 impl ClasseFacileApp {
     pub(super) fn quiz_table(&mut self, ui: &mut egui::Ui, view: &View, requests: &mut Requests) {
         let dark = self.dark_theme;
+        let french = self.data.french;
         Self::card(ui, |ui| {
             ui.set_width(ui.available_width());
             self.quiz_toolbar(ui, &view.folders);
@@ -59,7 +60,7 @@ impl ClasseFacileApp {
                 );
             };
             ui.horizontal(|ui| {
-                header(ui, columns.title, "LIVRE");
+                header(ui, columns.title, if french { "LIVRE" } else { "TITRE" });
                 header(ui, columns.answers, "RÉPONSES");
                 header(ui, columns.average, "MOYENNE");
                 header(ui, columns.open, "OUVERT");
@@ -76,6 +77,8 @@ impl ClasseFacileApp {
                 ui.label(
                     RichText::new(if view.quizzes.is_empty() {
                         "Aucun QCM pour l’instant. Cliquez sur « Nouveau QCM » ou importez un fichier JSON."
+                    } else if !french {
+                        "Aucun QCM ne correspond à ce filtre."
                     } else {
                         "Aucun livre ne correspond à ce filtre."
                     })
@@ -99,7 +102,11 @@ impl ClasseFacileApp {
         ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.rallye.search)
-                    .hint_text("Chercher un livre")
+                    .hint_text(if self.data.french {
+                        "Chercher un livre"
+                    } else {
+                        "Chercher un QCM"
+                    })
                     .vertical_align(egui::Align::Center)
                     .margin(egui::Margin::symmetric(10, 7))
                     .desired_width(200.0),
@@ -454,7 +461,10 @@ impl ClasseFacileApp {
         save(&self.data);
         self.sync_portal(true);
         if open && self.portal.is_none() {
-            self.toast("Livre ouvert. Ouvrez aussi le portail pour que les élèves y accèdent.");
+            let what = if self.data.french { "Livre" } else { "QCM" };
+            self.toast(format!(
+                "{what} ouvert. Ouvrez aussi le portail pour que les élèves y accèdent."
+            ));
         }
     }
 }

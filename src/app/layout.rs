@@ -117,6 +117,9 @@ impl ClasseFacileApp {
             self.ceremony(root_ui);
             return;
         }
+        if self.page.is_french() && !self.data.french {
+            self.page = Page::Accueil;
+        }
         self.top_bar(root_ui);
         if self.settings_open {
             self.settings_window(&ctx);
