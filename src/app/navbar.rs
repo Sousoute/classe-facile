@@ -502,6 +502,9 @@ impl ClasseFacileApp {
             if ui.button("Gérer les classes…").clicked() {
                 self.classes.open_manager();
             }
+            if ui.button("Liste du collège…").clicked() {
+                self.open_roster();
+            }
             ui.separator();
             undo = ui
                 .add_enabled(

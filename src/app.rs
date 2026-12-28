@@ -30,6 +30,7 @@ mod portal_ui;
 mod pronote_ui;
 mod quiz;
 mod quiz_media;
+mod roster_ui;
 mod roulette;
 mod rubrics;
 mod seating;
@@ -128,6 +129,7 @@ pub(crate) struct ClasseFacileApp {
     erase_student_pending: Option<u64>,
     transfer: transfer::Transfer,
     backups: backups_ui::Backups,
+    roster: roster_ui::RosterUi,
     pronote_grade: Option<usize>,
     pronote_on_20: bool,
     gradebook_compact: bool,
@@ -209,6 +211,7 @@ impl Default for ClasseFacileApp {
             erase_student_pending: None,
             transfer: Default::default(),
             backups: Default::default(),
+            roster: Default::default(),
             pronote_grade: None,
             pronote_on_20: false,
             gradebook_compact: false,
@@ -263,6 +266,13 @@ impl Default for ClasseFacileApp {
         }
         app
     }
+}
+/// Des réglages, pas des actions : « Annuler » n'y touche pas.
+fn keep_settings(from: &Data, to: &mut Data) {
+    to.french = from.french;
+    to.roster_folder = from.roster_folder.clone();
+    to.directory = from.directory.clone();
+    to.teacher = from.teacher.clone();
 }
 impl ClasseFacileApp {
     pub(crate) fn launch_quiz_server(&mut self, quiz_index: usize) -> Result<String, String> {
@@ -432,8 +442,7 @@ impl ClasseFacileApp {
     pub(crate) fn undo(&mut self) {
         if let Some(mut previous) = self.undo_stack.pop() {
             let period = self.portal_period();
-            // Un réglage, pas une action : « Annuler » n'y touche pas.
-            previous.french = self.data.french;
+            keep_settings(&self.data, &mut previous);
             carry_portal_attempts(&self.data, &mut previous, &period);
             crate::diagnostic::carry_results(&self.data, &mut previous);
             self.redo_stack.push(self.data.clone());
@@ -452,7 +461,7 @@ impl ClasseFacileApp {
     pub(crate) fn redo(&mut self) {
         if let Some(mut next) = self.redo_stack.pop() {
             let period = self.portal_period();
-            next.french = self.data.french;
+            keep_settings(&self.data, &mut next);
             carry_portal_attempts(&self.data, &mut next, &period);
             crate::diagnostic::carry_results(&self.data, &mut next);
             self.undo_stack.push(self.data.clone());

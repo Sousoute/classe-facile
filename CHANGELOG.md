@@ -7,6 +7,15 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.39.0] - 2026-12-28
+
+### Ajouté
+
+- Liste du collège (menu de la classe) : le référent importe les PDF « Liste des élèves par classe » de Pronote, une ou plusieurs classes à la fois, et la liste se partage par un dossier synchronisé (Nextcloud). Chaque collègue donne son nom, coche ses classes : elles arrivent avec leurs élèves. Un nouvel élève rejoint tout seul les classes reliées ; un élève parti est signalé, jamais retiré.
+- Chaque élève de la liste a un identifiant qui ne change pas d'une année à l'autre, et un code affiché, comme « 3A001 ».
+- Une classe déjà dans le carnet se relie à la liste après un rapprochement à valider : notes, photos et commentaires ne bougent pas.
+- La liste partagée ne contient que l'identifiant, le nom, le prénom, la classe et le code. Le reste du PDF (date de naissance, adresse, tuteur, projet) n'est pas gardé.
+
 ## [1.38.0] - 2026-12-28
 
 ### Ajouté

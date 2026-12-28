@@ -92,6 +92,16 @@ pub(crate) struct Data {
     /// outils sans effacer leurs données.
     #[serde(default = "default_true")]
     pub(crate) french: bool,
+    /// Dossier partagé où vit la liste des élèves du collège. Propre à cet
+    /// ordinateur : vidé à l'import d'un profil.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) roster_folder: Option<String>,
+    /// Liste du collège gardée ici, tant qu'aucun dossier n'est choisi.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) directory: Option<crate::roster::Directory>,
+    /// Nom du professeur : ses classes l'attendent sous ce nom.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) teacher: String,
     /// Version de Classe Facile qui a écrit le fichier (renseignée à
     /// l'enregistrement) : une version plus ancienne refuse de l'écraser.
     #[serde(default)]
@@ -171,11 +181,23 @@ pub(crate) struct Classroom {
     /// Épreuves diagnostiques ouvertes aux élèves de la classe sur le portail.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) diagnostic_open: Vec<crate::diagnostic::TaskKind>,
+    /// Classe de la liste du collège à laquelle celle-ci est reliée, et son
+    /// année scolaire. Vide : classe à part.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) roster: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) roster_year: String,
+    /// Élèves de la liste déjà reçus : un élève supprimé ici ne revient pas.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) roster_seen: Vec<String>,
 }
 #[derive(Serialize, Deserialize, Default, Clone)]
 pub(crate) struct Student {
     #[serde(default)]
     pub(crate) id: u64,
+    /// Identifiant dans la liste du collège ; vide : élève à part.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub(crate) uid: String,
     pub(crate) first: String,
     pub(crate) last: String,
     #[serde(default)]
@@ -347,6 +369,9 @@ impl Default for Data {
             timer_sound: true,
             backup_folder: None,
             french: false,
+            roster_folder: None,
+            directory: None,
+            teacher: String::new(),
             version: String::new(),
         }
     }
@@ -407,6 +432,9 @@ impl Classroom {
             next_desk_id: 1,
             bank: Default::default(),
             diagnostic_open: Vec::new(),
+            roster: String::new(),
+            roster_year: String::new(),
+            roster_seen: Vec::new(),
         }
     }
 }

@@ -125,6 +125,8 @@ impl ClasseFacileApp {
             self.settings_window(&ctx);
         }
         self.class_windows(&ctx);
+        self.roster_tick(&ctx);
+        self.roster_window(&ctx);
         self.update_music();
         if self.page != self.shown_page {
             self.shown_page = self.page;

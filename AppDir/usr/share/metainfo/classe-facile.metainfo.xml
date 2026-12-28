@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.39.0" date="2026-12-28">
+      <description><p>Liste du collège : le référent importe les listes d'élèves de Pronote dans un dossier partagé, et chaque professeur coche ses classes, qui arrivent avec leurs élèves. Les notes et commentaires restent sur l'ordinateur de chacun.</p></description>
+    </release>
     <release version="1.38.0" date="2026-12-28">
       <description><p>Module Français : bibliothèque, rallye lecture, fluence, diagnostic de 6e et évaluations nationales s'allument ou s'éteignent dans les Paramètres, sans rien effacer. Une installation neuve démarre sans, pour convenir à toutes les matières.</p></description>
     </release>
