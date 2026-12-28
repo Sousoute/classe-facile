@@ -7,7 +7,12 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.40.0] - 2026-12-28
+
 ### Ajouté
+
+- Liste du collège : connexion directe à Nextcloud, sous Linux comme sous Windows, sans rien installer. On tape l'adresse, on accepte dans son navigateur, on choisit le dossier partagé. L'application reçoit un mot de passe rien que pour elle, à retirer quand on veut dans les réglages du compte. Un dossier de l'ordinateur reste possible.
+- Deux personnes qui importent en même temps ne s'écrasent plus : la seconde est prévenue et recommence.
 
 - Version Windows : un seul fichier, `Classe-Facile-Windows.exe`, à ouvrir sans rien installer. Mêmes données, même liste du collège et mêmes profils que sous Linux. La voix et l'enregistrement au micro restent propres à Linux.
 

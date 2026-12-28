@@ -517,6 +517,7 @@ impl ClasseFacileApp {
                 *saved = Some(self.password_first.clone());
             }
             self.encryption_enabled = true;
+            self.account_follows_encryption();
             if data_path().exists()
                 && let Err(error) = fs::remove_file(data_path())
             {

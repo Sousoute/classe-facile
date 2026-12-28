@@ -92,8 +92,8 @@ pub(crate) struct Data {
     /// outils sans effacer leurs données.
     #[serde(default = "default_true")]
     pub(crate) french: bool,
-    /// Dossier partagé où vit la liste des élèves du collège. Propre à cet
-    /// ordinateur : vidé à l'import d'un profil.
+    /// Dossier où vit la liste des élèves du collège, quand elle ne passe pas
+    /// par Nextcloud (`shared::Account`, gardé à part). Propre à cet ordinateur : vidé à l'import d'un profil.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) roster_folder: Option<String>,
     /// Liste du collège gardée ici, tant qu'aucun dossier n'est choisi.

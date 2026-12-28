@@ -1,6 +1,6 @@
 [package]
 name = "classe-facile"
-version = "1.39.0"
+version = "1.40.0"
 edition = "2024"
 description = "Carnet de notes et outils de classe, local et facile à utiliser"
 license = "MIT"
@@ -19,6 +19,8 @@ chacha20poly1305 = { version = "0.10", features = ["std"] }
 argon2 = "0.5"
 getrandom = "0.3"
 directories = "6"
+# Liaison directe avec Nextcloud ; certificats de l'ordinateur.
+ureq = { version = "3.3", default-features = false, features = ["rustls", "platform-verifier"] }
 fs2 = "0.4"
 pdf-extract = "0.12.1"
 # Bulletin souvenir : polices intégrées au PDF, flux compressés.

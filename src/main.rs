@@ -36,6 +36,7 @@ mod report_pdf;
 mod roster;
 mod rubric;
 mod server;
+mod shared;
 mod snapshots;
 mod stats;
 mod storage;

@@ -1,30 +1,98 @@
-//! Fenêtre « Liste du collège » : le dossier partagé, le nom du professeur,
-//! ses classes à cocher, et l'import des listes Pronote par le référent. Les
-//! règles sont dans `crate::roster`.
+//! Fenêtre « Liste du collège » : le Nextcloud ou le dossier partagé, le nom du
+//! professeur, ses classes à cocher, et l'import des listes Pronote par le
+//! référent. Les règles sont dans `crate::roster`, les échanges dans
+//! `crate::shared` ; ils se font dans un fil à part, l'écran ne se fige pas.
 
 use super::*;
-use std::path::Path;
-
 use crate::roster::{self, Changes, Directory, Match, Teacher};
+use crate::shared::{self, Account, Pending, Source};
 
-/// Le dossier partagé est relu à ce rythme.
-const EVERY: std::time::Duration = std::time::Duration::from_secs(10);
+/// Rythme de relecture d'un dossier, puis de Nextcloud (fenêtre ouverte ou non).
+const FOLDER_EVERY: u64 = 10;
+const CLOUD_OPEN: u64 = 30;
+const CLOUD_EVERY: u64 = 300;
+/// Entre deux « l'accord est-il donné ? », et au bout de combien on renonce.
+const POLL: std::time::Duration = std::time::Duration::from_secs(2);
+const LOGIN_LIMIT: std::time::Duration = std::time::Duration::from_secs(600);
+
+/// Ce que rend un échange avec le partage.
+enum Outcome {
+    /// Relecture : la liste et, si la fenêtre est ouverte, les professeurs.
+    Loaded(Result<Option<Directory>, String>, Option<Vec<Teacher>>),
+    /// Page de connexion prête, puis accord donné ou refusé.
+    Login(Result<Pending, String>),
+    Granted(Result<(Account, Vec<String>), String>),
+    Folders(Result<Vec<String>, String>),
+    /// Nouveau partage choisi, avec sa liste s'il en a une.
+    Joined(Source, Result<Option<Directory>, String>),
+    Read(Result<Import, String>),
+    Written(Result<Directory, String>),
+    TeacherSaved(Result<(), String>),
+}
+
+/// Import lu, qui attend l'accord du référent.
+struct Import {
+    list: Directory,
+    changes: Changes,
+    /// Version de la liste sur laquelle il s'appuie.
+    version: Option<String>,
+}
 
 #[derive(Default)]
 pub(crate) struct RosterUi {
     pub(super) open: bool,
+    ready: bool,
+    account: Option<Account>,
     list: Directory,
     error: Option<String>,
     teachers: Vec<Teacher>,
-    /// Date et taille du fichier lu : il n'est relu que s'il change.
-    stamp: Option<(std::time::SystemTime, u64)>,
     checked: Option<std::time::Instant>,
+    /// Échange demandé par le professeur, et ce qu'on lui en dit.
+    busy: Option<(&'static str, mpsc::Receiver<Outcome>)>,
+    /// Relecture discrète.
+    refresh: Option<mpsc::Receiver<Outcome>>,
+    /// Arrête l'attente d'un accord dans le navigateur.
+    cancel: Arc<std::sync::atomic::AtomicBool>,
+    server: String,
+    folders: Vec<String>,
     picked: Vec<String>,
-    /// Import lu, qui attend l'accord du référent.
-    pending: Option<(Directory, Changes)>,
+    pending: Option<Import>,
     import_error: Option<String>,
     /// Classes déjà dans le carnet, à rapprocher une par une.
     matching: Vec<(String, Match)>,
+}
+
+/// Lance un échange dans un fil à part ; l'écran est réveillé à la fin.
+fn job(
+    ctx: &egui::Context,
+    work: impl FnOnce() -> Outcome + Send + 'static,
+) -> mpsc::Receiver<Outcome> {
+    let (sender, receiver) = mpsc::channel();
+    let ctx = ctx.clone();
+    thread::spawn(move || {
+        let _ = sender.send(work());
+        ctx.request_repaint();
+    });
+    receiver
+}
+
+/// Attend que le professeur accepte dans son navigateur.
+fn wait_for_grant(
+    pending: &Pending,
+    cancel: &std::sync::atomic::AtomicBool,
+) -> Result<(Account, Vec<String>), String> {
+    let start = std::time::Instant::now();
+    while start.elapsed() < LOGIN_LIMIT {
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            return Err(String::new());
+        }
+        if let Some(account) = shared::poll_login(pending)? {
+            let folders = account.folders()?;
+            return Ok((account, folders));
+        }
+        thread::sleep(POLL);
+    }
+    Err("L’accord n’a pas été donné à temps : recommencez.".into())
 }
 
 impl RosterUi {
@@ -55,46 +123,158 @@ fn students(n: usize) -> String {
 }
 
 impl ClasseFacileApp {
-    fn shared_folder(&self) -> Option<PathBuf> {
-        self.data.roster_folder.as_ref().map(PathBuf::from)
+    /// Le partage choisi : Nextcloud d'abord, sinon un dossier.
+    fn source(&self) -> Option<Source> {
+        match &self.roster.account {
+            Some(account) if account.folder.is_empty() => None,
+            Some(account) => Some(Source::Cloud(account.clone())),
+            None => self
+                .data
+                .roster_folder
+                .as_ref()
+                .map(|f| Source::Folder(PathBuf::from(f))),
+        }
     }
 
-    /// Relit la liste si elle a changé et ajoute les nouveaux élèves dans les
-    /// classes reliées.
+    /// À chaque image : range les réponses arrivées et relit la liste de temps
+    /// en temps ; les nouveaux élèves rejoignent les classes reliées.
     pub(crate) fn roster_tick(&mut self, ctx: &egui::Context) {
-        if self.data.roster_folder.is_some() {
-            // À redemander à chaque image, sinon l'application s'endort.
-            let waited = self.roster.checked.map_or(EVERY, |at| at.elapsed());
-            ctx.request_repaint_after(EVERY.saturating_sub(waited));
-        }
-        if self.roster.checked.is_some_and(|at| at.elapsed() < EVERY) {
-            return;
-        }
-        let first = self.roster.checked.is_none();
-        self.roster.checked = Some(std::time::Instant::now());
-        let Some(folder) = self.shared_folder() else {
-            if first {
+        if !self.roster.ready {
+            self.roster.ready = true;
+            self.roster.account = shared::load_account();
+            if self.source().is_none() {
                 self.roster.list = self.data.directory.clone().unwrap_or_default();
             }
+        }
+        if let Some((_, receiver)) = &self.roster.busy {
+            match receiver.try_recv() {
+                Ok(outcome) => {
+                    self.roster.busy = None;
+                    self.roster_outcome(ctx, outcome);
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.roster.busy = None,
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        if let Some(receiver) = &self.roster.refresh {
+            match receiver.try_recv() {
+                Ok(outcome) => {
+                    self.roster.refresh = None;
+                    self.roster_outcome(ctx, outcome);
+                }
+                Err(mpsc::TryRecvError::Disconnected) => self.roster.refresh = None,
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        let Some(source) = self.source() else {
             return;
         };
-        let stamp = fs::metadata(folder.join(roster::FILE))
-            .ok()
-            .and_then(|m| Some((m.modified().ok()?, m.len())));
-        if first || self.roster.open {
-            self.roster.teachers = roster::teachers(&folder);
-        }
-        if !first && self.roster.error.is_none() && stamp == self.roster.stamp {
+        let every = std::time::Duration::from_secs(match &source {
+            Source::Folder(_) => FOLDER_EVERY,
+            Source::Cloud(_) if self.roster.open => CLOUD_OPEN,
+            Source::Cloud(_) => CLOUD_EVERY,
+        });
+        let waited = self.roster.checked.map_or(every, |at| at.elapsed());
+        // À redemander à chaque image, sinon l'application s'endort.
+        ctx.request_repaint_after(every.saturating_sub(waited));
+        if waited < every || self.roster.busy.is_some() || self.roster.refresh.is_some() {
             return;
         }
-        self.roster.stamp = stamp;
-        match roster::read(&folder) {
-            Ok(list) => {
-                self.roster.error = None;
-                self.use_list(list.unwrap_or_default());
+        self.roster.checked = Some(std::time::Instant::now());
+        let names = self.roster.open;
+        self.roster.refresh = Some(job(ctx, move || {
+            let list = roster::read(&source).map(|found| found.map(|(list, _)| list));
+            let teachers = (names && list.is_ok())
+                .then(|| roster::teachers(&source).ok())
+                .flatten();
+            Outcome::Loaded(list, teachers)
+        }));
+    }
+
+    fn start(
+        &mut self,
+        ctx: &egui::Context,
+        text: &'static str,
+        work: impl FnOnce() -> Outcome + Send + 'static,
+    ) {
+        // Une relecture partie avant répondrait avec l'ancien état.
+        self.roster.refresh = None;
+        self.roster.busy = Some((text, job(ctx, work)));
+    }
+
+    fn roster_outcome(&mut self, ctx: &egui::Context, outcome: Outcome) {
+        match outcome {
+            Outcome::Loaded(list, teachers) => {
+                if let Some(teachers) = teachers {
+                    self.roster.teachers = teachers;
+                }
+                match list {
+                    Ok(list) => {
+                        self.roster.error = None;
+                        self.use_list(list.unwrap_or_default());
+                    }
+                    // La dernière liste lue reste affichée.
+                    Err(error) => self.roster.error = Some(error),
+                }
             }
-            // La dernière liste lue reste affichée.
-            Err(error) => self.roster.error = Some(error),
+            Outcome::Login(Ok(pending)) => {
+                crate::desktop::open_with_system(&pending.login);
+                let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+                self.roster.cancel = cancel.clone();
+                self.start(ctx, "Acceptez dans votre navigateur…", move || {
+                    Outcome::Granted(wait_for_grant(&pending, &cancel))
+                });
+            }
+            Outcome::Granted(Ok((account, folders))) => {
+                self.roster.error = None;
+                self.roster.folders = folders;
+                self.roster.account = Some(account);
+                self.keep_account();
+            }
+            Outcome::Folders(Ok(folders)) => {
+                self.roster.error = folders.is_empty().then(|| {
+                    "Aucun dossier dans ce Nextcloud : demandez au référent de vous partager le \
+                     sien, puis « Actualiser »."
+                        .into()
+                });
+                self.roster.folders = folders;
+            }
+            Outcome::Joined(source, list) => self.join(ctx, source, list),
+            Outcome::Read(Ok(import)) => self.roster.pending = Some(import),
+            Outcome::Written(Ok(list)) => {
+                self.toast("Liste du collège enregistrée.");
+                self.data.directory = None;
+                save(&self.data);
+                self.use_list(list);
+            }
+            Outcome::TeacherSaved(Ok(())) => self.roster.checked = None,
+            Outcome::Read(Err(error)) | Outcome::Written(Err(error)) => {
+                self.roster.import_error = Some(sentence(&error));
+            }
+            Outcome::TeacherSaved(Err(error)) => {
+                self.roster.error = Some(format!(
+                    "Votre nom n’a pas pu être partagé. {}",
+                    sentence(&error)
+                ));
+            }
+            Outcome::Login(Err(error))
+            | Outcome::Granted(Err(error))
+            | Outcome::Folders(Err(error)) => {
+                self.roster.error = (!error.is_empty()).then(|| sentence(&error));
+            }
+        }
+    }
+
+    fn keep_account(&mut self) {
+        if let Err(error) = shared::save_account(self.roster.account.as_ref()) {
+            self.roster.error = Some(format!("Connexion non enregistrée ({error})."));
+        }
+    }
+
+    /// Le chiffrement des données vient de changer : le compte suit.
+    pub(crate) fn account_follows_encryption(&mut self) {
+        if self.roster.account.is_some() {
+            self.keep_account();
         }
     }
 
@@ -176,29 +356,8 @@ impl ClasseFacileApp {
     fn roster_content(&mut self, ui: &mut egui::Ui) {
         let dark = ui.visuals().dark_mode;
         let muted = |text: &str| RichText::new(text).size(12.0).color(theme::muted(dark));
-        Self::settings_section(ui, "Dossier partagé");
-        Self::settings_group(ui, |ui| {
-            match self.data.roster_folder.clone() {
-                Some(folder) => {
-                    ui.add(egui::Label::new(folder).truncate());
-                    if ui.button("Changer de dossier…").clicked() {
-                        self.pick_shared_folder();
-                    }
-                }
-                None => {
-                    if ui.button("Choisir le dossier…").clicked() {
-                        self.pick_shared_folder();
-                    }
-                    ui.label(muted(
-                        "Le dossier Nextcloud du collège, synchronisé sur cet ordinateur. Sans \
-                         lui, la liste reste ici.",
-                    ));
-                }
-            }
-            if let Some(error) = &self.roster.error {
-                ui.label(RichText::new(error).color(theme::warn_text(dark)));
-            }
-        });
+        Self::settings_section(ui, "Partage");
+        Self::settings_group(ui, |ui| self.share_settings(ui));
 
         ui.add_space(10.0);
         Self::settings_section(ui, "Mes classes");
@@ -207,10 +366,15 @@ impl ClasseFacileApp {
         ui.add_space(10.0);
         Self::settings_section(ui, "Pour le référent");
         Self::settings_group(ui, |ui| {
-            let ready = self.roster.error.is_none();
+            let undecided = self
+                .roster
+                .account
+                .as_ref()
+                .is_some_and(|a| a.folder.is_empty());
+            let ready = self.roster.error.is_none() && self.roster.busy.is_none() && !undecided;
             let import = egui::Button::new("Importer des listes Pronote (PDF)…");
             if ui.add_enabled(ready, import).clicked() {
-                self.pick_lists();
+                self.pick_lists(ui.ctx());
             }
             ui.label(muted(
                 "Le PDF « Liste des élèves par classe », avec la date de naissance. Prenez \
@@ -221,6 +385,145 @@ impl ClasseFacileApp {
                 ui.label(RichText::new(error).color(theme::warn_text(dark)));
             }
         });
+    }
+
+    /// Où vit la liste : Nextcloud par Internet, ou un dossier synchronisé.
+    fn share_settings(&mut self, ui: &mut egui::Ui) {
+        let dark = ui.visuals().dark_mode;
+        let small = |text: &str| RichText::new(text).size(12.0).color(theme::muted(dark));
+        if let Some((text, _)) = &self.roster.busy {
+            let text = *text;
+            ui.horizontal(|ui| {
+                ui.add(egui::Spinner::new().size(16.0));
+                ui.label(text);
+                if ui.button("Annuler").clicked() {
+                    self.roster
+                        .cancel
+                        .store(true, std::sync::atomic::Ordering::Relaxed);
+                    self.roster.busy = None;
+                }
+            });
+        } else if let Some(account) = self.roster.account.clone() {
+            ui.add(
+                egui::Label::new(format!(
+                    "{} · {}",
+                    account.server.trim_start_matches("https://"),
+                    account.login
+                ))
+                .truncate(),
+            );
+            self.cloud_folder(ui, &account);
+            if ui.button("Se déconnecter").clicked() {
+                self.leave_cloud();
+            }
+        } else if let Some(folder) = self.data.roster_folder.clone() {
+            ui.add(egui::Label::new(folder).truncate());
+            ui.horizontal(|ui| {
+                if ui.button("Changer de dossier…").clicked() {
+                    self.pick_shared_folder(ui.ctx());
+                }
+                if ui.button("Passer par Nextcloud").clicked() {
+                    self.data.roster_folder = None;
+                    self.roster.error = None;
+                    save(&self.data);
+                }
+            });
+        } else {
+            ui.label("Adresse du Nextcloud du collège");
+            let mut go = false;
+            ui.horizontal(|ui| {
+                let field = ui.add(
+                    egui::TextEdit::singleline(&mut self.roster.server)
+                        .margin(widgets::FIELD)
+                        .hint_text("nuage.exemple.fr")
+                        .desired_width(300.0),
+                );
+                go = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                go |= widgets::filled_button(ui, "Se connecter", None, 34.0).clicked();
+            });
+            ui.label(small(
+                "Votre navigateur s’ouvre : connectez-vous et acceptez. Rien à installer, et \
+                 Classe Facile ne voit pas votre mot de passe.",
+            ));
+            if go {
+                self.connect(ui.ctx());
+            }
+            if widgets::text_action(ui, "Utiliser plutôt un dossier de l’ordinateur…", 13.0)
+                .clicked()
+            {
+                self.pick_shared_folder(ui.ctx());
+            }
+        }
+        if let Some(error) = &self.roster.error {
+            ui.label(RichText::new(error).color(theme::warn_text(dark)));
+        }
+    }
+
+    /// Le dossier partagé, parmi ceux du compte.
+    fn cloud_folder(&mut self, ui: &mut egui::Ui, account: &Account) {
+        // Après un redémarrage, les dossiers sont à relire.
+        let mut reload = self.roster.folders.is_empty() && self.roster.error.is_none();
+        let mut chosen = None;
+        ui.horizontal(|ui| {
+            ui.label("Dossier partagé");
+            let shown = if account.folder.is_empty() {
+                "Choisir…"
+            } else {
+                &account.folder
+            };
+            egui::ComboBox::from_id_salt("cloud_folder")
+                .selected_text(shown)
+                .width(260.0)
+                .show_ui(ui, |ui| {
+                    for folder in &self.roster.folders {
+                        if ui
+                            .selectable_label(*folder == account.folder, folder)
+                            .clicked()
+                        {
+                            chosen = Some(folder.clone());
+                        }
+                    }
+                });
+            reload |= ui
+                .button("Actualiser")
+                .on_hover_text("Relire les dossiers de votre Nextcloud")
+                .clicked();
+        });
+        if reload {
+            let account = account.clone();
+            self.start(ui.ctx(), "Lecture des dossiers…", move || {
+                Outcome::Folders(account.folders())
+            });
+        }
+        if let Some(folder) = chosen.filter(|f| *f != account.folder) {
+            let mut account = account.clone();
+            account.folder = folder;
+            let source = Source::Cloud(account);
+            self.open_source(ui.ctx(), source);
+        }
+    }
+
+    fn connect(&mut self, ctx: &egui::Context) {
+        self.roster.error = None;
+        match shared::server_address(&self.roster.server) {
+            Ok(server) => self.start(ctx, "Connexion à Nextcloud…", move || {
+                Outcome::Login(shared::start_login(&server))
+            }),
+            Err(error) => self.roster.error = Some(error),
+        }
+    }
+
+    /// Les classes restent ; seul le lien avec Nextcloud est coupé.
+    fn leave_cloud(&mut self) {
+        if let Some(account) = self.roster.account.take() {
+            thread::spawn(move || account.revoke());
+        }
+        self.keep_account();
+        self.roster.error = None;
+        self.roster.teachers.clear();
+        self.roster.folders.clear();
+        self.roster.refresh = None;
+        self.roster.list = Directory::default();
     }
 
     fn my_classes(&mut self, ui: &mut egui::Ui) {
@@ -260,8 +563,14 @@ impl ClasseFacileApp {
         let classes = self.roster.list.classes();
         if classes.is_empty() {
             ui.label(
-                RichText::new("La liste est vide : le référent doit d’abord l’importer.")
-                    .color(theme::muted(dark)),
+                RichText::new(if self.roster.error.is_some() {
+                    "La liste n’est pas accessible pour l’instant. Vos classes, elles, sont là."
+                } else if self.roster.refresh.is_some() || self.roster.busy.is_some() {
+                    "Lecture de la liste…"
+                } else {
+                    "La liste est vide : le référent doit d’abord l’importer."
+                })
+                .color(theme::muted(dark)),
             );
             return;
         }
@@ -302,14 +611,14 @@ impl ClasseFacileApp {
         };
         ui.add_enabled_ui(!chosen.is_empty(), |ui| {
             if widgets::filled_button(ui, &label, None, 34.0).clicked() {
-                self.take_classes(&chosen);
+                self.take_classes(ui.ctx(), &chosen);
             }
         });
     }
 
     /// Ajoute les classes choisies ; celles qui existent déjà dans le carnet
     /// passent d'abord par un rapprochement que le professeur valide.
-    fn take_classes(&mut self, chosen: &[String]) {
+    fn take_classes(&mut self, ctx: &egui::Context, chosen: &[String]) {
         self.push_undo_snapshot();
         let empty = self.data.classes.is_empty();
         let mut added = 0;
@@ -338,15 +647,15 @@ impl ClasseFacileApp {
                 "Classe ajoutée, avec ses élèves.".to_owned()
             });
         }
-        self.classes_chosen();
+        self.classes_chosen(ctx);
     }
 
     /// Quand tout est relié : retient les classes sous le nom du professeur.
-    fn classes_chosen(&mut self) {
+    fn classes_chosen(&mut self, ctx: &egui::Context) {
         if !self.roster.matching.is_empty() {
             return;
         }
-        let Some(folder) = self.shared_folder() else {
+        let Some(source) = self.source() else {
             return;
         };
         let year = self.roster.list.year.clone();
@@ -361,9 +670,9 @@ impl ClasseFacileApp {
                 .collect(),
             year,
         };
-        if let Err(error) = roster::write_teacher(&folder, &teacher) {
-            self.roster.error = Some(format!("Votre nom n’a pas pu être partagé : {error}."));
-        }
+        self.start(ctx, "Enregistrement de vos classes…", move || {
+            Outcome::TeacherSaved(roster::write_teacher(&source, &teacher))
+        });
     }
 
     /// Une classe du carnet face à celle de la liste : qui est reconnu, qui
@@ -468,53 +777,76 @@ impl ClasseFacileApp {
         }
         if keep || skip {
             self.roster.matching.remove(0);
-            self.classes_chosen();
+            self.classes_chosen(ui.ctx());
         }
     }
 
-    fn pick_shared_folder(&mut self) {
-        let Some(folder) = rfd::FileDialog::new()
+    fn pick_shared_folder(&mut self, ctx: &egui::Context) {
+        if let Some(folder) = rfd::FileDialog::new()
             .set_title("Dossier partagé du collège")
             .pick_folder()
-        else {
-            return;
-        };
-        self.set_shared_folder(&folder);
+        {
+            self.open_source(ctx, Source::Folder(folder));
+        }
     }
 
-    /// Une liste gardée ici rejoint le dossier s'il n'en a pas ; s'il en a
+    fn open_source(&mut self, ctx: &egui::Context, source: Source) {
+        self.roster.error = None;
+        self.start(ctx, "Ouverture du dossier partagé…", move || {
+            let list = roster::read(&source).map(|found| found.map(|(list, _)| list));
+            Outcome::Joined(source, list)
+        });
+    }
+
+    /// Une liste gardée ici rejoint le partage s'il n'en a pas ; s'il en a
     /// une, c'est elle qui fait foi et les classes sont à relier de nouveau.
-    fn set_shared_folder(&mut self, folder: &Path) {
-        let shared = match roster::read(folder) {
+    fn join(
+        &mut self,
+        ctx: &egui::Context,
+        source: Source,
+        shared: Result<Option<Directory>, String>,
+    ) {
+        let shared = match shared {
             Ok(shared) => shared,
             Err(error) => {
                 self.roster.error = Some(error);
                 return;
             }
         };
-        let ours = Some(self.roster.list.clone()).filter(|l| !l.students.is_empty());
-        let list = match (shared, ours) {
+        let ours = [Some(self.roster.list.clone()), self.data.directory.clone()]
+            .into_iter()
+            .flatten()
+            .find(|l| !l.students.is_empty());
+        match &source {
+            Source::Cloud(account) => {
+                self.roster.account = Some(account.clone());
+                self.data.roster_folder = None;
+                self.keep_account();
+            }
+            Source::Folder(folder) => {
+                self.data.roster_folder = Some(folder.to_string_lossy().into_owned());
+            }
+        }
+        self.roster.teachers.clear();
+        self.roster.checked = None;
+        match (shared, ours) {
             (Some(shared), ours) => {
                 if ours.is_some_and(|ours| ours != shared) {
                     self.forget_links(&shared);
                 }
-                shared
+                self.data.directory = None;
+                self.use_list(shared);
             }
+            // Gardée dans les données tant qu'elle n'est pas arrivée.
             (None, Some(ours)) => {
-                if let Err(error) = roster::write(folder, &ours) {
-                    self.roster.error = Some(format!("Écriture impossible : {error}."));
-                    return;
-                }
-                ours
+                self.data.directory = Some(ours.clone());
+                self.start(ctx, "Envoi de la liste…", move || {
+                    Outcome::Written(roster::write(&source, &ours, None).map(|()| ours))
+                });
             }
-            (None, None) => Directory::default(),
-        };
-        self.data.roster_folder = Some(folder.to_string_lossy().into_owned());
-        self.data.directory = None;
-        self.roster.error = None;
-        self.roster.checked = None;
+            (None, None) => {}
+        }
         save(&self.data);
-        self.use_list(list);
     }
 
     /// Classes reliées à une autre liste : les identifiants ne valent plus.
@@ -534,7 +866,7 @@ impl ClasseFacileApp {
         }
     }
 
-    fn pick_lists(&mut self) {
+    fn pick_lists(&mut self, ctx: &egui::Context) {
         let Some(files) = rfd::FileDialog::new()
             .set_title("Listes d’élèves imprimées par Pronote")
             .add_filter("PDF", &["pdf"])
@@ -542,10 +874,10 @@ impl ClasseFacileApp {
         else {
             return;
         };
-        self.read_lists(&files);
+        self.read_lists(ctx, &files);
     }
 
-    fn read_lists(&mut self, files: &[PathBuf]) {
+    fn read_lists(&mut self, ctx: &egui::Context, files: &[PathBuf]) {
         self.roster.import_error = None;
         let today = crate::library::today();
         let mut lists = Vec::new();
@@ -562,26 +894,34 @@ impl ClasseFacileApp {
                 }
             }
         }
-        // La dernière version du dossier : un autre poste a pu l'écrire.
-        let current = match self.shared_folder().map(|f| roster::read(&f)) {
-            Some(Ok(list)) => list.unwrap_or_default(),
-            Some(Err(error)) => {
-                self.roster.import_error = Some(error);
-                return;
-            }
-            None => self.roster.list.clone(),
-        };
-        let year = crate::national::school_year(&today);
-        match current.import(&lists, &year, &today) {
-            Ok(result) => self.roster.pending = Some(result),
-            Err(error) => self.roster.import_error = Some(error),
-        }
+        let source = self.source();
+        let ours = self.roster.list.clone();
+        self.start(ctx, "Lecture de la liste actuelle…", move || {
+            // La dernière version partagée : un autre poste a pu l'écrire.
+            let read = || {
+                let (current, version) = match &source {
+                    Some(source) => match roster::read(source)? {
+                        Some((list, version)) => (list, Some(version)),
+                        None => (Directory::default(), None),
+                    },
+                    None => (ours, None),
+                };
+                let year = crate::national::school_year(&today);
+                let (list, changes) = current.import(&lists, &year, &today)?;
+                Ok(Import {
+                    list,
+                    changes,
+                    version,
+                })
+            };
+            Outcome::Read(read())
+        });
     }
 
     /// Ce que l'import va changer, avant de l'écrire pour tout le collège.
     fn confirm_list(&mut self, ui: &mut egui::Ui) {
         let dark = ui.visuals().dark_mode;
-        let Some((_, changes)) = &self.roster.pending else {
+        let Some(Import { changes, .. }) = &self.roster.pending else {
             return;
         };
         let total = changes.classes.iter().map(|(_, n)| n).sum();
@@ -634,25 +974,29 @@ impl ClasseFacileApp {
         if cancel {
             self.roster.pending = None;
         }
-        if write && let Some((list, _)) = self.roster.pending.take() {
-            self.write_list(list);
+        if write && let Some(import) = self.roster.pending.take() {
+            self.write_list(ui.ctx(), import);
         }
     }
 
-    fn write_list(&mut self, list: Directory) {
-        match self.shared_folder() {
-            Some(folder) => {
-                if let Err(error) = roster::write(&folder, &list) {
-                    self.roster.import_error = Some(format!("Écriture impossible : {error}."));
-                    return;
-                }
-            }
-            None => {
-                self.data.directory = Some(list.clone());
-                save(&self.data);
-            }
-        }
-        self.toast("Liste du collège enregistrée.");
-        self.use_list(list);
+    fn write_list(&mut self, ctx: &egui::Context, import: Import) {
+        let Import { list, version, .. } = import;
+        let Some(source) = self.source() else {
+            self.data.directory = Some(list.clone());
+            save(&self.data);
+            self.toast("Liste du collège enregistrée.");
+            self.use_list(list);
+            return;
+        };
+        self.start(ctx, "Enregistrement de la liste…", move || {
+            Outcome::Written(roster::write(&source, &list, version.as_deref()).map(|()| list))
+        });
     }
+}
+
+/// Une erreur commence par une majuscule et finit par un point.
+fn sentence(text: &str) -> String {
+    let mut chars = text.trim_end_matches('.').chars();
+    let first = chars.next().map(|c| c.to_uppercase().to_string());
+    format!("{}{}.", first.unwrap_or_default(), chars.as_str())
 }

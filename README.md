@@ -77,10 +77,14 @@ Pronote n'offre pas d'accès direct aux enseignants ; Classe Facile passe donc p
 
 Menu de la classe → **Liste du collège…**
 
-1. Le référent choisit le dossier partagé (un dossier Nextcloud synchronisé sur l'ordinateur), puis **Importer des listes Pronote (PDF)…** : le PDF « Liste des élèves par classe », avec la colonne « Né(e) le ». Importez toutes les classes ensemble, pour qu'un élève qui change de classe soit reconnu.
-2. Chaque collègue choisit le même dossier, écrit son nom et coche ses classes.
+1. Le référent crée un dossier dans Nextcloud et le partage avec ses collègues (avec le droit de modifier : chacun y enregistre ses classes).
+2. Dans Classe Facile, chacun tape l'adresse du Nextcloud, clique **Se connecter**, accepte dans son navigateur, puis choisit le dossier. Il n'y a rien à installer. Un dossier de l'ordinateur, synchronisé ou non, convient aussi.
+3. Le référent clique **Importer des listes Pronote (PDF)…** : le PDF « Liste des élèves par classe », avec la colonne « Né(e) le ». Importez toutes les classes ensemble, pour qu'un élève qui change de classe soit reconnu.
+4. Chaque collègue écrit son nom et coche ses classes.
 
-Le dossier contient `classe-facile-eleves.json` (année, puis pour chaque élève `id`, `nom`, `prenom`, `classe`, `code`) et `professeurs/`, un petit fichier par professeur avec ses classes. Ces fichiers ne sont **pas chiffrés** : toute personne qui a accès au dossier peut les lire. Les notes, commentaires et photos n'y sont jamais écrits. Un seul poste doit importer les listes à la fois. L'effacement d'un élève dans les Paramètres ne touche pas la liste partagée ; un élève absent des listes en disparaît au bout d'un an, lors d'un import.
+Le dossier contient `classe-facile-eleves.json` (année, puis pour chaque élève `id`, `nom`, `prenom`, `classe`, `code`) et `professeurs/`, un petit fichier par professeur avec ses classes. Ces fichiers ne sont **pas chiffrés** : toute personne qui a accès au dossier peut les lire. Les notes, commentaires et photos n'y sont jamais écrits. L'effacement d'un élève dans les Paramètres ne touche pas la liste partagée ; un élève absent des listes en disparaît au bout d'un an, lors d'un import.
+
+La connexion à Nextcloud est gardée dans `nextcloud.json`, dans le dossier de l'application, lisible par votre compte seulement et chiffrée si les données le sont. Elle n'est ni dans les profils exportés ni dans les sauvegardes. C'est un mot de passe d'application : « Se déconnecter » l'annule, et on peut aussi le retirer dans Nextcloud (Paramètres → Sécurité). Sous Windows, le proxy réglé dans le système est utilisé, mais pas un script de configuration automatique.
 
 ## Classement des QCM
 

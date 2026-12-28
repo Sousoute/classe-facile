@@ -13,9 +13,9 @@
 use crate::library::{normalize, parse_date};
 use crate::model::{Classroom, Data, Student, generate_access_code};
 use crate::pronote_list::{Listed, ListedClass};
+use crate::shared::{Expect, Source};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
 
 pub(crate) const FILE: &str = "classe-facile-eleves.json";
 const TEACHERS: &str = "professeurs";
@@ -269,26 +269,33 @@ impl Directory {
     }
 }
 
-/// Lit la liste du dossier partagé ; `None` s'il n'y en a pas encore.
-pub(crate) fn read(folder: &Path) -> Result<Option<Directory>, String> {
-    let bytes = match std::fs::read(folder.join(FILE)) {
-        Ok(bytes) => bytes,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound && folder.is_dir() => return Ok(None),
-        Err(e) => return Err(format!("Dossier partagé inaccessible : {e}.")),
+/// Lit la liste partagée et sa version ; `None` s'il n'y en a pas encore.
+pub(crate) fn read(source: &Source) -> Result<Option<(Directory, String)>, String> {
+    let Some(file) = source.get(FILE)? else {
+        return Ok(None);
     };
-    let list: Directory = serde_json::from_slice(&bytes).map_err(|_| {
+    let list: Directory = serde_json::from_slice(&file.bytes).map_err(|_| {
         "La liste partagée est illisible : elle est peut-être en cours de synchronisation."
             .to_owned()
     })?;
     if list.format > FORMAT {
-        return Err("La liste partagée vient d’une version plus récente de Classe Facile : mettez l’application à jour.".into());
+        return Err(
+            "La liste partagée vient d’une version plus récente de Classe Facile : \
+             mettez l’application à jour."
+                .into(),
+        );
     }
-    Ok(Some(list))
+    Ok(Some((list, file.version)))
 }
 
-pub(crate) fn write(folder: &Path, list: &Directory) -> Result<(), String> {
+/// Écrit la liste, sauf si quelqu'un l'a changée depuis `version`.
+pub(crate) fn write(
+    source: &Source,
+    list: &Directory,
+    version: Option<&str>,
+) -> Result<(), String> {
     let json = serde_json::to_vec_pretty(list).map_err(|e| e.to_string())?;
-    crate::snapshots::write_durably(&folder.join(FILE), &json)
+    source.put(FILE, &json, Expect::Version(version))
 }
 
 /// Les classes d'un professeur : il les retrouve sur un autre ordinateur en
@@ -302,35 +309,34 @@ pub(crate) struct Teacher {
     pub(crate) classes: Vec<String>,
 }
 
-fn teacher_path(folder: &Path, name: &str) -> PathBuf {
-    let slug = normalize(name).replace(' ', "-");
-    folder.join(TEACHERS).join(format!("{slug}.json"))
+fn teacher_file(name: &str) -> String {
+    format!("{}.json", normalize(name).replace(' ', "-"))
 }
 
-pub(crate) fn teachers(folder: &Path) -> Vec<Teacher> {
-    let Ok(files) = std::fs::read_dir(folder.join(TEACHERS)) else {
-        return Vec::new();
-    };
-    let mut found: Vec<Teacher> = files
-        .flatten()
-        .filter_map(|f| {
-            let teacher: Teacher = serde_json::from_slice(&std::fs::read(f.path()).ok()?).ok()?;
+pub(crate) fn teachers(source: &Source) -> Result<Vec<Teacher>, String> {
+    let mut found: Vec<Teacher> = Vec::new();
+    for file in source.list(TEACHERS)? {
+        let Some(stored) = source.get(&format!("{TEACHERS}/{file}"))? else {
+            continue;
+        };
+        if let Ok(teacher) = serde_json::from_slice::<Teacher>(&stored.bytes)
             // Ignore les copies « en conflit » que crée la synchronisation.
-            (f.path() == teacher_path(folder, &teacher.name)).then_some(teacher)
-        })
-        .collect();
+            && file == teacher_file(&teacher.name)
+        {
+            found.push(teacher);
+        }
+    }
     found.sort_by_cached_key(|t| normalize(&t.name));
-    found
+    Ok(found)
 }
 
-pub(crate) fn write_teacher(folder: &Path, teacher: &Teacher) -> Result<(), String> {
+pub(crate) fn write_teacher(source: &Source, teacher: &Teacher) -> Result<(), String> {
     if normalize(&teacher.name).is_empty() {
         return Ok(());
     }
-    let path = teacher_path(folder, &teacher.name);
-    std::fs::create_dir_all(folder.join(TEACHERS)).map_err(|e| e.to_string())?;
     let json = serde_json::to_vec_pretty(teacher).map_err(|e| e.to_string())?;
-    crate::snapshots::write_durably(&path, &json)
+    let name = format!("{TEACHERS}/{}", teacher_file(&teacher.name));
+    source.put(&name, &json, Expect::Any)
 }
 
 /// Rapprochement d'une classe du professeur avec celle de la liste.
@@ -689,27 +695,31 @@ mod tests {
     fn fichiers_du_dossier_partage() {
         let dir = std::env::temp_dir().join(format!("cf-liste-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        assert_eq!(read(&dir), Ok(None));
+        let source = Source::Folder(dir.clone());
+        assert_eq!(read(&source), Ok(None));
         let list = first();
-        write(&dir, &list).unwrap();
-        assert_eq!(read(&dir), Ok(Some(list)));
+        write(&source, &list, None).unwrap();
+        let (again, version) = read(&source).unwrap().unwrap();
+        assert_eq!(again, list);
+        assert!(write(&source, &list, None).is_err(), "elle existe déjà");
+        write(&source, &list, Some(&version)).unwrap();
         let me = Teacher {
             name: "M. Exemple".into(),
             year: YEAR.into(),
             classes: vec!["3A".into()],
         };
-        write_teacher(&dir, &me).unwrap();
+        write_teacher(&source, &me).unwrap();
         std::fs::write(
             dir.join("professeurs/m-exemple (conflicted copy).json"),
             serde_json::to_vec(&me).unwrap(),
         )
         .unwrap();
-        assert_eq!(teachers(&dir), [me]);
+        assert_eq!(teachers(&source), Ok(vec![me]));
         std::fs::write(dir.join(FILE), r#"{"format":9,"annee":"","eleves":[]}"#).unwrap();
-        assert!(read(&dir).is_err());
+        assert!(read(&source).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(
-            read(&dir).is_err(),
+            read(&source).is_err(),
             "dossier débranché : une erreur, pas une liste vide"
         );
     }
