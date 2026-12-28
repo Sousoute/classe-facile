@@ -1,0 +1,3 @@
+# Sans cela, Git les prend pour du texte sous Windows et les abîme.
+*.pdf binary
+*.ico binary

@@ -98,7 +98,7 @@ fn audio_row(
                 }),
             )
             .on_disabled_hover_text(
-                "Sur Mac : enregistrez-vous avec Dictaphone ou QuickTime, puis « Importer… ».",
+                "Enregistrez-vous avec l’application de votre ordinateur (Magnétophone sous Windows, Dictaphone sur Mac), puis « Importer… ».",
             );
         if record.clicked() {
             *action = Some(Action::Record(slot));

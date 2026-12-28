@@ -43,6 +43,8 @@ pub(crate) fn window_icon() -> Option<eframe::egui::IconData> {
 pub(crate) fn open_with_system(path: impl AsRef<Path>) {
     let opener = if cfg!(target_os = "macos") {
         "open"
+    } else if cfg!(windows) {
+        "explorer"
     } else {
         "xdg-open"
     };
@@ -149,7 +151,13 @@ fn install_into(folder: &Path, source: &Path, version: &str) -> std::io::Result<
         let partial = folder.join("Classe-Facile.AppImage.copie");
         let copied = fs::copy(source, &partial)
             .and_then(|_| make_executable(&partial))
-            .and_then(|()| fs::File::open(&partial)?.sync_all())
+            .and_then(|()| {
+                // Windows ne force sur le disque qu'un fichier ouvert en écriture.
+                fs::OpenOptions::new()
+                    .write(true)
+                    .open(&partial)?
+                    .sync_all()
+            })
             .and_then(|()| fs::rename(&partial, &installed));
         if let Err(error) = copied {
             let _ = fs::remove_file(&partial);

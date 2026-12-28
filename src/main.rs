@@ -1,3 +1,5 @@
+// Sous Windows, pas de console noire derrière la fenêtre.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![allow(
     clippy::collapsible_if,
     clippy::manual_is_multiple_of,
@@ -34,6 +36,7 @@ mod report_pdf;
 mod roster;
 mod rubric;
 mod server;
+mod shared;
 mod snapshots;
 mod stats;
 mod storage;
@@ -102,6 +105,77 @@ fn updated_window() -> eframe::Result<()> {
     })
 }
 
+/// Demande le mot de passe des données chiffrées, avant d'ouvrir l'application.
+/// Linux et Mac ont pour cela une boîte de dialogue du système (`storage`).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn unlock_window() -> eframe::Result<()> {
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_inner_size([460.0, 230.0])
+        .with_resizable(false)
+        .with_title("Classe Facile");
+    if let Some(icon) = desktop::window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
+    let options = eframe::NativeOptions {
+        viewport,
+        centered: true,
+        ..Default::default()
+    };
+    let (mut ready, mut wrong, mut typed) = (false, false, String::new());
+    eframe::run_ui_native("Classe Facile, mot de passe", options, move |ui, _| {
+        if !ready {
+            theme::install_fonts(ui.ctx());
+            ready = true;
+            ui.ctx().request_repaint();
+            return;
+        }
+        theme::apply(ui.ctx(), false);
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::new()
+                    .fill(theme::canvas(false))
+                    .inner_margin(24.0),
+            )
+            .show(ui, |ui| {
+                ui.label(
+                    egui::RichText::new("Déverrouiller Classe Facile")
+                        .font(theme::bold_font(20.0))
+                        .color(theme::text(false)),
+                );
+                ui.add_space(8.0);
+                let field = ui.add(
+                    egui::TextEdit::singleline(&mut typed)
+                        .password(true)
+                        .hint_text("Mot de passe")
+                        .margin(egui::Margin::symmetric(10, 8))
+                        .desired_width(f32::INFINITY),
+                );
+                let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                if !entered && !field.has_focus() {
+                    field.request_focus();
+                }
+                ui.add_space(4.0);
+                let (text, ink) = if wrong {
+                    ("Mot de passe incorrect.", theme::warn_text(false))
+                } else {
+                    (
+                        "En cas de perte, les données sont irrécupérables.",
+                        theme::muted(false),
+                    )
+                };
+                ui.label(egui::RichText::new(text).size(14.0).color(ink));
+                ui.add_space(12.0);
+                if ui.button("Déverrouiller").clicked() || entered {
+                    if storage::unlock(&typed) {
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                    } else {
+                        wrong = true;
+                    }
+                }
+            });
+    })
+}
+
 fn main() -> eframe::Result<()> {
     let _instance_lock = match storage::acquire_instance_lock() {
         Ok(Some(lock)) => lock,
@@ -120,6 +194,10 @@ fn main() -> eframe::Result<()> {
         }
     };
     desktop::integrate();
+    #[cfg(windows)]
+    if storage::secure_store_exists() {
+        unlock_window()?;
+    }
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([1180.0, 760.0])
         .with_min_inner_size([850.0, 600.0])

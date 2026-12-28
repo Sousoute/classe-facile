@@ -430,7 +430,7 @@ pub(crate) struct Recording {
 }
 
 /// Le micro est utilisable directement dans l'application (Linux).
-pub(crate) const CAN_RECORD: bool = !cfg!(target_os = "macos");
+pub(crate) const CAN_RECORD: bool = cfg!(target_os = "linux");
 
 pub(crate) fn start_recording() -> Result<Recording, String> {
     if !CAN_RECORD {

@@ -188,7 +188,10 @@ pub(crate) fn import_folder() -> PathBuf {
 }
 
 fn looks_like_path(text: &str) -> bool {
-    text.len() < 4096 && !text.contains('\n') && Path::new(text).is_absolute()
+    // Un chemin de Linux ou de Mac reste un chemin, même lu sous Windows.
+    text.len() < 4096
+        && !text.contains('\n')
+        && (Path::new(text).is_absolute() || text.starts_with('/'))
 }
 
 fn walk_strings(value: &mut serde_json::Value, visit: &mut impl FnMut(&mut String)) {

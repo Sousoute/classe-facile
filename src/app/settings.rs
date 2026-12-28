@@ -152,7 +152,7 @@ impl ClasseFacileApp {
         ui.add_space(10.0);
         Self::settings_section(ui, "Liste du collège");
         Self::settings_group(ui, |ui| {
-            if ui.button("Dossier partagé et mes classes…").clicked() {
+            if ui.button("Partage et mes classes…").clicked() {
                 self.open_roster();
             }
         });
@@ -296,6 +296,7 @@ impl ClasseFacileApp {
             }
             self.password_disable_confirm.clear();
             self.encryption_enabled = false;
+            self.account_follows_encryption();
             self.secure_message = "Une copie JSON non chiffrée est maintenant active.".into();
         } else {
             self.secure_message = "Impossible d’écrire le fichier JSON en clair.".into();

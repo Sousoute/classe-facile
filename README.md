@@ -18,6 +18,12 @@ Téléchargez la dernière AppImage depuis la page [Releases GitHub](https://git
 
 Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cela nécessite Rust/Cargo, `mksquashfs` (paquet `squashfs-tools`) et une connexion Internet au premier lancement, qui télécharge `appimagetool`. Pour rester compatible avec Zorin OS, construisez sur Ubuntu 22.04 ou une version antérieure (glibc ≤ 2.35) ; le script refuse désormais une AppImage qui requiert une glibc plus récente.
 
+### Windows
+
+Téléchargez `Classe-Facile-Windows.exe` depuis la page [Releases GitHub](https://github.com/Sousoute/classe-facile/releases) et ouvrez-le : il n'y a rien à installer. Le fichier n'est pas signé, Windows affiche donc « Windows a protégé votre ordinateur » : « Informations complémentaires », puis « Exécuter quand même ». Pour mettre à jour, remplacez le fichier. Les données sont dans `C:\Users\<nom>\.classe-facile.json`, photos et sauvegardes dans `%APPDATA%\classe-facile`.
+
+La voix et l'enregistrement au micro n'existent pas sous Windows. Le portail élèves demande l'accord du pare-feu, que l'administrateur du poste peut avoir bloqué.
+
 ### Mac
 
 Le DMG n'est plus publié depuis la version 1.34.0 ; les versions précédentes restent sur la page des Releases. Le script `./scripts/build-dmg.sh` permet encore d'en construire un sur un Mac, sans vérification automatique.
@@ -36,7 +42,7 @@ La voix d'accueil et l'annonce des prénoms utilisent [Piper](https://github.com
 
 ### Publier une version
 
-Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release AppImage » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG. Une fusion qui ne change pas le numéro ne publie rien.
+Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG, puis y ajoute la version Windows. Une fusion qui ne change pas le numéro ne publie rien.
 
 ## Fonctions disponibles
 
@@ -71,10 +77,14 @@ Pronote n'offre pas d'accès direct aux enseignants ; Classe Facile passe donc p
 
 Menu de la classe → **Liste du collège…**
 
-1. Le référent choisit le dossier partagé (un dossier Nextcloud synchronisé sur l'ordinateur), puis **Importer des listes Pronote (PDF)…** : le PDF « Liste des élèves par classe », avec la colonne « Né(e) le ». Importez toutes les classes ensemble, pour qu'un élève qui change de classe soit reconnu.
-2. Chaque collègue choisit le même dossier, écrit son nom et coche ses classes.
+1. Le référent crée un dossier dans Nextcloud et le partage avec ses collègues (avec le droit de modifier : chacun y enregistre ses classes).
+2. Dans Classe Facile, chacun tape l'adresse du Nextcloud, clique **Se connecter**, accepte dans son navigateur, puis choisit le dossier. Il n'y a rien à installer. Un dossier de l'ordinateur, synchronisé ou non, convient aussi.
+3. Le référent clique **Importer des listes Pronote (PDF)…** : le PDF « Liste des élèves par classe », avec la colonne « Né(e) le ». Importez toutes les classes ensemble, pour qu'un élève qui change de classe soit reconnu.
+4. Chaque collègue écrit son nom et coche ses classes.
 
-Le dossier contient `classe-facile-eleves.json` (année, puis pour chaque élève `id`, `nom`, `prenom`, `classe`, `code`) et `professeurs/`, un petit fichier par professeur avec ses classes. Ces fichiers ne sont **pas chiffrés** : toute personne qui a accès au dossier peut les lire. Les notes, commentaires et photos n'y sont jamais écrits. Un seul poste doit importer les listes à la fois. L'effacement d'un élève dans les Paramètres ne touche pas la liste partagée ; un élève absent des listes en disparaît au bout d'un an, lors d'un import.
+Le dossier contient `classe-facile-eleves.json` (année, puis pour chaque élève `id`, `nom`, `prenom`, `classe`, `code`) et `professeurs/`, un petit fichier par professeur avec ses classes. Ces fichiers ne sont **pas chiffrés** : toute personne qui a accès au dossier peut les lire. Les notes, commentaires et photos n'y sont jamais écrits. L'effacement d'un élève dans les Paramètres ne touche pas la liste partagée ; un élève absent des listes en disparaît au bout d'un an, lors d'un import.
+
+La connexion à Nextcloud est gardée dans `nextcloud.json`, dans le dossier de l'application, lisible par votre compte seulement et chiffrée si les données le sont. Elle n'est ni dans les profils exportés ni dans les sauvegardes. C'est un mot de passe d'application : « Se déconnecter » l'annule, et on peut aussi le retirer dans Nextcloud (Paramètres → Sécurité). Sous Windows, le proxy réglé dans le système est utilisé, mais pas un script de configuration automatique.
 
 ## Classement des QCM
 

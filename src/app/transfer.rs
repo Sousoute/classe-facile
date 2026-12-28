@@ -27,7 +27,7 @@ impl ClasseFacileApp {
             RichText::new(
                 "Un seul fichier contient vos classes, notes, plans, QCM, livres, ainsi que \
                  les photos, PDF et sons. Copiez-le sur une clé USB ou dans un dossier \
-                 partagé, puis ouvrez-le avec « Importer » sur l’autre ordinateur, Linux ou Mac.",
+                 partagé, puis ouvrez-le avec « Importer » sur l’autre ordinateur, Linux, Windows ou Mac.",
             )
             .color(theme::muted(dark)),
         );
