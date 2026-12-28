@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.38.0" date="2026-12-28">
+      <description><p>Module Français : bibliothèque, rallye lecture, fluence, diagnostic de 6e et évaluations nationales s'allument ou s'éteignent dans les Paramètres, sans rien effacer. Une installation neuve démarre sans, pour convenir à toutes les matières.</p></description>
+    </release>
     <release version="1.37.0" date="2026-12-27">
       <description><p>Podium des progrès : les trois élèves dont la moyenne a le plus monté depuis le trimestre précédent, avec la même cérémonie et la même affiche A3.</p></description>
     </release>
