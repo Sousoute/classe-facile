@@ -333,10 +333,8 @@ impl ClasseFacileApp {
         ui.label(RichText::new("Voix").family(theme::bold()));
         if !self.voice.available() {
             ui.label(
-                RichText::new(
-                    "La voix est livrée avec l’AppImage ; elle n’est pas disponible dans cette version.",
-                )
-                .color(theme::muted(ui.visuals().dark_mode)),
+                RichText::new("La voix n’existe pour l’instant que dans la version Linux.")
+                    .color(theme::muted(ui.visuals().dark_mode)),
             );
             return;
         }

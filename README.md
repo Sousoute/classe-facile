@@ -18,6 +18,12 @@ Téléchargez la dernière AppImage depuis la page [Releases GitHub](https://git
 
 Pour construire l'AppImage localement, lancez `./scripts/build-appimage.sh`. Cela nécessite Rust/Cargo, `mksquashfs` (paquet `squashfs-tools`) et une connexion Internet au premier lancement, qui télécharge `appimagetool`. Pour rester compatible avec Zorin OS, construisez sur Ubuntu 22.04 ou une version antérieure (glibc ≤ 2.35) ; le script refuse désormais une AppImage qui requiert une glibc plus récente.
 
+### Windows
+
+Téléchargez `Classe-Facile-Windows.exe` depuis la page [Releases GitHub](https://github.com/Sousoute/classe-facile/releases) et ouvrez-le : il n'y a rien à installer. Le fichier n'est pas signé, Windows affiche donc « Windows a protégé votre ordinateur » : « Informations complémentaires », puis « Exécuter quand même ». Pour mettre à jour, remplacez le fichier. Les données sont dans `C:\Users\<nom>\.classe-facile.json`, photos et sauvegardes dans `%APPDATA%\classe-facile`.
+
+La voix et l'enregistrement au micro n'existent pas sous Windows. Le portail élèves demande l'accord du pare-feu, que l'administrateur du poste peut avoir bloqué.
+
 ### Mac
 
 Le DMG n'est plus publié depuis la version 1.34.0 ; les versions précédentes restent sur la page des Releases. Le script `./scripts/build-dmg.sh` permet encore d'en construire un sur un Mac, sans vérification automatique.

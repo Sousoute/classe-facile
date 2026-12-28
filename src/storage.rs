@@ -23,7 +23,13 @@ impl InstanceLock {
         use fs2::FileExt;
         match file.try_lock_exclusive() {
             Ok(()) => Ok(Some(Self(file))),
-            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+            // Windows a son propre code pour « déjà verrouillé ».
+            Err(error)
+                if error.kind() == std::io::ErrorKind::WouldBlock
+                    || error.raw_os_error() == fs2::lock_contended_error().raw_os_error() =>
+            {
+                Ok(None)
+            }
             Err(error) => Err(error),
         }
     }
@@ -328,9 +334,24 @@ pub(crate) fn decrypt_store(bytes: &[u8], password: &[u8]) -> Option<Vec<u8>> {
         .ok()
 }
 
+/// Retient le mot de passe s'il ouvre bien les données chiffrées.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn unlock(password: &str) -> bool {
+    let right = fs::read(secure_store_path())
+        .is_ok_and(|bytes| decrypt_store(&bytes, password.as_bytes()).is_some());
+    if right && let Ok(mut saved) = store_password().lock() {
+        *saved = Some(password.to_owned());
+    }
+    right
+}
+
 /// Demande le mot de passe du stockage chiffré dans une fenêtre du système
 /// (zenity sous Linux, boîte de dialogue AppleScript sous macOS).
 fn ask_password() -> Option<String> {
+    // Sous Windows, `unlock_window` l'a déjà demandé et vérifié.
+    if cfg!(windows) {
+        return store_password().lock().ok()?.clone();
+    }
     const TITLE: &str = "Déverrouiller Classe Facile";
     const TEXT: &str =
         "Saisissez le mot de passe. En cas de perte, les données sont irrécupérables.";

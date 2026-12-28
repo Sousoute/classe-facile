@@ -1,4 +1,4 @@
-name: Release AppImage
+name: Release
 
 # Une version est publiée dans trois cas :
 # - automatiquement, quand `main` reçoit un numéro de version (Cargo.toml) qui n'a
@@ -98,3 +98,29 @@ jobs:
           files: |
             Classe-Facile-*.AppImage
             Classe-Facile-*.AppImage.sha256
+
+  # Après l'AppImage : la release existe, on y ajoute la version Windows.
+  windows:
+    needs: [version, appimage]
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Checksums
+        shell: bash
+        run: |
+          cp target/release/classe-facile.exe Classe-Facile-Windows.exe
+          sha256sum Classe-Facile-Windows.exe > Classe-Facile-Windows.exe.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          files: |
+            Classe-Facile-Windows.exe
+            Classe-Facile-Windows.exe.sha256

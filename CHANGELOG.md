@@ -7,6 +7,10 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Version Windows : un seul fichier, `Classe-Facile-Windows.exe`, à ouvrir sans rien installer. Mêmes données, même liste du collège et mêmes profils que sous Linux. La voix et l'enregistrement au micro restent propres à Linux.
+
 ## [1.39.0] - 2026-12-28
 
 ### Ajouté

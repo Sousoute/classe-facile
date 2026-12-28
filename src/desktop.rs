@@ -43,6 +43,8 @@ pub(crate) fn window_icon() -> Option<eframe::egui::IconData> {
 pub(crate) fn open_with_system(path: impl AsRef<Path>) {
     let opener = if cfg!(target_os = "macos") {
         "open"
+    } else if cfg!(windows) {
+        "explorer"
     } else {
         "xdg-open"
     };
