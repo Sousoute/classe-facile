@@ -42,7 +42,7 @@ La voix d'accueil et l'annonce des prénoms utilisent [Piper](https://github.com
 
 ### Publier une version
 
-Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release AppImage » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG. Une fusion qui ne change pas le numéro ne publie rien.
+Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et au fichier metainfo), puis fusionnez dans `main`. Le workflow « Release » voit qu'aucune étiquette `vX.Y.Z` n'existe pour ce numéro : il lance les tests, construit l'AppImage, crée l'étiquette et publie la release avec les notes du CHANGELOG, puis y ajoute la version Windows. Une fusion qui ne change pas le numéro ne publie rien.
 
 ## Fonctions disponibles
 
