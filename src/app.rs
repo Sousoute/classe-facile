@@ -12,6 +12,7 @@ use std::{
     thread,
 };
 
+mod backdrop;
 mod backups_ui;
 mod bank;
 mod classes;

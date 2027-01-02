@@ -49,6 +49,7 @@ Changez le numéro dans `Cargo.toml` (et ajoutez la version au `CHANGELOG.md` et
 Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs de saisie utilisent l’IME système pour les accents et la composition de texte sous Wayland. Le minuteur est une limite globale de session. Testez le chiffrement, les QCM mélangés et le réseau local dans votre environnement de classe avant de les utiliser lors d’une évaluation.
 
 - Une seule barre, en haut : la classe à gauche, les pages au centre, les réglages à droite ; thème clair ou sombre, couleur d’accent au choix
+- Page d’accueil : fond uni, à motif, ou votre propre image, sans perdre la lisibilité du texte
 - « Aujourd’hui » : ce qui attend avec la classe (livre en retard, évaluation à compléter, élèves à faire lire, bulletins à joindre), chaque ligne ouvrant le bon écran
 - Pour toutes les matières : le module Français (bibliothèque, rallye lecture, fluence, diagnostic de 6e, évaluations nationales) s'allume dans les Paramètres
 - Plusieurs classes
@@ -169,6 +170,7 @@ Si une sauvegarde échoue, si le mot de passe est incorrect ou si le fichier est
 | `src/server.rs` | Serveur HTTP local des sessions QCM en direct |
 | `src/portal.rs` | Portail QCM permanent (rallye lecture) : identification, tentatives, correction |
 | `src/theme.rs` | Palette « Cahier », style egui et police Inter embarquée |
+| `src/backdrop.rs` | Fonds de la page d'accueil : couleurs, motifs, contraste du texte |
 | `src/icons.rs` | Icônes vectorielles, interrupteur et barre de progression dessinés au trait |
 | `src/app.rs` | État de l'interface et actions communes |
 | `eleve/portail.html` | Page élève du rallye (servie par le portail, sans dépendance externe) |

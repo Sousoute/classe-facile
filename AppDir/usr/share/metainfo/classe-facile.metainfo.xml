@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.41.0" date="2027-01-02">
+      <description><p>Fond de la page d’accueil au choix : trois unis, trois motifs, ou votre propre image, sans perdre la lisibilité du texte.</p></description>
+    </release>
     <release version="1.40.0" date="2026-12-28">
       <description><p>Version Windows, en un seul fichier. La liste du collège se partage directement par Nextcloud, sans rien installer : on tape l'adresse et on accepte dans son navigateur.</p></description>
     </release>

@@ -24,6 +24,8 @@ const PHOTO_SIZE: u32 = 512;
 const MAX_AUDIO_BYTES: u64 = 20 * 1024 * 1024;
 /// Côté le plus long de la couverture recopiée : nette sur téléphone, légère sur le réseau.
 const COVER_SIZE: u32 = 600;
+/// Côté le plus long du fond de l'accueil.
+const BACKDROP_SIZE: u32 = 2560;
 
 pub(crate) fn media_dir() -> PathBuf {
     directories::BaseDirs::new()
@@ -75,7 +77,7 @@ fn unsupported(bytes: &[u8]) -> Option<String> {
         return Some("image au format TIFF : enregistrez-la en JPEG ou en PNG".into());
     }
     if bytes.starts_with(b"%PDF") {
-        return Some("c’est un PDF, pas une image : faites une capture de la couverture".into());
+        return Some("c’est un PDF, pas une image : faites-en une capture d’écran".into());
     }
     let start = String::from_utf8_lossy(&bytes[..bytes.len().min(256)]).to_lowercase();
     if start.contains("<svg") {
@@ -140,6 +142,36 @@ fn store_jpeg(
 /// Recopie la couverture, réduite à 600 px de haut et enregistrée en JPEG.
 pub(crate) fn store_cover(source: &Path) -> Result<String, String> {
     store_jpeg(read_image(source)?, COVER_SIZE, &media_dir(), "couverture")
+}
+
+/// Recopie l'image de fond de l'accueil : assez grande pour un grand écran,
+/// jamais agrandie, ses parties transparentes remplies de blanc.
+pub(crate) fn store_backdrop(source: &Path) -> Result<String, String> {
+    store_backdrop_in(source, &media_dir())
+}
+
+fn store_backdrop_in(source: &Path, folder: &Path) -> Result<String, String> {
+    let mut image = read_image(source)?;
+    if image.width().max(image.height()) > BACKDROP_SIZE {
+        image = image.thumbnail(BACKDROP_SIZE, BACKDROP_SIZE);
+    }
+    if image.color().has_alpha() {
+        let mut flat = image::RgbaImage::from_pixel(
+            image.width(),
+            image.height(),
+            image::Rgba([255, 255, 255, 255]),
+        );
+        image::imageops::overlay(&mut flat, &image.to_rgba8(), 0, 0);
+        image = flat.into();
+    }
+    let mut bytes = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 90)
+        .encode_image(&image.to_rgb8())
+        .map_err(|e| e.to_string())?;
+    fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    let target = folder.join(unique_name("fond", "jpg"));
+    fs::write(&target, bytes).map_err(|e| e.to_string())?;
+    Ok(target.to_string_lossy().into_owned())
 }
 
 /// Recopie la photo d'un élève, réduite et enregistrée en JPEG.
@@ -599,6 +631,36 @@ mod tests {
     fn extra_time_is_rounded_up() {
         assert_eq!(extra_seconds(Some(7.2)), 8);
         assert_eq!(extra_seconds(None), 0);
+    }
+
+    #[test]
+    fn backdrop_keeps_its_size_and_loses_transparency() {
+        let dir = std::env::temp_dir().join(format!("cf-fond-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // Petite et transparente : ni agrandie, ni noircie.
+        let small = dir.join("petite.png");
+        image::RgbaImage::new(80, 50).save(&small).unwrap();
+        let stored = read_image(Path::new(&store_backdrop_in(&small, &dir).unwrap())).unwrap();
+        assert_eq!((stored.width(), stored.height()), (80, 50));
+        assert!(
+            stored
+                .to_rgb8()
+                .get_pixel(40, 25)
+                .0
+                .iter()
+                .all(|v| *v > 250)
+        );
+        // Très grande : réduite, mêmes proportions.
+        let large = dir.join("grande.png");
+        image::RgbImage::new(4000, 1000).save(&large).unwrap();
+        let stored = read_image(Path::new(&store_backdrop_in(&large, &dir).unwrap())).unwrap();
+        assert_eq!((stored.width(), stored.height()), (2560, 640));
+        // Autre chose qu'une image : une explication, et rien d'écrit.
+        let text = dir.join("cours.odt");
+        std::fs::write(&text, b"bonjour").unwrap();
+        assert!(store_backdrop_in(&text, &dir).is_err());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 5);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
