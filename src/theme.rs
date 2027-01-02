@@ -192,10 +192,16 @@ pub fn on_accent(_dark: bool) -> Color32 {
 
 /// Accent lisible en texte sur le fond des cartes.
 pub fn accent_text(dark: bool) -> Color32 {
+    accent_text_of(ACCENT_CHOICE.load(Ordering::Relaxed), dark)
+}
+
+/// Le même, pour l'accent numéro `index`.
+pub fn accent_text_of(index: usize, dark: bool) -> Color32 {
+    let choice = &ACCENTS[index.min(ACCENTS.len() - 1)];
     if dark {
-        accent(true)
+        choice.dark
     } else {
-        mix(accent(false), INK, 0.15)
+        mix(choice.light, INK, 0.15)
     }
 }
 

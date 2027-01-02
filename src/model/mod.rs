@@ -60,6 +60,9 @@ pub(crate) struct Data {
     /// Couleur d'accent choisie (index dans `theme::ACCENTS`).
     #[serde(default)]
     pub(crate) accent: usize,
+    /// Fond de la page d'accueil.
+    #[serde(default)]
+    pub(crate) backdrop: crate::backdrop::Backdrop,
     /// Carnet de notes : cases colorées selon la note.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) sheet_colors: bool,
@@ -359,6 +362,7 @@ impl Default for Data {
             student_order: StudentOrder::Added,
             dark_theme: false,
             accent: 0,
+            backdrop: Default::default(),
             sheet_colors: false,
             reduce_motion: false,
             bank_music: None,

@@ -8,6 +8,7 @@
 )]
 
 mod app;
+mod backdrop;
 mod bank;
 mod bulletin;
 mod cards_pdf;

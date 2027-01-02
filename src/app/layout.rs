@@ -137,6 +137,12 @@ impl ClasseFacileApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(theme::canvas(self.dark_theme)))
             .show(root_ui, |ui| {
+                if self.page == Page::Accueil {
+                    let mut painter = ui.painter().clone();
+                    painter.multiply_opacity(appear);
+                    let text = page_column(ui.max_rect(), self.widest(self.page)).x_range();
+                    self.paint_backdrop(&painter, ui.max_rect(), text);
+                }
                 let output = egui::ScrollArea::vertical()
                     .id_salt(("page", self.page as u8))
                     .auto_shrink(false)

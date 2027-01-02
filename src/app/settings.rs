@@ -101,7 +101,9 @@ impl ClasseFacileApp {
                     }
                 }
             });
-            ui.add_space(4.0);
+            ui.add_space(8.0);
+            self.backdrop_settings(ui);
+            ui.add_space(8.0);
             if toggle(ui, &mut self.data.reduce_motion, "Réduire les animations").changed() {
                 theme::set_reduce_motion(self.data.reduce_motion);
                 save(&self.data);

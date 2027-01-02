@@ -2,6 +2,7 @@
 //! repères discrets. Une ligne, une action.
 
 use super::*;
+use crate::backdrop::Surface;
 use crate::today::{Target, Todo};
 
 /// Taille de la date, et hauteur du bloc qu'elle forme avec sa phrase.
@@ -14,6 +15,9 @@ const GLANCES_GAP: f32 = 44.0;
 const ROW: f32 = 92.0;
 const ROW_MIN: f32 = 72.0;
 const TOP: f32 = 64.0;
+/// Ce que le panneau posé sur une image déborde du texte.
+const SHEET_SIDE: f32 = 30.0;
+const SHEET_TOP: f32 = 22.0;
 
 /// Espace au-dessus de la date et hauteur d'une ligne, pour `rows` tâches.
 fn spacing(available: f32, rows: usize) -> (f32, f32) {
@@ -34,11 +38,30 @@ struct Glance {
 
 impl ClasseFacileApp {
     pub(crate) fn home(&mut self, ui: &mut egui::Ui) {
-        let Some(class) = self.current() else {
-            self.welcome(ui);
-            return;
+        let (surface, sheet) = self.home_surface(ui.ctx());
+        // Le panneau passe sous le texte, mais sa hauteur se connaît après.
+        let under = ui.painter().add(egui::Shape::Noop);
+        let column = ui.max_rect();
+        let top = if self.current().is_some() {
+            self.day(ui, &surface)
+        } else {
+            self.welcome(ui, &surface)
         };
-        let dark = ui.visuals().dark_mode;
+        if let Some(fill) = sheet {
+            let area = egui::Rect::from_min_max(
+                Pos2::new(column.left() - SHEET_SIDE, top - SHEET_TOP),
+                Pos2::new(column.right() + SHEET_SIDE, ui.cursor().top() + SHEET_TOP),
+            );
+            let shape = egui::Shape::rect_filled(area, CornerRadius::same(18), fill);
+            ui.painter().set(under, shape);
+        }
+    }
+
+    /// La journée avec la classe. Rend le haut du texte.
+    fn day(&mut self, ui: &mut egui::Ui, surface: &Surface) -> f32 {
+        let Some(class) = self.current() else {
+            return ui.cursor().top();
+        };
         let today = crate::library::today();
         let todos = crate::today::todos(&self.data, class, &today);
         let summary = crate::today::summary(&class.name, todos.len());
@@ -50,13 +73,9 @@ impl ClasseFacileApp {
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add_space(top);
         let title = ui.cursor().top();
-        ui.label(widgets::title_job(
-            &long_date(&today),
-            DATE,
-            theme::text(dark),
-        ));
+        ui.label(widgets::title_job(&long_date(&today), DATE, surface.text));
         ui.add_space(2.0);
-        ui.label(RichText::new(summary).size(19.0).color(theme::muted(dark)));
+        ui.label(RichText::new(summary).size(19.0).color(surface.muted));
         if todos.is_empty() {
             ui.add_space(6.0);
             ui.label(
@@ -66,24 +85,25 @@ impl ClasseFacileApp {
                     "Notes saisies, bulletins joints : tout est à jour."
                 })
                 .size(15.0)
-                .color(theme::muted(dark)),
+                .color(surface.muted),
             );
         }
         ui.add_space((title + TITLE - ui.cursor().top()).max(0.0));
 
         let mut chosen = None;
         for todo in &todos {
-            if todo_row(ui, todo, row).clicked() {
+            if todo_row(ui, todo, row, surface).clicked() {
                 chosen = Some(todo.target);
             }
         }
         ui.add_space(GLANCES_GAP);
-        if let Some(page) = self.glances(ui, fluency, library) {
+        if let Some(page) = self.glances(ui, fluency, library, surface) {
             self.page = page;
         }
         if let Some(target) = chosen {
             self.open_task(target);
         }
+        title
     }
 
     /// Ouvre l'écran où se règle une tâche ; pour des notes, le carnet s'ouvre
@@ -154,6 +174,7 @@ impl ClasseFacileApp {
         ui: &mut egui::Ui,
         fluency: Option<Glance>,
         library: Option<Glance>,
+        surface: &Surface,
     ) -> Option<Page> {
         let address = self.portal_address();
         let open = address.is_some();
@@ -184,7 +205,7 @@ impl ClasseFacileApp {
         });
         let mut go = None;
         if let Some(slot) = slots.next()
-            && glance(ui, slot, &portal)
+            && glance(ui, slot, &portal, surface)
         {
             if open {
                 self.stop_portal();
@@ -195,34 +216,33 @@ impl ClasseFacileApp {
         for (shown, page) in [(fluency, Page::Fluence), (library, Page::Bibliotheque)] {
             if let Some(shown) = shown
                 && let Some(slot) = slots.next()
-                && glance(ui, slot, &shown)
+                && glance(ui, slot, &shown, surface)
             {
                 go = Some(page);
             }
         }
         if let Some(error) = &self.portal_error {
-            let ink = theme::warn_text(ui.visuals().dark_mode);
             ui.add_space(12.0);
-            ui.label(RichText::new(error).size(14.0).color(ink));
+            ui.label(RichText::new(error).size(14.0).color(surface.warn));
         }
         go
     }
 
     /// Premier lancement : nommer sa classe, ou reprendre celles d'un autre
     /// ordinateur.
-    fn welcome(&mut self, ui: &mut egui::Ui) {
-        let dark = ui.visuals().dark_mode;
+    fn welcome(&mut self, ui: &mut egui::Ui, surface: &Surface) -> f32 {
         ui.spacing_mut().item_spacing.y = 0.0;
         ui.add_space(24.0);
+        let top = ui.cursor().top();
         let logo = self.logo_texture(ui.ctx());
         ui.add(egui::Image::new(&logo).fit_to_exact_size(Vec2::splat(64.0)));
         ui.add_space(20.0);
-        ui.label(widgets::title_job("Bienvenue", DATE, theme::text(dark)));
+        ui.label(widgets::title_job("Bienvenue", DATE, surface.text));
         ui.add_space(2.0);
         ui.label(
             RichText::new("Donnez un nom à votre première classe, les élèves viendront ensuite.")
                 .size(19.0)
-                .color(theme::muted(dark)),
+                .color(surface.muted),
         );
         ui.add_space(32.0);
         ui.horizontal(|ui| {
@@ -256,17 +276,17 @@ impl ClasseFacileApp {
                  À changer quand vous voulez dans les Paramètres.",
             )
             .size(14.0)
-            .color(theme::muted(dark)),
+            .color(surface.muted),
         );
         ui.add_space(40.0);
         let line = ui.max_rect().x_range();
         let y = ui.cursor().top();
-        ui.painter()
-            .hline(line, y, Stroke::new(1.0, theme::border(dark)));
+        ui.painter().hline(line, y, Stroke::new(1.0, surface.line));
         ui.add_space(24.0);
         ui.spacing_mut().item_spacing.y = 6.0;
         self.welcome_roster(ui);
         self.welcome_import(ui);
+        top
     }
 }
 
@@ -280,7 +300,7 @@ fn long_date(today: &str) -> String {
 
 /// Une tâche sous son filet : titre, détail, et l'action à droite. Toute la
 /// ligne se clique ; un point orange pend dans la marge de ce qui presse.
-fn todo_row(ui: &mut egui::Ui, todo: &Todo, height: f32) -> egui::Response {
+fn todo_row(ui: &mut egui::Ui, todo: &Todo, height: f32, surface: &Surface) -> egui::Response {
     let dark = ui.visuals().dark_mode;
     let (rect, response) = ui.allocate_exact_size(
         Vec2::new(ui.available_width(), height),
@@ -292,12 +312,12 @@ fn todo_row(ui: &mut egui::Ui, todo: &Todo, height: f32) -> egui::Response {
     painter.hline(
         rect.x_range(),
         rect.top() + 0.5,
-        Stroke::new(1.0, theme::border(dark)),
+        Stroke::new(1.0, surface.line),
     );
     let action = painter.layout_no_wrap(
         todo.action.to_owned(),
         theme::bold_font(15.0),
-        theme::accent_text(dark),
+        surface.accent,
     );
     let at = Pos2::new(
         rect.right() - action.size().x,
@@ -308,11 +328,11 @@ fn todo_row(ui: &mut egui::Ui, todo: &Todo, height: f32) -> egui::Response {
         painter.rect_filled(
             around.expand2(Vec2::new(12.0, 8.0)),
             around.height() / 2.0 + 8.0,
-            theme::control_fill(dark),
+            surface.hover,
         );
     }
     let room = rect.width() - action.size().x - 40.0;
-    painter.galley(at, action, theme::accent_text(dark));
+    painter.galley(at, action, surface.accent);
 
     let line = |text: &str, size: f32, ink: Color32| {
         let mut job = egui::text::LayoutJob::simple_singleline(
@@ -323,8 +343,8 @@ fn todo_row(ui: &mut egui::Ui, todo: &Todo, height: f32) -> egui::Response {
         job.wrap = egui::text::TextWrapping::truncate_at_width(room);
         painter.layout_job(job)
     };
-    let title = line(&todo.title, 19.0, theme::text(dark));
-    let detail = line(&todo.detail, 15.0, theme::muted(dark));
+    let title = line(&todo.title, 19.0, surface.text);
+    let detail = line(&todo.detail, 15.0, surface.muted);
     let block = title.size().y + 4.0 + detail.size().y;
     let top = rect.center().y - block / 2.0;
     if todo.urgent {
@@ -335,40 +355,34 @@ fn todo_row(ui: &mut egui::Ui, todo: &Todo, height: f32) -> egui::Response {
         );
     }
     let under = Pos2::new(rect.left(), top + title.size().y + 4.0);
-    painter.galley(Pos2::new(rect.left(), top), title, theme::text(dark));
-    painter.galley(under, detail, theme::muted(dark));
+    painter.galley(Pos2::new(rect.left(), top), title, surface.text);
+    painter.galley(under, detail, surface.muted);
     response
 }
 
 /// Un repère, dans sa colonne. Vrai si son action est cliquée.
-fn glance(ui: &mut egui::Ui, slot: egui::Rect, glance: &Glance) -> bool {
-    let dark = ui.visuals().dark_mode;
+fn glance(ui: &mut egui::Ui, slot: egui::Rect, glance: &Glance, surface: &Surface) -> bool {
     let mut column = ui.new_child(egui::UiBuilder::new().max_rect(slot).id_salt(glance.action));
     let ui = &mut column;
     ui.spacing_mut().item_spacing.y = 0.0;
     ui.add(
-        egui::Label::new(
-            RichText::new(&glance.label)
-                .size(13.0)
-                .color(theme::muted(dark)),
-        )
-        .truncate(),
+        egui::Label::new(RichText::new(&glance.label).size(13.0).color(surface.muted)).truncate(),
     );
     ui.add_space(4.0);
     let mut value = egui::text::LayoutJob::simple_singleline(
         glance.value.clone(),
         FontId::proportional(17.0),
-        theme::text(dark),
+        surface.text,
     );
     if !glance.note.is_empty() {
         value.append(
             &glance.note,
             8.0,
-            egui::TextFormat::simple(FontId::proportional(14.0), theme::muted(dark)),
+            egui::TextFormat::simple(FontId::proportional(14.0), surface.muted),
         );
     }
     ui.add(egui::Label::new(value).truncate());
-    widgets::text_action(ui, glance.action, 14.0).clicked()
+    widgets::text_button(ui, glance.action, 14.0, surface.accent, 0.0).clicked()
 }
 
 #[cfg(test)]

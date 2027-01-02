@@ -7,6 +7,12 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+
+- Fond de la page d'accueil (Paramètres → Apparence) : trois unis (Sable, Sauge, Ciel), trois motifs (Vagues, Cahier, Confettis), ou votre propre image. Chaque fond a sa version claire et sa version sombre. « Sable » remplace le blanc et le noir ; « Sans fond » les rend.
+- Le texte reste lisible partout : les motifs s'effacent derrière lui, une image passe derrière un panneau presque opaque, et les couleurs s'ajustent pour garder un contraste d'au moins 4,5.
+- L'image est recopiée dans le dossier de l'application et suit le profil d'un ordinateur à l'autre. Formats lus : JPEG, PNG, WebP, GIF, BMP.
+
 ## [1.40.0] - 2026-12-28
 
 ### Ajouté
