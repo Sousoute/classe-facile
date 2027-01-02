@@ -7,6 +7,8 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.41.0] - 2027-01-02
+
 ### Ajouté
 
 - Fond de la page d'accueil (Paramètres → Apparence) : trois unis (Sable, Sauge, Ciel), trois motifs (Vagues, Cahier, Confettis), ou votre propre image. Chaque fond a sa version claire et sa version sombre. « Sable » remplace le blanc et le noir ; « Sans fond » les rend.
