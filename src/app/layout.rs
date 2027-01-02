@@ -125,6 +125,7 @@ impl ClasseFacileApp {
             self.settings_window(&ctx);
         }
         self.class_windows(&ctx);
+        self.term_window(&ctx);
         self.roster_tick(&ctx);
         self.roster_window(&ctx);
         self.update_music();

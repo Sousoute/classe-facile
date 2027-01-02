@@ -37,6 +37,7 @@ mod rubrics;
 mod seating;
 mod settings;
 mod students;
+mod term;
 mod textures;
 mod timer;
 #[cfg(target_os = "linux")]
@@ -142,6 +143,7 @@ pub(crate) struct ClasseFacileApp {
     /// Écran Banque : onglet, sélection, élève ouvert…
     bank_ui: bank::BankUi,
     meeting: meeting::Meeting,
+    term: term::TermView,
     podium: podium::PodiumUi,
     /// Musique de l'onglet Banque.
     music: crate::music::Music,
@@ -222,6 +224,7 @@ impl Default for ClasseFacileApp {
             shelf: Default::default(),
             bank_ui: Default::default(),
             meeting: Default::default(),
+            term: Default::default(),
             podium: Default::default(),
             music: Default::default(),
             timer: Default::default(),
@@ -411,6 +414,7 @@ impl ClasseFacileApp {
         self.shelf.forget_class();
         self.bank_ui.forget_class();
         self.meeting.forget_class();
+        self.term.forget_class();
         self.national.forget_class();
         self.students.forget_class();
         self.erase_student_pending = None;

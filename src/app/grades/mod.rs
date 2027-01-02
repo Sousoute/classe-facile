@@ -296,6 +296,7 @@ impl ClasseFacileApp {
         let mut colors = self.data.sheet_colors;
         let mut export = false;
         let mut podium = false;
+        let mut term = false;
         widgets::menu(button, 240.0, |ui| {
             let other = if self.gradebook_compact {
                 "Voir le tableau"
@@ -334,6 +335,10 @@ impl ClasseFacileApp {
                 }
             }
             export = ui.button("Exporter en CSV…").clicked();
+            term = ui
+                .button("Bilans des élèves…")
+                .on_hover_text("La courbe des notes de chacun, à l’écran ou en PDF")
+                .clicked();
             podium = ui.button("Podium de la période…").clicked();
             ui.separator();
             ui.menu_button("Raccourcis de saisie", |ui| {
@@ -368,6 +373,9 @@ impl ClasseFacileApp {
         }
         if podium {
             self.open_podium();
+        }
+        if term {
+            self.open_first_term();
         }
     }
 

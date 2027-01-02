@@ -169,12 +169,17 @@ impl ClasseFacileApp {
                 ink,
             );
             let seen = rect.intersect(egui::Rect::from_x_y_ranges(rect.x_range(), window));
-            ui.interact(
-                seen,
-                ui.id().with(("average", student)),
-                egui::Sense::hover(),
-            )
-            .on_hover_ui(|ui| self.average_detail(ui, view, student));
+            let response = ui
+                .interact(
+                    seen,
+                    ui.id().with(("average", student)),
+                    egui::Sense::click(),
+                )
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_ui(|ui| self.average_detail(ui, view, student));
+            if response.clicked() {
+                self.open_term(student);
+            }
         }
         let head = band(part, place.head, view.head());
         self.averages_header(ui, &painter, view, head);
@@ -292,7 +297,7 @@ impl ClasseFacileApp {
             .iter()
             .chain(&gaps[..3])
             .sum::<f32>()
-            .max(total.size().x);
+            .max(total.size().x + 130.0);
         let height = 24.0 * rows.len() as f32;
         let (area, _) =
             ui.allocate_exact_size(Vec2::new(width + 20.0, height + 50.0), egui::Sense::hover());
@@ -322,6 +327,13 @@ impl ClasseFacileApp {
             area.bottom() - total.size().y,
         );
         ui.painter().galley(at, total, text);
+        ui.painter().text(
+            area.left_bottom(),
+            egui::Align2::LEFT_BOTTOM,
+            "Cliquez : sa courbe",
+            FontId::proportional(12.5),
+            muted,
+        );
     }
 
     /// Les évaluations, qui défilent horizontalement si la place manque.
