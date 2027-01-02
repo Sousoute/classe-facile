@@ -7,6 +7,14 @@ et la numérotation suit [Semver](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [1.42.0] - 2027-01-02
+
+### Ajouté
+
+- Bilan de l'élève : la courbe de ses notes sur le trimestre ou l'année, avec sa moyenne, son évolution depuis le trimestre précédent et votre appréciation. Dans le carnet, cliquez sur la moyenne d'un élève ; dans Réunion parents, onglet « Mon carnet ».
+- La moyenne de la classe à chaque évaluation est tracée en pointillés : on distingue une baisse de l'élève d'un devoir difficile pour tous. Un interrupteur la masque, à l'écran et sur le PDF.
+- Le bilan s'enregistre en PDF, pour un élève ou pour toute la classe, une page par élève (une suite s'ajoute s'il y a beaucoup d'évaluations). Chaque page ne montre que les notes de l'élève ; votre note privée n'y figure jamais.
+
 ## [1.41.0] - 2027-01-02
 
 ### Ajouté

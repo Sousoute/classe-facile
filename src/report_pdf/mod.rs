@@ -7,9 +7,11 @@
 //! une matière ni un bloc.
 
 mod podium;
+mod term;
 mod writer;
 
 pub(crate) use podium::{Poster, poster_pdf};
+pub(crate) use term::{Sheet, terms_pdf};
 
 use crate::bulletin::Bulletin;
 use crate::fluency::{END_OF_CM2, END_OF_SIXTH};
@@ -109,6 +111,104 @@ pub(crate) fn fluency_sentence(runs: &[Option<(u32, u32)>; 3], school_year: Opti
     sentence
 }
 
+/// Un chiffre clé : étiquette, valeur, précision, en couleur ou non.
+type Tile = (&'static str, String, String, bool);
+
+/// Bandeau de tête : la période, le nom de l'élève, sa classe et son collège.
+fn banner(
+    page: &mut Page,
+    fonts: &Fonts,
+    accent: Rgb,
+    over: &str,
+    name: &str,
+    class_name: &str,
+    school: &str,
+) {
+    let soft = mix(accent, WHITE, 0.82);
+    page.rect(0.0, 0.0, PAGE_W, 136.0, accent);
+    page.text(
+        fonts,
+        MARGIN,
+        38.0,
+        &over.to_uppercase(),
+        Font::Semi,
+        8.5,
+        soft,
+    );
+    let size = fonts.fit(name, Font::Display, 30.0, CONTENT_W, 18.0);
+    page.text(fonts, MARGIN, 72.0, name, Font::Display, size, WHITE);
+    let mut place = class_name.to_owned();
+    if !school.trim().is_empty() {
+        place.push_str(" · ");
+        place.push_str(school.trim());
+    }
+    page.text(fonts, MARGIN, 91.0, &place, Font::Regular, 11.0, soft);
+}
+
+/// Les chiffres clés, à cheval sur le bandeau.
+fn tiles(page: &mut Page, fonts: &Fonts, accent: Rgb, list: &[Tile]) {
+    let n = list.len() as f32;
+    let tile_w = (CONTENT_W - (n - 1.0) * 9.0) / n;
+    let top = 108.0;
+    for (i, (label, value, sub, accented)) in list.iter().enumerate() {
+        let x = MARGIN + i as f32 * (tile_w + 9.0);
+        page.rounded(x, top, tile_w, 62.0, 8.0, WHITE);
+        page.rounded_outline(x, top, tile_w, 62.0, 8.0, BORDER, None);
+        page.text(
+            fonts,
+            x + 12.0,
+            top + 17.0,
+            label,
+            Font::Regular,
+            8.2,
+            MUTED,
+        );
+        let size = fonts.fit(value, Font::Display, 19.0, tile_w - 24.0, 10.0);
+        let color = if *accented { accent } else { INK };
+        page.text(
+            fonts,
+            x + 12.0,
+            top + 39.0,
+            value,
+            Font::Display,
+            size,
+            color,
+        );
+        let sub_size = fonts.fit(sub, Font::Regular, 8.2, tile_w - 24.0, 6.5);
+        page.text(
+            fonts,
+            x + 12.0,
+            top + 53.0,
+            sub,
+            Font::Regular,
+            sub_size,
+            MUTED,
+        );
+    }
+}
+
+/// Numéro de page et signature de l'application, au bas de chaque page.
+fn footers(fonts: &Fonts, pages: &mut [Page]) {
+    let count = pages.len();
+    for (i, page) in pages.iter_mut().enumerate() {
+        let baseline = PAGE_H - 24.0;
+        if count > 1 {
+            let n = format!("{}/{count}", i + 1);
+            page.text(fonts, MARGIN, baseline, &n, Font::Regular, 7.5, MUTED);
+        }
+        let mark = "Édité avec Classe Facile";
+        page.text_right(
+            fonts,
+            PAGE_W - MARGIN,
+            baseline,
+            mark,
+            Font::Regular,
+            7.5,
+            MUTED,
+        );
+    }
+}
+
 /// Mise en page d'un élève : les pages qu'il occupe.
 struct Layout<'a> {
     fonts: &'a Fonts,
@@ -152,19 +252,17 @@ impl<'a> Layout<'a> {
 
     fn header(&mut self) {
         let (fonts, r, accent) = (self.fonts, self.report, self.accent);
-        let soft = mix(accent, WHITE, 0.82);
         let mut page = Page::default();
-        page.rect(0.0, 0.0, PAGE_W, 136.0, accent);
-        let over = format!("{} · {}", r.period, r.year).to_uppercase();
-        page.text(fonts, MARGIN, 38.0, &over, Font::Semi, 8.5, soft);
-        let size = fonts.fit(&r.name, Font::Display, 30.0, CONTENT_W, 18.0);
-        page.text(fonts, MARGIN, 72.0, &r.name, Font::Display, size, WHITE);
-        let mut place = r.class_name.clone();
-        if !r.school.trim().is_empty() {
-            place.push_str(" · ");
-            place.push_str(r.school.trim());
-        }
-        page.text(fonts, MARGIN, 91.0, &place, Font::Regular, 11.0, soft);
+        let over = format!("{} · {}", r.period, r.year);
+        banner(
+            &mut page,
+            fonts,
+            accent,
+            &over,
+            &r.name,
+            &r.class_name,
+            &r.school,
+        );
 
         // Chiffres clés, à cheval sur le bandeau.
         let b = &r.bulletin;
@@ -173,7 +271,7 @@ impl<'a> Layout<'a> {
             Some((a, l)) => (a.trim().to_owned(), l.trim().to_owned()),
             None => (b.attendance.trim().to_owned(), String::new()),
         };
-        let mut tiles = vec![
+        let mut list: Vec<Tile> = vec![
             (
                 "Moyenne générale",
                 score(b.general),
@@ -214,46 +312,9 @@ impl<'a> Layout<'a> {
             ),
         ];
         if r.fluency.is_none() {
-            tiles.remove(1);
+            list.remove(1);
         }
-        let n = tiles.len() as f32;
-        let tile_w = (CONTENT_W - (n - 1.0) * 9.0) / n;
-        let top = 108.0;
-        for (i, (label, value, sub, accented)) in tiles.iter().enumerate() {
-            let x = MARGIN + i as f32 * (tile_w + 9.0);
-            page.rounded(x, top, tile_w, 62.0, 8.0, WHITE);
-            page.rounded_outline(x, top, tile_w, 62.0, 8.0, BORDER, None);
-            page.text(
-                fonts,
-                x + 12.0,
-                top + 17.0,
-                label,
-                Font::Regular,
-                8.2,
-                MUTED,
-            );
-            let size = fonts.fit(value, Font::Display, 19.0, tile_w - 24.0, 10.0);
-            let color = if *accented { accent } else { INK };
-            page.text(
-                fonts,
-                x + 12.0,
-                top + 39.0,
-                value,
-                Font::Display,
-                size,
-                color,
-            );
-            let sub_size = fonts.fit(sub, Font::Regular, 8.2, tile_w - 24.0, 6.5);
-            page.text(
-                fonts,
-                x + 12.0,
-                top + 53.0,
-                sub,
-                Font::Regular,
-                sub_size,
-                MUTED,
-            );
-        }
+        tiles(&mut page, fonts, accent, &list);
         self.pages.push(page);
         self.cursor = HEADER_END;
     }
@@ -625,28 +686,6 @@ impl<'a> Layout<'a> {
         }
         self.cursor = top + h + GAP;
     }
-
-    /// Numéro de page et signature de l'application, au bas de chaque page.
-    fn footers(&mut self) {
-        let count = self.pages.len();
-        for (i, page) in self.pages.iter_mut().enumerate() {
-            let baseline = PAGE_H - 24.0;
-            if count > 1 {
-                let n = format!("{}/{count}", i + 1);
-                page.text(self.fonts, MARGIN, baseline, &n, Font::Regular, 7.5, MUTED);
-            }
-            let mark = "Édité avec Classe Facile";
-            page.text_right(
-                self.fonts,
-                PAGE_W - MARGIN,
-                baseline,
-                mark,
-                Font::Regular,
-                7.5,
-                MUTED,
-            );
-        }
-    }
 }
 
 /// Les pages d'un élève.
@@ -662,7 +701,7 @@ fn pages_of(fonts: &Fonts, report: &Report, accent: Rgb) -> Vec<Page> {
     layout.subjects();
     layout.profile_and_fluency();
     layout.synthesis();
-    layout.footers();
+    footers(fonts, &mut layout.pages);
     layout.pages
 }
 

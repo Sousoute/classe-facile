@@ -129,6 +129,19 @@ pub(crate) struct Breakdown {
     pub(crate) average: f32,
 }
 
+/// Une note telle qu'on la lit : « 15 », « 8/10 », « ABS ». `None` : rien.
+pub(crate) fn written(grade: &Grade, student: u64) -> Option<String> {
+    if let Some(mark) = grade.mark_for(student) {
+        return Some(mark.label().to_owned());
+    }
+    let score = format_score(grade.score_for(student)?);
+    Some(if grade.max == 20.0 {
+        score
+    } else {
+        format!("{score}/{}", format_score(grade.max))
+    })
+}
+
 /// Détail de la moyenne d'un élève dans ces évaluations ; les cases vides n'y
 /// figurent pas. `None` s'il n'a aucune note.
 pub(crate) fn breakdown<'a>(
@@ -146,13 +159,7 @@ pub(crate) fn breakdown<'a>(
         let counts = grade.max > 0.0 && grade.coefficient > 0.0;
         shares.push(Share {
             title: grade.title.clone(),
-            written: match (mark, score) {
-                (Some(mark), _) => mark.label().to_owned(),
-                (None, Some(score)) if grade.max != 20.0 => {
-                    format!("{}/{}", format_score(score), format_score(grade.max))
-                }
-                (None, score) => format_score(score.unwrap_or_default()),
-            },
+            written: written(grade, student).unwrap_or_default(),
             on_20: score
                 .filter(|_| counts)
                 .map(|score| score / grade.max * 20.0),

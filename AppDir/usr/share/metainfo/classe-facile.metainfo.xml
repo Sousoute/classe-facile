@@ -24,6 +24,9 @@
     <binary>classe-facile</binary>
   </provides>
   <releases>
+    <release version="1.42.0" date="2027-01-02">
+      <description><p>Bilan de chaque élève : la courbe de ses notes sur le trimestre ou l’année, à l’écran ou en PDF, avec sa moyenne, son évolution et votre appréciation.</p></description>
+    </release>
     <release version="1.41.0" date="2027-01-02">
       <description><p>Fond de la page d’accueil au choix : trois unis, trois motifs, ou votre propre image, sans perdre la lisibilité du texte.</p></description>
     </release>

@@ -41,6 +41,7 @@ mod shared;
 mod snapshots;
 mod stats;
 mod storage;
+mod term;
 mod theme;
 mod today;
 mod voice;

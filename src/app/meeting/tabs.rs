@@ -56,6 +56,8 @@ impl ClasseFacileApp {
                 Tab::Diagnostic => self.meeting_diagnostic(ui, student_id),
                 Tab::National => self.meeting_national(ui, student_id),
                 Tab::Mine => {
+                    self.term_panel(ui, student_id);
+                    ui.add_space(10.0);
                     self.meeting_mine(ui, student_id);
                     self.meeting_bank(ui, student_id);
                 }

@@ -61,6 +61,7 @@ Les fonctions ci-dessous sont disponibles dans l'application locale. Les champs 
 - Icônes personnalisables pour distinguer les classes
 - Carnet : export CSV, statistiques (moyenne, médiane, écart-type, min/max, histogramme), seuils d’accessibilité, périodes trimestrielles et appréciations par élève
 - Rallye lecture : portail QCM permanent pour toutes les classes, codes élèves personnels, notes envoyées automatiquement au carnet
+- Bilan de l'élève : la courbe de ses notes sur le trimestre ou l'année face à la moyenne de la classe, son évolution et son appréciation, à l'écran ou en PDF (un élève ou toute la classe)
 - Podium de la classe : les trois meilleures moyennes d'un trimestre, ou les trois plus grands progrès depuis le précédent, dévoilés en plein écran (photos, musique, feux d'artifice) et exportés en affiche A3 (PDF)
 - QCM : multi-réponses, mélange des questions/réponses, minuteur, statistiques par question, import/export JSON et QR code de session
 - Plan de classe : dimensions configurables, plusieurs plans enregistrables
@@ -170,6 +171,7 @@ Si une sauvegarde échoue, si le mot de passe est incorrect ou si le fichier est
 | `src/server.rs` | Serveur HTTP local des sessions QCM en direct |
 | `src/portal.rs` | Portail QCM permanent (rallye lecture) : identification, tentatives, correction |
 | `src/theme.rs` | Palette « Cahier », style egui et police Inter embarquée |
+| `src/term.rs` | Bilan d'un élève : ses notes dans l'ordre du temps, sa moyenne, son évolution |
 | `src/backdrop.rs` | Fonds de la page d'accueil : couleurs, motifs, contraste du texte |
 | `src/icons.rs` | Icônes vectorielles, interrupteur et barre de progression dessinés au trait |
 | `src/app.rs` | État de l'interface et actions communes |

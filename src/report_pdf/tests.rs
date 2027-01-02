@@ -173,3 +173,50 @@ fn sans_module_francais_le_bulletin_ne_parle_pas_de_fluence() {
         std::fs::write(path, bytes).unwrap();
     }
 }
+
+/// Un bilan inventé, à `count` évaluations.
+fn sheet(count: usize) -> Sheet {
+    let marks = (0..count)
+        .map(|i| {
+            let value = (i % 5 != 3).then_some(9.5 + (i * 7 % 10) as f32);
+            crate::term::Mark {
+                title: format!("Évaluation de conjugaison et d'orthographe n° {}", i + 1),
+                date: format!("{} nov.", i % 28 + 1),
+                period: format!("Trimestre {}", i * 3 / count + 1),
+                written: value.map_or("ABS".into(), format_score),
+                on_20: value,
+                class: Some(12.0 + (i % 3) as f32),
+                coefficient: 1.0,
+            }
+        })
+        .collect();
+    Sheet {
+        name: "Léa Martin".into(),
+        class_name: "6e A".into(),
+        school: "Collège des Tilleuls".into(),
+        year: "2026-2027".into(),
+        term: crate::term::Term {
+            period: (count < 12).then(|| "Trimestre 2".into()),
+            marks,
+            average: Some(13.25),
+            class_average: Some(12.8),
+            change: Some(("Trimestre 1".into(), 1.25)),
+            appreciation: "Travail régulier. Les accords sont mieux maîtrisés ; il reste à \
+                           relire chaque dictée avant de la rendre."
+                .into(),
+        },
+        with_class: true,
+    }
+}
+
+#[test]
+fn bilan_sur_une_page_et_suite_s_il_le_faut() {
+    for (count, pages) in [(1, 1), (7, 1), (45, 2)] {
+        let bytes = terms_pdf(&[sheet(count)], NAVY);
+        assert_eq!(check_structure(&bytes), pages, "{count} évaluations");
+        if let Ok(folder) = std::env::var("CF_BILANS") {
+            std::fs::write(format!("{folder}/bilan-{count}.pdf"), bytes).unwrap();
+        }
+    }
+    assert_eq!(check_structure(&terms_pdf(&[sheet(5), sheet(6)], NAVY)), 2);
+}
